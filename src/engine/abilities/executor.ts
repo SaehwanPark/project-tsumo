@@ -1,5 +1,13 @@
-import { nextRandom, type PrngState } from '../rng';
-import { countKinds, doraFromIndicator, kindToSuit, tileIdToKind, TOTAL_TILE_KINDS } from '../tiles';
+import { nextRandom, shuffleArray, type PrngState } from '../rng';
+import { calculateShanten, calculateShantenFromCounts } from '../shanten';
+import {
+  countKinds,
+  doraFromIndicator,
+  isRedFive,
+  kindToSuit,
+  tileIdToKind,
+  TOTAL_TILE_KINDS,
+} from '../tiles';
 import type { Suit, TileId, TileKind } from '../types';
 import type {
   CharacterId,
@@ -33,6 +41,27 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
     case 'firstRiichiExists':
       return ctx.firstRiichiDiscards !== null;
   }
+}
+
+function computeEffectiveTileKinds(
+  hand: readonly TileId[],
+  meldsCount: number
+): Set<TileKind> {
+  const handKinds = hand.map(tileIdToKind);
+  const counts = countKinds(handKinds);
+  const currentShanten = calculateShantenFromCounts(counts, meldsCount);
+  const effective = new Set<TileKind>();
+
+  for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+    if ((counts[k] ?? 0) >= 4) continue;
+    counts[k] = (counts[k] ?? 0) + 1;
+    const nextShanten = calculateShantenFromCounts(counts, meldsCount);
+    counts[k] = (counts[k] ?? 0) - 1;
+    if (nextShanten < currentShanten) {
+      effective.add(k);
+    }
+  }
+  return effective;
 }
 
 export function resolveSelectorTargetKinds(
@@ -75,7 +104,55 @@ export function resolveSelectorTargetKinds(
       }
       return targets;
     }
+    case 'effectiveDraw': {
+      return computeEffectiveTileKinds(ctx.hand, ctx.meldsCount);
+    }
+    case 'uselessDraw': {
+      const effective = computeEffectiveTileKinds(ctx.hand, ctx.meldsCount);
+      for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+        if (!effective.has(k)) {
+          targets.add(k);
+        }
+      }
+      return targets;
+    }
+    case 'tilePredicate': {
+      if (selector.suits) {
+        const suitSet = new Set(selector.suits);
+        for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+          if (suitSet.has(kindToSuit(k))) {
+            targets.add(k);
+          }
+        }
+      }
+      if (selector.kinds) {
+        for (const k of selector.kinds) {
+          targets.add(k);
+        }
+      }
+      return targets;
+    }
   }
+}
+
+function buildSelectorMatcher(
+  selector: TileSelector,
+  ctx: NormalDrawContext
+): { readonly hasTargets: boolean; readonly matches: (tileId: TileId) => boolean } {
+  const targetKinds = resolveSelectorTargetKinds(selector, ctx);
+  if (selector.kind === 'tilePredicate') {
+    const includeRedFive = selector.includeRedFive === true;
+    const hasTargets = targetKinds.size > 0 || includeRedFive;
+    return {
+      hasTargets,
+      matches: (tileId) =>
+        targetKinds.has(tileIdToKind(tileId)) || (includeRedFive && isRedFive(tileId)),
+    };
+  }
+  return {
+    hasTargets: targetKinds.size > 0,
+    matches: (tileId) => targetKinds.has(tileIdToKind(tileId)),
+  };
 }
 
 /**
@@ -84,7 +161,8 @@ export function resolveSelectorTargetKinds(
  */
 export function applyCandidateSwap(params: {
   readonly wall: readonly TileId[];
-  readonly targetKinds: ReadonlySet<TileKind>;
+  readonly targetKinds?: ReadonlySet<TileKind>;
+  readonly matcher?: { readonly hasTargets: boolean; readonly matches: (tileId: TileId) => boolean };
   readonly probability: number;
   readonly extraCandidates: number;
   readonly prng: PrngState;
@@ -95,13 +173,17 @@ export function applyCandidateSwap(params: {
   readonly hit: boolean;
   readonly swapped: boolean;
 } {
-  const { wall, targetKinds, probability, extraCandidates, prng } = params;
+  const { wall, targetKinds, matcher, probability, extraCandidates, prng } = params;
+  const resolvedMatcher = matcher ?? {
+    hasTargets: (targetKinds?.size ?? 0) > 0,
+    matches: (tileId: TileId) => targetKinds?.has(tileIdToKind(tileId)) ?? false,
+  };
   const firstTile = wall[0];
-  if (firstTile === undefined || targetKinds.size === 0) {
+  if (firstTile === undefined || !resolvedMatcher.hasTargets) {
     return { nextWall: [...wall], nextPrng: prng, targeted: false, hit: false, swapped: false };
   }
 
-  const firstHit = targetKinds.has(tileIdToKind(firstTile));
+  const firstHit = resolvedMatcher.matches(firstTile);
 
   const [roll, rngAfterRoll] = nextRandom(prng);
   if (roll >= probability) {
@@ -143,7 +225,7 @@ export function applyCandidateSwap(params: {
   const nextWall = [...wall];
   for (const idx of indices) {
     const candidate = nextWall[idx];
-    if (candidate !== undefined && targetKinds.has(tileIdToKind(candidate))) {
+    if (candidate !== undefined && resolvedMatcher.matches(candidate)) {
       nextWall[0] = candidate;
       nextWall[idx] = firstTile;
       return {
@@ -201,10 +283,10 @@ export function executeBeforeNormalDraw(params: {
     const conditionsMet = rule.when.every((cond) => evaluateCondition(cond, ruleContext));
     if (!conditionsMet) continue;
 
-    const targetKinds = resolveSelectorTargetKinds(rule.effect.selector, ruleContext);
+    const matcher = buildSelectorMatcher(rule.effect.selector, ruleContext);
     const res = applyCandidateSwap({
       wall: curWall,
-      targetKinds,
+      matcher,
       probability: rule.effect.probability,
       extraCandidates: rule.effect.extraCandidates,
       prng: curPrng,
@@ -234,6 +316,72 @@ export function executeBeforeNormalDraw(params: {
     hit: anyHit,
     swapped: anySwapped,
     nextAbilityState: curAbility,
+  };
+}
+
+export function executeBeforeOpeningDeal(params: {
+  readonly plans: readonly [
+    CompiledAbilityPlan,
+    CompiledAbilityPlan,
+    CompiledAbilityPlan,
+    CompiledAbilityPlan,
+  ];
+  readonly abilityEnabled: boolean;
+  readonly hands: readonly [TileId[], TileId[], TileId[], TileId[]];
+  readonly wall: readonly TileId[];
+  readonly prng: PrngState;
+}): {
+  readonly hands: [TileId[], TileId[], TileId[], TileId[]];
+  readonly nextWall: TileId[];
+  readonly nextPrng: PrngState;
+} {
+  const { plans, abilityEnabled, hands, wall, prng } = params;
+  const nextHands: [TileId[], TileId[], TileId[], TileId[]] = [
+    [...hands[0]],
+    [...hands[1]],
+    [...hands[2]],
+    [...hands[3]],
+  ];
+  let curWall = [...wall];
+  let curPrng = prng;
+
+  if (!abilityEnabled) {
+    return { hands: nextHands, nextWall: curWall, nextPrng: curPrng };
+  }
+
+  for (let s = 0; s < 4; s += 1) {
+    const plan = plans[s]!;
+    for (const rule of plan.beforeOpeningDealRules) {
+      if (rule.effect.kind !== 'openingHandQuality') continue;
+      const currentHand = nextHands[s]!;
+      const pool = [...currentHand, ...curWall];
+      if (pool.length < currentHand.length) continue;
+
+      let bestHand = currentHand;
+      let bestShanten = calculateShanten(currentHand.map(tileIdToKind), 0);
+      let bestPoolAfter = curWall;
+
+      for (let c = 1; c < rule.effect.candidateHands; c += 1) {
+        const [shuffledPool, nextRng] = shuffleArray(pool, curPrng);
+        curPrng = nextRng;
+        const candidateHand = shuffledPool.slice(0, currentHand.length);
+        const candidateShanten = calculateShanten(candidateHand.map(tileIdToKind), 0);
+        if (candidateShanten < bestShanten) {
+          bestShanten = candidateShanten;
+          bestHand = candidateHand;
+          bestPoolAfter = shuffledPool.slice(currentHand.length);
+        }
+      }
+
+      nextHands[s] = bestHand;
+      curWall = bestPoolAfter;
+    }
+  }
+
+  return {
+    hands: nextHands,
+    nextWall: curWall,
+    nextPrng: curPrng,
   };
 }
 

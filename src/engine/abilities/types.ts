@@ -3,7 +3,7 @@ import type { SeatIndex, Suit, TileId, TileKind } from '../types';
 
 export type CharacterId = string;
 
-export type AbilityPhase = 'beforeNormalDraw' | 'declareAction';
+export type AbilityPhase = 'beforeOpeningDeal' | 'beforeNormalDraw' | 'declareAction';
 
 export type NormalDrawCondition =
   | { readonly kind: 'menzen' }
@@ -14,7 +14,26 @@ export type TileSelector =
   | { readonly kind: 'dora'; readonly indicators: 'first' }
   | { readonly kind: 'declaredSuit' }
   | { readonly kind: 'handExactCount'; readonly count: number }
-  | { readonly kind: 'firstRiichiDiscards' };
+  | { readonly kind: 'firstRiichiDiscards' }
+  | { readonly kind: 'effectiveDraw' }
+  | { readonly kind: 'uselessDraw' }
+  | {
+      readonly kind: 'tilePredicate';
+      readonly suits?: readonly Suit[];
+      readonly kinds?: readonly TileKind[];
+      readonly includeRedFive?: boolean;
+    };
+
+export type OpeningDealEffect = {
+  readonly kind: 'openingHandQuality';
+  readonly candidateHands: number;
+};
+
+export interface BeforeOpeningDealRule {
+  readonly ruleId: string;
+  readonly phase: 'beforeOpeningDeal';
+  readonly effect: OpeningDealEffect;
+}
 
 export type NormalDrawEffect = {
   readonly kind: 'candidateSwap';
@@ -41,7 +60,7 @@ export interface DeclareActionRule {
   readonly forbidInRiichi: boolean;
 }
 
-export type AbilityRule = BeforeNormalDrawRule | DeclareActionRule;
+export type AbilityRule = BeforeOpeningDealRule | BeforeNormalDrawRule | DeclareActionRule;
 
 export interface AbilityRecipe {
   readonly schemaVersion: 1;
@@ -67,8 +86,10 @@ export interface AbilityProfile {
 
 export interface CharacterDefinition {
   readonly id: CharacterId;
+  readonly refId?: string;
   readonly name: string;
   readonly summary: string;
+  readonly sourceNote?: string;
   readonly playableInSelector: boolean;
   readonly defaultProfileId: string;
   readonly profiles: readonly AbilityProfile[];
@@ -83,11 +104,13 @@ export interface AbilityCatalog {
 
 export interface CompiledAbilityPlan {
   readonly characterId: CharacterId;
+  readonly refId?: string;
   readonly profileId: string;
   readonly name: string;
   readonly summary: string;
   readonly playableInSelector: boolean;
   readonly cpuPolicy: CpuPolicy;
+  readonly beforeOpeningDealRules: readonly BeforeOpeningDealRule[];
   readonly beforeNormalDrawRules: readonly BeforeNormalDrawRule[];
   readonly declareActionRules: readonly DeclareActionRule[];
   readonly maxCharges: number | null;
@@ -124,6 +147,7 @@ export interface NormalDrawContext {
   readonly declaredSuit: Exclude<Suit, 'z'> | null;
   readonly remainingCharges: number | null;
   readonly hand: readonly TileId[];
+  readonly meldsCount: number;
   readonly firstRiichiDiscards: readonly TileId[] | null;
 }
 

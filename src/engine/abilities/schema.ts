@@ -4,6 +4,7 @@ import type {
   AbilityRecipe,
   AbilityRule,
   BeforeNormalDrawRule,
+  BeforeOpeningDealRule,
   CharacterDefinition,
   CompiledAbilityCatalog,
   CompiledAbilityPlan,
@@ -11,8 +12,10 @@ import type {
   DeclareActionRule,
   NormalDrawCondition,
   NormalDrawEffect,
+  OpeningDealEffect,
   TileSelector,
 } from './types';
+import type { Suit, TileKind } from '../types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -91,8 +94,17 @@ function readProbability(
 }
 
 const CONDITION_KINDS = ['menzen', 'declaredSuitActive', 'firstRiichiExists'] as const;
-const SELECTOR_KINDS = ['dora', 'declaredSuit', 'handExactCount', 'firstRiichiDiscards'] as const;
+const SELECTOR_KINDS = [
+  'dora',
+  'declaredSuit',
+  'handExactCount',
+  'firstRiichiDiscards',
+  'effectiveDraw',
+  'uselessDraw',
+  'tilePredicate',
+] as const;
 const MODE_KINDS = ['east', 'hanchan'] as const;
+const SUIT_KINDS = ['m', 'p', 's', 'z'] as const;
 
 function parseCondition(raw: unknown, path: string, errors: string[]): NormalDrawCondition | null {
   if (!isRecord(raw)) {
@@ -136,8 +148,90 @@ function parseSelector(raw: unknown, path: string, errors: string[]): TileSelect
     checkAllowedKeys(raw, ['kind'], path, errors);
     return { kind: 'firstRiichiDiscards' };
   }
+  if (kind === 'effectiveDraw') {
+    checkAllowedKeys(raw, ['kind'], path, errors);
+    return { kind: 'effectiveDraw' };
+  }
+  if (kind === 'uselessDraw') {
+    checkAllowedKeys(raw, ['kind'], path, errors);
+    return { kind: 'uselessDraw' };
+  }
+  if (kind === 'tilePredicate') {
+    checkAllowedKeys(raw, ['kind', 'suits', 'kinds', 'includeRedFive'], path, errors);
+    let suits: Suit[] | undefined;
+    if (raw.suits !== undefined) {
+      if (!Array.isArray(raw.suits)) {
+        errors.push(`${path}.suits: 배열이어야 합니다.`);
+      } else {
+        suits = [];
+        raw.suits.forEach((s, idx) => {
+          if (s !== 'm' && s !== 'p' && s !== 's' && s !== 'z') {
+            errors.push(`${path}.suits[${idx}]: 'm'|'p'|'s'|'z'여야 합니다.`);
+          } else {
+            suits!.push(s);
+          }
+        });
+      }
+    }
+    let kinds: TileKind[] | undefined;
+    if (raw.kinds !== undefined) {
+      if (!Array.isArray(raw.kinds)) {
+        errors.push(`${path}.kinds: 배열이어야 합니다.`);
+      } else {
+        kinds = [];
+        raw.kinds.forEach((k, idx) => {
+          if (typeof k !== 'number' || !Number.isInteger(k) || k < 0 || k > 33) {
+            errors.push(`${path}.kinds[${idx}]: 0~33 범위의 정수여야 합니다.`);
+          } else {
+            kinds!.push(k);
+          }
+        });
+      }
+    }
+    let includeRedFive: boolean | undefined;
+    if (raw.includeRedFive !== undefined) {
+      const parsed = readBoolean(raw, 'includeRedFive', path, errors);
+      if (parsed !== null) includeRedFive = parsed;
+    }
+    if (
+      (suits === undefined || suits.length === 0) &&
+      (kinds === undefined || kinds.length === 0) &&
+      includeRedFive !== true
+    ) {
+      errors.push(`${path}: suits, kinds, includeRedFive 중 최소 하나가 필요합니다.`);
+      return null;
+    }
+    return {
+      kind: 'tilePredicate',
+      ...(suits !== undefined ? { suits } : {}),
+      ...(kinds !== undefined ? { kinds } : {}),
+      ...(includeRedFive !== undefined ? { includeRedFive } : {}),
+    };
+  }
   errors.push(`${path}.kind: 지원하지 않는 선택자 '${String(kind)}'`);
   return null;
+}
+
+function parseOpeningDealEffect(
+  raw: unknown,
+  path: string,
+  errors: string[]
+): OpeningDealEffect | null {
+  if (!isRecord(raw)) {
+    errors.push(`${path}: 객체여야 합니다.`);
+    return null;
+  }
+  if (raw.kind !== 'openingHandQuality') {
+    errors.push(`${path}.kind: 지원하지 않는 배패 효과 '${String(raw.kind)}'`);
+    return null;
+  }
+  checkAllowedKeys(raw, ['kind', 'candidateHands'], path, errors);
+  const candidateHands = readInt(raw, 'candidateHands', 2, 16, path, errors);
+  if (candidateHands === null) return null;
+  return {
+    kind: 'openingHandQuality',
+    candidateHands,
+  };
 }
 
 function parseNormalDrawEffect(
@@ -186,6 +280,17 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
   }
   const ruleId = readNonEmptyString(raw, 'ruleId', path, errors);
   const phase = raw.phase;
+
+  if (phase === 'beforeOpeningDeal') {
+    checkAllowedKeys(raw, ['ruleId', 'phase', 'effect'], path, errors);
+    const effect = parseOpeningDealEffect(raw.effect, `${path}.effect`, errors);
+    if (ruleId === null || effect === null) return null;
+    return {
+      ruleId,
+      phase: 'beforeOpeningDeal',
+      effect,
+    };
+  }
 
   if (phase === 'beforeNormalDraw') {
     checkAllowedKeys(raw, ['ruleId', 'phase', 'when', 'effect'], path, errors);
@@ -398,13 +503,23 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
   }
   checkAllowedKeys(
     raw,
-    ['id', 'name', 'summary', 'playableInSelector', 'defaultProfileId', 'profiles'],
+    ['id', 'refId', 'name', 'summary', 'sourceNote', 'playableInSelector', 'defaultProfileId', 'profiles'],
     path,
     errors
   );
   const id = readNonEmptyString(raw, 'id', path, errors);
+  let refId: string | undefined;
+  if (raw.refId !== undefined) {
+    const parsedRefId = readNonEmptyString(raw, 'refId', path, errors);
+    if (parsedRefId !== null) refId = parsedRefId;
+  }
   const name = readNonEmptyString(raw, 'name', path, errors);
   const summary = readNonEmptyString(raw, 'summary', path, errors);
+  let sourceNote: string | undefined;
+  if (raw.sourceNote !== undefined) {
+    const parsedSourceNote = readNonEmptyString(raw, 'sourceNote', path, errors);
+    if (parsedSourceNote !== null) sourceNote = parsedSourceNote;
+  }
   const playableInSelector = readBoolean(raw, 'playableInSelector', path, errors);
   const defaultProfileId = readNonEmptyString(raw, 'defaultProfileId', path, errors);
 
@@ -441,8 +556,10 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
 
   return {
     id,
+    ...(refId !== undefined ? { refId } : {}),
     name,
     summary,
+    ...(sourceNote !== undefined ? { sourceNote } : {}),
     playableInSelector,
     defaultProfileId,
     profiles,
@@ -541,6 +658,7 @@ export function parseAndCompileCatalog(
     if (!defaultProfile) continue;
 
     for (const profile of charDef.profiles) {
+      const beforeOpeningDealRules: BeforeOpeningDealRule[] = [];
       const beforeNormalDrawRules: BeforeNormalDrawRule[] = [];
       const declareActionRules: DeclareActionRule[] = [];
 
@@ -553,7 +671,9 @@ export function parseAndCompileCatalog(
           continue;
         }
         for (const rule of recipe.rules) {
-          if (rule.phase === 'beforeNormalDraw') {
+          if (rule.phase === 'beforeOpeningDeal') {
+            beforeOpeningDealRules.push(rule);
+          } else if (rule.phase === 'beforeNormalDraw') {
             beforeNormalDrawRules.push(rule);
           } else {
             declareActionRules.push(rule);
@@ -582,11 +702,13 @@ export function parseAndCompileCatalog(
       if (profile.profileId === defaultProfile.profileId) {
         byCharacterId.set(charDef.id, {
           characterId: charDef.id,
+          ...(charDef.refId !== undefined ? { refId: charDef.refId } : {}),
           profileId: profile.profileId,
           name: charDef.name,
           summary: charDef.summary,
           playableInSelector: charDef.playableInSelector,
           cpuPolicy: profile.cpuPolicy,
+          beforeOpeningDealRules,
           beforeNormalDrawRules,
           declareActionRules,
           maxCharges: declareSuitRule ? declareSuitRule.charges : null,
@@ -645,8 +767,10 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
         required: ['id', 'name', 'summary', 'playableInSelector', 'defaultProfileId', 'profiles'],
         properties: {
           id: { type: 'string', minLength: 1 },
+          refId: { type: 'string', minLength: 1 },
           name: { type: 'string', minLength: 1 },
           summary: { type: 'string', minLength: 1 },
+          sourceNote: { type: 'string', minLength: 1 },
           playableInSelector: { type: 'boolean' },
           defaultProfileId: { type: 'string', minLength: 1 },
           profiles: {
@@ -702,9 +826,28 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
             type: 'array',
             items: {
               oneOf: [
+                { $ref: '#/$defs/beforeOpeningDealRule' },
                 { $ref: '#/$defs/beforeNormalDrawRule' },
                 { $ref: '#/$defs/declareActionRule' },
               ],
+            },
+          },
+        },
+      },
+      beforeOpeningDealRule: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ruleId', 'phase', 'effect'],
+        properties: {
+          ruleId: { type: 'string', minLength: 1 },
+          phase: { const: 'beforeOpeningDeal' },
+          effect: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind', 'candidateHands'],
+            properties: {
+              kind: { const: 'openingHandQuality' },
+              candidateHands: { type: 'integer', minimum: 2, maximum: 16 },
             },
           },
         },
@@ -740,6 +883,15 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                   kind: { enum: [...SELECTOR_KINDS] },
                   indicators: { const: 'first' },
                   count: { type: 'integer', minimum: 1, maximum: 4 },
+                  suits: {
+                    type: 'array',
+                    items: { enum: [...SUIT_KINDS] },
+                  },
+                  kinds: {
+                    type: 'array',
+                    items: { type: 'integer', minimum: 0, maximum: 33 },
+                  },
+                  includeRedFive: { type: 'boolean' },
                 },
               },
               probability: { type: 'number', minimum: 0, maximum: 1 },

@@ -3,6 +3,7 @@ import {
   canDeclareSuitWithPlan,
   createInitialSeatAbility,
   executeBeforeNormalDraw,
+  executeBeforeOpeningDeal,
   getCharacterPlan,
   getDefaultCatalog,
   parseAndCompileCatalog,
@@ -125,26 +126,55 @@ function setupRound(
     cursor += 13;
   }
 
-  const wall = shuffled.slice(cursor, TOTAL_TILES - 14);
+  const initialWall = shuffled.slice(cursor, TOTAL_TILES - 14);
+  const chars = base.config.characters ?? ['none', 'none', 'none', 'none'];
+  const roundCatalog =
+    base.catalogHash === getDefaultCatalog().catalogHash
+      ? getDefaultCatalog()
+      : (() => {
+          const parsed = parseAndCompileCatalog(base.catalogSnapshot);
+          if (!parsed.ok) {
+            throw new Error(`능력 카탈로그 검증 실패: ${parsed.errors.join(', ')}`);
+          }
+          return parsed.catalog;
+        })();
+  const plans = [
+    requireCharacterPlan(chars[0], roundCatalog),
+    requireCharacterPlan(chars[1], roundCatalog),
+    requireCharacterPlan(chars[2], roundCatalog),
+    requireCharacterPlan(chars[3], roundCatalog),
+  ] as const;
+
+  const dealResult = executeBeforeOpeningDeal({
+    plans,
+    abilityEnabled: base.config.abilityEnabled === true,
+    hands,
+    wall: initialWall,
+    prng: base.abilityRng,
+  });
+
+  const dealtHands = dealResult.hands;
+  const wall = dealResult.nextWall;
+  const nextAbilityRng = dealResult.nextPrng;
   const firstDraw = wall[0];
   const remainingWall = wall.slice(1);
   if (firstDraw === undefined) {
     throw new Error('패산 초기화에 실패했습니다.');
   }
 
-  const dealerHand = [...(hands[base.dealerSeat] ?? []), firstDraw];
-  hands[base.dealerSeat] = dealerHand;
+  const dealerHand = [...(dealtHands[base.dealerSeat] ?? []), firstDraw];
+  dealtHands[base.dealerSeat] = dealerHand;
 
-  const chars = base.config.characters ?? ['none', 'none', 'none', 'none'];
   const seats: [SeatState, SeatState, SeatState, SeatState] = [
-    createInitialSeatState(0, scores[0], hands[0], chars[0]),
-    createInitialSeatState(1, scores[1], hands[1], chars[1]),
-    createInitialSeatState(2, scores[2], hands[2], chars[2]),
-    createInitialSeatState(3, scores[3], hands[3], chars[3]),
+    createInitialSeatState(0, scores[0], dealtHands[0], chars[0]),
+    createInitialSeatState(1, scores[1], dealtHands[1], chars[1]),
+    createInitialSeatState(2, scores[2], dealtHands[2], chars[2]),
+    createInitialSeatState(3, scores[3], dealtHands[3], chars[3]),
   ];
 
   return {
     ...base,
+    abilityRng: nextAbilityRng,
     wall: remainingWall,
     deadWall,
     doraCount: 1,
@@ -892,6 +922,7 @@ function drawNextTileAndEnterDiscard(
           declaredSuit: targetSeat.ability.declaredSuit,
           remainingCharges: targetSeat.ability.remainingCharges,
           hand: targetSeat.hand,
+          meldsCount: targetSeat.melds.length,
           firstRiichiDiscards,
         },
         wall: newWall,
