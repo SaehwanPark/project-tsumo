@@ -24,4 +24,4 @@ npm run balance        # 헤드리스 일반전/능력전 밸런스 비교 실�
 - [밸런스 비교 리포트](docs/balance-report.md) · 헤드리스 48대국 비교 결과
 - [개발 순서와 완료 기준](docs/roadmap.md)
 
-[개발 지침](AGENTS.md) · [변경 이력](CHANGELOG.md)
+[개발 지침](AGENTS.md) · [변경 이력](CHANGELOG.md) · [애셋 출처](CREDITS.md)
