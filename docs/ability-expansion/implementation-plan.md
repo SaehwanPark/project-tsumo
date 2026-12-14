@@ -34,7 +34,7 @@
 | E6 장 지배 | E5 | C18 시즈노, C28 키라메, C37 아와이 | 3 | 완료 | [#20](https://github.com/SaehwanPark/project-tsumo/issues/20) |
 | E7 팀 계승 | E6 | C31 마이루, C32 히메코 | 2 | 완료 | [#21](https://github.com/SaehwanPark/project-tsumo/issues/21) |
 | E8 복사 | E7 | C17 마호 | 1 | 완료 | [#22](https://github.com/SaehwanPark/project-tsumo/issues/22) |
-| E9 통합 검증 | E8 | 43명 전체와 기존 네 능력 | 전체 | 계획 | [#23](https://github.com/SaehwanPark/project-tsumo/issues/23) |
+| E9 통합 검증 | E8 | 43명 전체와 기존 네 능력 | 전체 | 완료 | [#23](https://github.com/SaehwanPark/project-tsumo/issues/23) |
 
 **새 캐릭터 합계는 11+9+6+8+3+3+2+1=43명이다.** C01~C43은 제공 자료에 대응하는 안정적인 참조 ID이며, 표시명이나 실행 레시피 ID와 분리한다. 각 캐릭터의 최종 도입 책임은 위 표의 한 단계에만 둔다.
 
