@@ -182,6 +182,7 @@ export interface MatchState {
   readonly config: MatchConfig;
   readonly roundWind: Wind;
   readonly roundNumber: number; // 0..3
+  readonly handIndex: number; // 실제 진행된 배패 횟수 (연짱·유국 포함)
   readonly honba: number;
   readonly kyoutaku: number;
   readonly dealerSeat: SeatIndex;
@@ -240,6 +241,11 @@ export interface PublicSeatObservation {
   readonly characterId: CharacterId;
   readonly declaredSuit: Exclude<Suit, 'z'> | null;
   readonly remainingCharges: number | null;
+  readonly awakenedRemainingHands: number;
+  readonly tabooBroken: boolean;
+  readonly counterAttackActive: boolean;
+  readonly postCallBoostActive: boolean;
+  readonly targetingLeader: boolean;
 }
 
 export interface SeatObservation {

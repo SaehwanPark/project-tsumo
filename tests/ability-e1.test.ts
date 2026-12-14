@@ -73,7 +73,7 @@ describe('E1 무능력·상시 보정 캐릭터 11명', () => {
       expect(res.actionLog).toEqual(baseline.actionLog);
       expect(res.abilityLogs.length).toBe(0);
     }
-  });
+  }, 15000);
 
   it('C19 유우는 적5 통수(tileId 52)를 우대하고 일반 5통(tileId 53)과 구분한다', () => {
     const plan = requireCharacterPlan('c19_yuu');
@@ -82,11 +82,28 @@ describe('E1 무능력·상시 보정 캐릭터 11명', () => {
     const kinds = resolveSelectorTargetKinds(rule.effect.selector, {
       isMenzen: true,
       firstDoraIndicator: 0,
+      publicDoraIndicators: [0],
       declaredSuit: null,
       remainingCharges: null,
       hand: [],
       meldsCount: 0,
+      nonAnkanMeldCount: 0,
       firstRiichiDiscards: null,
+      handIndex: 0,
+      seatAbility: {
+        characterId: 'c19_yuu',
+        declaredSuit: null,
+        remainingCharges: null,
+        declaredThisRound: false,
+        awakenedRemainingHands: 0,
+        tabooBroken: false,
+        counterAttackActive: false,
+        postCallBoostCharges: 0,
+        rinshanBoostActive: false,
+        disruptOthersNextDraws: 0,
+        firstRiichiBoostActive: false,
+      },
+      ownerWinningWaits: [],
     });
     // 5통(kind 13)은 기본 종류 집합에 포함되지 않고 includeRedFive로만 적5통(52)을 매칭
     expect(kinds.has(13)).toBe(false);

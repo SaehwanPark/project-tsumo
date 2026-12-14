@@ -151,6 +151,12 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 20
+            },
+            "avoidPublicDoraDiscard": {
+              "type": "boolean"
+            },
+            "preferCallsForAbility": {
+              "type": "boolean"
             }
           }
         }
@@ -183,7 +189,13 @@
                 "$ref": "#/$defs/beforeNormalDrawRule"
               },
               {
+                "$ref": "#/$defs/beforeRinshanDrawRule"
+              },
+              {
                 "$ref": "#/$defs/declareActionRule"
+              },
+              {
+                "$ref": "#/$defs/eventTriggerRule"
               }
             ]
           }
@@ -206,6 +218,15 @@
         "phase": {
           "const": "beforeOpeningDeal"
         },
+        "when": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "counterAttackActive",
+              "tabooIntact"
+            ]
+          }
+        },
         "effect": {
           "type": "object",
           "additionalProperties": false,
@@ -215,7 +236,10 @@
           ],
           "properties": {
             "kind": {
-              "const": "openingHandQuality"
+              "enum": [
+                "openingHandQuality",
+                "openingHandPairs"
+              ]
             },
             "candidateHands": {
               "type": "integer",
@@ -243,6 +267,13 @@
         "phase": {
           "const": "beforeNormalDraw"
         },
+        "subject": {
+          "enum": [
+            "owner",
+            "others",
+            "leader"
+          ]
+        },
         "when": {
           "type": "array",
           "items": {
@@ -256,8 +287,31 @@
                 "enum": [
                   "menzen",
                   "declaredSuitActive",
-                  "firstRiichiExists"
+                  "firstRiichiExists",
+                  "awakened",
+                  "counterAttackActive",
+                  "tabooIntact",
+                  "earlyHands",
+                  "postCallBoostActive",
+                  "disruptOthersActive",
+                  "firstRiichiBoostActive",
+                  "meldCountAtLeast",
+                  "ownerTenpai",
+                  "rinshanBoostActive"
                 ]
+              },
+              "maxHandsExclusive": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              "includeAnkan": {
+                "type": "boolean"
               }
             }
           }
@@ -284,16 +338,23 @@
                 "kind": {
                   "enum": [
                     "dora",
+                    "publicDoraAndRed",
                     "declaredSuit",
                     "handExactCount",
                     "firstRiichiDiscards",
                     "effectiveDraw",
                     "uselessDraw",
+                    "winningDraw",
+                    "effectiveOrWinningDraw",
+                    "ownerWinningWaits",
                     "tilePredicate"
                   ]
                 },
                 "indicators": {
-                  "const": "first"
+                  "enum": [
+                    "first",
+                    "allPublic"
+                  ]
                 },
                 "count": {
                   "type": "integer",
@@ -336,8 +397,99 @@
             },
             "consumeCharge": {
               "type": "boolean"
+            },
+            "consumeState": {
+              "enum": [
+                "postCallBoost",
+                "disruptOthers",
+                "rinshanBoost"
+              ]
             }
           }
+        }
+      }
+    },
+    "beforeRinshanDrawRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "when",
+        "effect"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "beforeRinshanDraw"
+        },
+        "when": {
+          "$ref": "#/$defs/beforeNormalDrawRule/properties/when"
+        },
+        "effect": {
+          "$ref": "#/$defs/beforeNormalDrawRule/properties/effect"
+        }
+      }
+    },
+    "eventTriggerRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "event",
+        "action"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "eventTrigger"
+        },
+        "event": {
+          "enum": [
+            "onSelfWin",
+            "onOtherWin",
+            "onDirectDealIn",
+            "onMeldConfirmed",
+            "onFirstRiichiConfirmed",
+            "onDiscardPublicDoraOrRed"
+          ]
+        },
+        "meldKinds": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "chi",
+              "pon",
+              "daiminkan",
+              "kakan",
+              "ankan"
+            ]
+          }
+        },
+        "action": {
+          "enum": [
+            "setAwakened",
+            "clearAwakened",
+            "setCounterAttack",
+            "clearCounterAttack",
+            "breakTaboo",
+            "grantPostCallBoost",
+            "grantRinshanBoost",
+            "grantDisruptOthers",
+            "setFirstRiichiBoost"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
         }
       }
     },

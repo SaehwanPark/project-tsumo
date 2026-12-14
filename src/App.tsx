@@ -59,16 +59,28 @@ function formatSuitKo(suit: 'm' | 'p' | 's'): string {
   return suit === 'm' ? '만수' : suit === 'p' ? '통수' : '삭수';
 }
 
-function formatPublicAbility(
-  charId: CharacterId,
-  declaredSuit: 'm' | 'p' | 's' | null,
-  remainingCharges: number | null
-): string {
-  const name = getCharacterMeta(charId).name;
-  if (declaredSuit !== null) {
-    return `${name} · ${formatSuitKo(declaredSuit)}(${remainingCharges ?? 0}회)`;
+function formatPublicAbility(seat: SeatObservation['seats'][number]): string {
+  const name = getCharacterMeta(seat.characterId).name;
+  const tags: string[] = [];
+  if (seat.declaredSuit !== null) {
+    tags.push(`${formatSuitKo(seat.declaredSuit)}(${seat.remainingCharges ?? 0}회)`);
   }
-  return name;
+  if (seat.awakenedRemainingHands > 0) {
+    tags.push(`각성 ${seat.awakenedRemainingHands}국`);
+  }
+  if (seat.tabooBroken) {
+    tags.push('금기 깨짐');
+  }
+  if (seat.counterAttackActive) {
+    tags.push('반격 대기');
+  }
+  if (seat.postCallBoostActive) {
+    tags.push('부로 강화');
+  }
+  if (seat.targetingLeader) {
+    tags.push('선두 조준');
+  }
+  return tags.length > 0 ? `${name} · ${tags.join(' · ')}` : name;
 }
 
 function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null {
@@ -673,11 +685,7 @@ export function App(): ReactElement {
           )}
           {obs.abilityEnabled && seat.characterId !== 'none' && (
             <span className="badge badge-ability" title={getCharacterMeta(seat.characterId).summary}>
-              {formatPublicAbility(
-                seat.characterId,
-                seat.declaredSuit,
-                seat.remainingCharges
-              )}
+              {formatPublicAbility(seat)}
             </span>
           )}
           <span className="seat-score">{seat.score.toLocaleString()}점</span>
@@ -916,11 +924,7 @@ export function App(): ReactElement {
                   className="badge badge-ability"
                   title={getCharacterMeta(obs.seats[0].characterId).summary}
                 >
-                  {formatPublicAbility(
-                    obs.seats[0].characterId,
-                    obs.seats[0].declaredSuit,
-                    obs.seats[0].remainingCharges
-                  )}
+                  {formatPublicAbility(obs.seats[0])}
                 </span>
               )}
               {currentWaits.length > 0 && (
