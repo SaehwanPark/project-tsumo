@@ -135,6 +135,7 @@ describe('E7 팀 릴레이와 마이루·히메코 연계', () => {
           takamiSeeds: [],
           takamiHarvested: false,
           teamReservationActiveThisRound: true,
+          copiedCharacterId: null,
         },
         {
           characterId: 'c37_awai',
@@ -157,6 +158,7 @@ describe('E7 팀 릴레이와 마이루·히메코 연계', () => {
           takamiSeeds: [],
           takamiHarvested: false,
           teamReservationActiveThisRound: false,
+          copiedCharacterId: null,
         },
         {
           characterId: 'none',
@@ -179,6 +181,7 @@ describe('E7 팀 릴레이와 마이루·히메코 연계', () => {
           takamiSeeds: [],
           takamiHarvested: false,
           teamReservationActiveThisRound: false,
+          copiedCharacterId: null,
         },
         {
           characterId: 'none',
@@ -201,6 +204,7 @@ describe('E7 팀 릴레이와 마이루·히메코 연계', () => {
           takamiSeeds: [],
           takamiHarvested: false,
           teamReservationActiveThisRound: false,
+          copiedCharacterId: null,
         },
       ],
       hands: [

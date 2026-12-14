@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.16.0-e7",
+  "catalogVersion": "0.17.0-e8",
   "waitPatternSets": {
     "arata-pinzu-7": [
       { "name": "그리크차치", "kinds": [12, 14, 15, 17] },
@@ -1127,6 +1127,7 @@
       "summary": "단체전 릴레이에서 직전 마이루가 화료한 같은 국·본장에 도달하면 아와이의 배패 방해를 무시하는 강한 배패를 받습니다. (개인전에서는 연계 없음)",
       "sourceNote": "원전 보고: 아치가편 단체전 직전 마이루 화료 국·본장 예약 배패(아와이 제약 면역). 개인전 기본 보정 없음.",
       "playableInSelector": true,
+      "teamOnly": true,
       "defaultProfileId": "c32-default",
       "profiles": [
         {
@@ -1135,6 +1136,36 @@
           "source": "achiga",
           "modes": ["east", "hanchan"],
           "recipeIds": ["e7-himeko-relay-consumer"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c17_maho",
+      "refId": "C17",
+      "name": "유메노 마호",
+      "summary": "매 국 시작 시 지원 캐릭터 중 하나의 능력을 원본과 같은 성능으로 복사하며, 상태는 마호 자신에게 독립 귀속됩니다.",
+      "sourceNote": "원전 보고: Saki Portable 매 국 무작위 능력 복사(원본 약화 없음). 자기/순환/무능력/개인전 팀전용 제외 풀 정책.",
+      "playableInSelector": true,
+      "copyPoolPolicy": {
+        "excludeSelf": true,
+        "excludeNoAbility": true,
+        "excludeTeamOnly": true,
+        "excludeRecursiveCopy": true
+      },
+      "defaultProfileId": "c17-default",
+      "profiles": [
+        {
+          "profileId": "c17-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,

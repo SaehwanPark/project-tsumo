@@ -201,7 +201,8 @@ export function chooseCpuAction(
 
   const visibleCounts = estimateVisibleCounts(obs);
   const mySeatInfo = obs.seats[obs.mySeat];
-  const cpuPolicy = getCharacterPlan(mySeatInfo.characterId)?.cpuPolicy;
+  const effectiveCharId = mySeatInfo.copiedCharacterId ?? mySeatInfo.characterId;
+  const cpuPolicy = getCharacterPlan(effectiveCharId)?.cpuPolicy;
   const style: CpuStyle =
     options.style ??
     (obs.abilityEnabled &&

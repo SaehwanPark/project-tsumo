@@ -14,6 +14,7 @@ import type {
   ActiveAbilityGoal,
   BeforeNormalDrawRule,
   CharacterId,
+  CompiledAbilityCatalog,
   CompiledAbilityPlan,
   NormalDrawCondition,
   NormalDrawContext,
@@ -29,6 +30,7 @@ import type {
 export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityState {
   return {
     characterId,
+    copiedCharacterId: null,
     declaredSuit: null,
     remainingCharges: null,
     declaredThisRound: false,
@@ -51,18 +53,83 @@ export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityS
   };
 }
 
+export function getEffectiveSeatPlan(
+  seatAbility: SeatAbilityState,
+  catalog: CompiledAbilityCatalog
+): CompiledAbilityPlan {
+  const effectiveId = seatAbility.copiedCharacterId ?? seatAbility.characterId;
+  return catalog.byCharacterId.get(effectiveId) ?? catalog.byCharacterId.get(seatAbility.characterId)!;
+}
+
+export function listEligibleCopyTargets(params: {
+  readonly catalog: CompiledAbilityCatalog;
+  readonly ownerPlan: CompiledAbilityPlan;
+  readonly isTeamRelay: boolean;
+}): CharacterId[] {
+  const { catalog, ownerPlan, isTeamRelay } = params;
+  const policy = ownerPlan.copyPoolPolicy;
+  if (!policy) return [];
+
+  const eligible: CharacterId[] = [];
+  for (const charDef of catalog.characterList) {
+    const plan = catalog.byCharacterId.get(charDef.id);
+    if (!plan) continue;
+    if (policy.excludeSelf && plan.characterId === ownerPlan.characterId) continue;
+    if (policy.excludeRecursiveCopy && plan.copyPoolPolicy !== null) continue;
+    if (policy.excludeTeamOnly && plan.teamOnly && !isTeamRelay) continue;
+    const ruleCount =
+      plan.beforeOpeningDealRules.length +
+      plan.beforeNormalDrawRules.length +
+      plan.beforeRinshanDrawRules.length +
+      plan.beforeCallResponseRules.length +
+      plan.beforeDiscardLegalRules.length +
+      plan.beforeSettlementRules.length +
+      plan.suppressDrawEffectRules.length +
+      plan.observationRules.length +
+      plan.declareActionRules.length +
+      plan.eventTriggerRules.length;
+    if (policy.excludeNoAbility && ruleCount === 0) continue;
+    eligible.push(plan.characterId);
+  }
+  return eligible.sort();
+}
+
+export function resolveCopiedCharacterForRound(params: {
+  readonly catalog: CompiledAbilityCatalog;
+  readonly ownerPlan: CompiledAbilityPlan;
+  readonly abilityEnabled: boolean;
+  readonly isTeamRelay: boolean;
+  readonly prng: PrngState;
+}): { readonly copiedCharacterId: CharacterId | null; readonly nextPrng: PrngState } {
+  const { catalog, ownerPlan, abilityEnabled, isTeamRelay, prng } = params;
+  if (!abilityEnabled || !ownerPlan.copyPoolPolicy) {
+    return { copiedCharacterId: null, nextPrng: prng };
+  }
+  const eligible = listEligibleCopyTargets({ catalog, ownerPlan, isTeamRelay });
+  if (eligible.length === 0) {
+    return { copiedCharacterId: null, nextPrng: prng };
+  }
+  const [r, nextPrng] = nextRandom(prng);
+  const chosen = eligible[Math.floor(r * eligible.length)] ?? eligible[0]!;
+  return { copiedCharacterId: chosen, nextPrng };
+}
 export function resetSeatAbilityForNewRound(prev: SeatAbilityState): SeatAbilityState {
+  // If previous round used a copied ability, clear match-scoped copied state on new copy round
+  const wasCopy = prev.copiedCharacterId !== null;
   return {
     ...createInitialSeatAbility(prev.characterId),
-    awakenedRemainingHands:
-      prev.awakenedRemainingHands > 0 ? prev.awakenedRemainingHands - 1 : 0,
-    tabooBroken: prev.tabooBroken,
-    counterAttackActive: prev.counterAttackActive,
-    teruChainCount: prev.teruChainCount,
-    teruLastBasePoints: prev.teruLastBasePoints,
-    teruChainBroken: prev.teruChainBroken,
-    takamiSeeds: prev.takamiSeeds,
-    takamiHarvested: prev.takamiHarvested,
+    awakenedRemainingHands: wasCopy
+      ? 0
+      : prev.awakenedRemainingHands > 0
+        ? prev.awakenedRemainingHands - 1
+        : 0,
+    tabooBroken: wasCopy ? false : prev.tabooBroken,
+    counterAttackActive: wasCopy ? false : prev.counterAttackActive,
+    teruChainCount: wasCopy ? 0 : prev.teruChainCount,
+    teruLastBasePoints: wasCopy ? null : prev.teruLastBasePoints,
+    teruChainBroken: wasCopy ? false : prev.teruChainBroken,
+    takamiSeeds: wasCopy ? [] : prev.takamiSeeds,
+    takamiHarvested: wasCopy ? false : prev.takamiHarvested,
   };
 }
 
