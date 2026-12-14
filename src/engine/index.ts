@@ -4,3 +4,6 @@ export * from './shanten';
 export * from './hand-decompose';
 export * from './yaku';
 export * from './scoring';
+export * from './rng';
+export * from './match-types';
+export * from './match-engine';

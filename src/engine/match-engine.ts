@@ -1,0 +1,1979 @@
+import { decomposeWinningHand } from './hand-decompose';
+import type {
+  DiscardEntry,
+  FuritenStatus,
+  MatchConfig,
+  MatchEvent,
+  MatchResult,
+  MatchState,
+  PlayerAction,
+  PlayerRanking,
+  PublicSeatObservation,
+  RonWinnerInfo,
+  RoundRecord,
+  RoundResult,
+  SeatObservation,
+  SeatState,
+  StepResult,
+} from './match-types';
+import { createPrng, shuffleArray } from './rng';
+import { evaluateWinningHand } from './scoring';
+import { calculateShanten, getWaits } from './shanten';
+import {
+  countKinds,
+  isTerminalOrHonor,
+  sortTileIds,
+  tileIdToKind,
+  tileIdToLabel,
+  TOTAL_TILES,
+  TOTAL_TILE_KINDS,
+} from './tiles';
+import type { Meld, SeatIndex, TileId, TileKind, Wind, WinContext } from './types';
+
+export const ENGINE_VERSION = '0.2.0';
+const WINDS: readonly Wind[] = ['east', 'south', 'west', 'north'];
+const STARTING_SCORE = 25000;
+const RETURN_SCORE = 30000;
+const UMA_POINTS: readonly [number, number, number, number] = [30, 10, -10, -30];
+const OKA_POINTS = 20;
+
+export function getSeatWind(seat: SeatIndex, dealerSeat: SeatIndex): Wind {
+  return WINDS[(seat - dealerSeat + 4) % 4] ?? 'east';
+}
+
+function nextSeat(seat: SeatIndex): SeatIndex {
+  return ((seat + 1) % 4) as SeatIndex;
+}
+
+function relativeSeat(fromSeat: SeatIndex, toSeat: SeatIndex): 1 | 2 | 3 {
+  return (((fromSeat - toSeat + 4) % 4) as 1 | 2 | 3);
+}
+
+function makeAllTileIds(): TileId[] {
+  const ids: TileId[] = [];
+  for (let i = 0; i < TOTAL_TILES; i += 1) {
+    ids.push(i);
+  }
+  return ids;
+}
+
+function createInitialSeatState(seat: SeatIndex, score: number, hand: TileId[]): SeatState {
+  return {
+    seat,
+    score,
+    hand: sortTileIds(hand),
+    melds: [],
+    discards: [],
+    isRiichi: false,
+    isDoubleRiichi: false,
+    riichiTurn: null,
+    isIppatsu: false,
+    furitenTemp: false,
+    furitenRiichi: false,
+    pao: { daisangen: null, daisuushii: null },
+    firstTurnPassed: false,
+  };
+}
+
+function setupRound(
+  base: Pick<
+    MatchState,
+    | 'engineVersion'
+    | 'config'
+    | 'roundWind'
+    | 'roundNumber'
+    | 'honba'
+    | 'kyoutaku'
+    | 'dealerSeat'
+    | 'initialDealerSeat'
+    | 'shuffleRng'
+    | 'abilityRng'
+    | 'actionLog'
+    | 'roundHistory'
+  >,
+  scores: readonly [number, number, number, number]
+): MatchState {
+  const [shuffled, nextShuffleRng] = shuffleArray(makeAllTileIds(), base.shuffleRng);
+  const deadWall = shuffled.slice(TOTAL_TILES - 14);
+  let cursor = 0;
+
+  const hands: [TileId[], TileId[], TileId[], TileId[]] = [[], [], [], []];
+  for (let s = 0; s < 4; s += 1) {
+    hands[s] = shuffled.slice(cursor, cursor + 13);
+    cursor += 13;
+  }
+
+  const wall = shuffled.slice(cursor, TOTAL_TILES - 14);
+  const firstDraw = wall[0];
+  const remainingWall = wall.slice(1);
+  if (firstDraw === undefined) {
+    throw new Error('패산 초기화에 실패했습니다.');
+  }
+
+  const dealerHand = [...(hands[base.dealerSeat] ?? []), firstDraw];
+  hands[base.dealerSeat] = dealerHand;
+
+  const seats: [SeatState, SeatState, SeatState, SeatState] = [
+    createInitialSeatState(0, scores[0], hands[0]),
+    createInitialSeatState(1, scores[1], hands[1]),
+    createInitialSeatState(2, scores[2], hands[2]),
+    createInitialSeatState(3, scores[3], hands[3]),
+  ];
+
+  return {
+    ...base,
+    wall: remainingWall,
+    deadWall,
+    doraCount: 1,
+    pendingKandora: 0,
+    seats,
+    phase: {
+      type: 'discard',
+      turnSeat: base.dealerSeat,
+      drawnTileId: firstDraw,
+      isRinshan: false,
+      kuikaeForbiddenKinds: [],
+    },
+    turnCount: 0,
+    kanCount: 0,
+    anyCallsMade: false,
+    shuffleRng: nextShuffleRng,
+    currentRoundActionStart: base.actionLog.length,
+  };
+}
+
+export function createMatch(config: MatchConfig): MatchState {
+  const shuffleRng = createPrng(config.seed);
+  const abilityRng = createPrng((config.seed ^ 0x9e3779b9) >>> 0);
+
+  return setupRound(
+    {
+      engineVersion: ENGINE_VERSION,
+      config,
+      roundWind: 'east',
+      roundNumber: 0,
+      honba: 0,
+      kyoutaku: 0,
+      dealerSeat: 0,
+      initialDealerSeat: 0,
+      shuffleRng,
+      abilityRng,
+      actionLog: [],
+      roundHistory: [],
+    },
+    [STARTING_SCORE, STARTING_SCORE, STARTING_SCORE, STARTING_SCORE]
+  );
+}
+
+function getDoraIndicators(state: MatchState): TileKind[] {
+  const indicators: TileKind[] = [];
+  for (let i = 0; i < state.doraCount; i += 1) {
+    const id = state.deadWall[i];
+    if (id !== undefined) indicators.push(tileIdToKind(id));
+  }
+  return indicators;
+}
+
+function getUraDoraIndicators(state: MatchState): TileKind[] {
+  const indicators: TileKind[] = [];
+  for (let i = 0; i < state.doraCount; i += 1) {
+    const id = state.deadWall[5 + i];
+    if (id !== undefined) indicators.push(tileIdToKind(id));
+  }
+  return indicators;
+}
+
+function getOwnedCounts(seatState: SeatState): number[] {
+  const kinds = [
+    ...seatState.hand.map(tileIdToKind),
+    ...seatState.melds.flatMap((m) => m.tiles.map(tileIdToKind)),
+  ];
+  return countKinds(kinds);
+}
+
+export function getSeatWaits(seatState: SeatState): TileKind[] {
+  if (seatState.hand.length % 3 !== 1) return [];
+  return getWaits(
+    seatState.hand.map(tileIdToKind),
+    seatState.melds.length,
+    getOwnedCounts(seatState)
+  );
+}
+
+export function getFuritenStatus(seatState: SeatState): FuritenStatus {
+  if (seatState.furitenRiichi) {
+    return {
+      isFuriten: true,
+      reason: '리치 후 화료패를 지나쳐 국이 끝날 때까지 론할 수 없어요. 쯔모로만 날 수 있어요.',
+    };
+  }
+  if (seatState.furitenTemp) {
+    return {
+      isFuriten: true,
+      reason: '방금 론할 수 있는 패를 지나쳐 다음 타패 전까지 론할 수 없어요.',
+    };
+  }
+  const waits = getSeatWaits(seatState);
+  if (waits.length > 0) {
+    const discardKinds = new Set(seatState.discards.map((d) => tileIdToKind(d.tileId)));
+    if (waits.some((w) => discardKinds.has(w))) {
+      return {
+        isFuriten: true,
+        reason: '내가 버린 패가 대기에 있어요. 지금은 쯔모로만 날 수 있어요.',
+      };
+    }
+  }
+  return { isFuriten: false, reason: null };
+}
+
+function isMenzen(seatState: SeatState): boolean {
+  return seatState.melds.every((m) => m.kind === 'ankan');
+}
+
+function buildWinContext(
+  state: MatchState,
+  seat: SeatIndex,
+  options: {
+    isTsumo: boolean;
+    isRinshan?: boolean;
+    isChankan?: boolean;
+    isHaitei?: boolean;
+    isHoutei?: boolean;
+    isTenhou?: boolean;
+    isChiihou?: boolean;
+  }
+): WinContext {
+  const seatState = state.seats[seat];
+  return {
+    seatWind: getSeatWind(seat, state.dealerSeat),
+    roundWind: state.roundWind,
+    isTsumo: options.isTsumo,
+    isRiichi: seatState.isRiichi,
+    isDoubleRiichi: seatState.isDoubleRiichi,
+    isIppatsu: seatState.isIppatsu,
+    isRinshan: options.isRinshan ?? false,
+    isChankan: options.isChankan ?? false,
+    isHaitei: options.isHaitei ?? false,
+    isHoutei: options.isHoutei ?? false,
+    isTenhou: options.isTenhou ?? false,
+    isChiihou: options.isChiihou ?? false,
+    doraIndicators: getDoraIndicators(state),
+    uraDoraIndicators: getUraDoraIndicators(state),
+    honba: state.honba,
+    kyoutaku: state.kyoutaku,
+    isDealer: seat === state.dealerSeat,
+  };
+}
+
+function canRiichiAnkan(seatState: SeatState, kind: TileKind, drawnTileId: TileId): boolean {
+  if (!seatState.isRiichi) return false;
+  const handWithoutDrawn = seatState.hand.filter((id) => id !== drawnTileId);
+  if (handWithoutDrawn.length % 3 !== 1) return false;
+
+  const beforeKinds = handWithoutDrawn.map(tileIdToKind);
+  const beforeWaits = getWaits(beforeKinds, seatState.melds.length, getOwnedCounts(seatState));
+  if (beforeWaits.length === 0) return false;
+
+  const afterClosedIds = seatState.hand.filter((id) => tileIdToKind(id) !== kind);
+  const afterKinds = afterClosedIds.map(tileIdToKind);
+  const afterWaits = getWaits(afterKinds, seatState.melds.length + 1, getOwnedCounts(seatState));
+
+  if (beforeWaits.length !== afterWaits.length) return false;
+  const afterWaitSet = new Set(afterWaits);
+  if (!beforeWaits.every((w) => afterWaitSet.has(w))) return false;
+
+  // Songi check: in every decomposition of (handWithoutDrawn + wait), `kind` must never be part of a shuntsu or pair
+  for (const w of beforeWaits) {
+    const decomps = decomposeWinningHand([...beforeKinds, w], seatState.melds, w, false);
+    for (const d of decomps) {
+      if (d.form !== 'standard') return false;
+      if (d.pairKind === kind) return false;
+      for (const m of d.melds) {
+        if (m.type === 'shuntsu') {
+          if (kind >= m.firstKind && kind <= m.firstKind + 2) {
+            return false;
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function canKyuushu(state: MatchState, seatState: SeatState, drawnTileId: TileId | null): boolean {
+  if (drawnTileId === null) return false;
+  if (seatState.firstTurnPassed || state.anyCallsMade) return false;
+  const uniqueTermHonors = new Set<TileKind>();
+  for (const id of seatState.hand) {
+    const k = tileIdToKind(id);
+    if (isTerminalOrHonor(k)) uniqueTermHonors.add(k);
+  }
+  return uniqueTermHonors.size >= 9;
+}
+
+function getDiscardLegalActions(state: MatchState, seat: SeatIndex): PlayerAction[] {
+  if (state.phase.type !== 'discard' || state.phase.turnSeat !== seat) {
+    return [];
+  }
+  const seatState = state.seats[seat];
+  const actions: PlayerAction[] = [];
+  const drawnId = state.phase.drawnTileId;
+  const forbidden = new Set(state.phase.kuikaeForbiddenKinds);
+
+  // Tsumo win check
+  if (drawnId !== null) {
+    const handWithoutDrawn = seatState.hand.filter((id) => id !== drawnId);
+    const isTenhou =
+      !seatState.firstTurnPassed && !state.anyCallsMade && seat === state.dealerSeat;
+    const isChiihou =
+      !seatState.firstTurnPassed && !state.anyCallsMade && seat !== state.dealerSeat;
+    const isHaitei = state.wall.length === 0 && !state.phase.isRinshan;
+    const ctx = buildWinContext(state, seat, {
+      isTsumo: true,
+      isRinshan: state.phase.isRinshan,
+      isHaitei,
+      isTenhou,
+      isChiihou,
+    });
+    if (evaluateWinningHand(handWithoutDrawn, seatState.melds, drawnId, ctx) !== null) {
+      actions.push({ type: 'tsumo' });
+    }
+  }
+
+  // Kyuushu
+  if (canKyuushu(state, seatState, drawnId)) {
+    actions.push({ type: 'kyuushu' });
+  }
+
+  // Ankan & Kakan
+  if (drawnId !== null && state.kanCount < 4 && state.wall.length >= 1) {
+    const closedCounts = countKinds(seatState.hand.map(tileIdToKind));
+    for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+      if ((closedCounts[k] ?? 0) === 4) {
+        if (!seatState.isRiichi || canRiichiAnkan(seatState, k, drawnId)) {
+          actions.push({ type: 'ankan', kind: k });
+        }
+      }
+    }
+    if (!seatState.isRiichi) {
+      for (const m of seatState.melds) {
+        if (m.kind === 'pon') {
+          const ponKind = tileIdToKind(m.tiles[0]);
+          const matchingId = seatState.hand.find((id) => tileIdToKind(id) === ponKind);
+          if (matchingId !== undefined) {
+            actions.push({ type: 'kakan', tileId: matchingId });
+          }
+        }
+      }
+    }
+  }
+
+  // Discards
+  if (seatState.isRiichi && drawnId !== null) {
+    actions.push({ type: 'discard', tileId: drawnId, riichi: false });
+  } else {
+    const canDeclareRiichi =
+      isMenzen(seatState) &&
+      !seatState.isRiichi &&
+      seatState.score >= 1000 &&
+      state.wall.length >= 4 &&
+      drawnId !== null;
+
+    const seenNormalDiscard = new Set<string>();
+    for (const id of seatState.hand) {
+      const kind = tileIdToKind(id);
+      if (forbidden.has(kind)) continue;
+
+      const dedupKey = `${id}`;
+      if (!seenNormalDiscard.has(dedupKey)) {
+        seenNormalDiscard.add(dedupKey);
+        actions.push({ type: 'discard', tileId: id, riichi: false });
+      }
+
+      if (canDeclareRiichi) {
+        const remainingKinds = seatState.hand
+          .filter((hid) => hid !== id)
+          .map(tileIdToKind);
+        if (calculateShanten(remainingKinds, seatState.melds.length) === 0) {
+          const waits = getWaits(remainingKinds, seatState.melds.length, getOwnedCounts(seatState));
+          if (waits.length > 0) {
+            actions.push({ type: 'discard', tileId: id, riichi: true });
+          }
+        }
+      }
+    }
+  }
+
+  return actions;
+}
+
+function getChiCombinations(
+  hand: readonly TileId[],
+  discardedId: TileId
+): Array<readonly [TileId, TileId]> {
+  const kind = tileIdToKind(discardedId);
+  if (kind >= 27) return [];
+  const num = (kind % 9) + 1;
+  const base = Math.floor(kind / 9) * 9;
+
+  const byKind = new Map<TileKind, TileId[]>();
+  for (const id of hand) {
+    const k = tileIdToKind(id);
+    const list = byKind.get(k) ?? [];
+    list.push(id);
+    byKind.set(k, list);
+  }
+
+  const pickDistinctVariants = (k: TileKind): TileId[] => {
+    const list = byKind.get(k) ?? [];
+    if (list.length === 0) return [];
+    // Distinguish red 5 vs normal 5 so player can choose
+    const red = list.find((id) => id === 16 || id === 52 || id === 88);
+    const normal = list.find((id) => id !== 16 && id !== 52 && id !== 88);
+    const out: TileId[] = [];
+    if (normal !== undefined) out.push(normal);
+    if (red !== undefined) out.push(red);
+    return out;
+  };
+
+  const combos: Array<readonly [TileId, TileId]> = [];
+  const patterns: Array<[number, number, TileKind[]]> = [];
+  if (num >= 3) {
+    const forbidden = num === 4 ? [kind, base + 0] : [kind]; //Wait: 23 + 4 -> 1 and 4 forbidden; 12 + 3 -> only 3 forbidden
+    patterns.push([kind - 2, kind - 1, num >= 4 ? [kind, kind - 3] : [kind]]);
+    void forbidden;
+  }
+  if (num >= 2 && num <= 8) {
+    patterns.push([kind - 1, kind + 1, [kind]]);
+  }
+  if (num <= 7) {
+    patterns.push([kind + 1, kind + 2, num <= 6 ? [kind, kind + 3] : [kind]]);
+  }
+
+  for (const [k1, k2, forbidden] of patterns) {
+    const v1s = pickDistinctVariants(k1);
+    const v2s = pickDistinctVariants(k2);
+    for (const id1 of v1s) {
+      for (const id2 of v2s) {
+        const remaining = hand.filter((h) => h !== id1 && h !== id2);
+        const hasLegalDiscard = remaining.some((h) => !forbidden.includes(tileIdToKind(h)));
+        if (hasLegalDiscard) {
+          combos.push([id1, id2]);
+        }
+      }
+    }
+  }
+
+  return combos;
+}
+
+function getPonCombinations(
+  hand: readonly TileId[],
+  discardedKind: TileKind
+): Array<readonly [TileId, TileId]> {
+  const matching = hand.filter((id) => tileIdToKind(id) === discardedKind);
+  if (matching.length < 2) return [];
+  const remaining = hand.filter((id) => tileIdToKind(id) !== discardedKind);
+  if (remaining.length === 0) return [];
+
+  const red = matching.find((id) => id === 16 || id === 52 || id === 88);
+  const normals = matching.filter((id) => id !== 16 && id !== 52 && id !== 88);
+  const combos: Array<readonly [TileId, TileId]> = [];
+  if (normals.length >= 2) {
+    combos.push([normals[0]!, normals[1]!]);
+  }
+  if (red !== undefined && normals.length >= 1) {
+    combos.push([red, normals[0]!]);
+  }
+  return combos;
+}
+
+function getCallResponseLegalActions(state: MatchState, seat: SeatIndex): PlayerAction[] {
+  if (state.phase.type !== 'call_response') return [];
+  if (!state.phase.pendingSeats.includes(seat)) return [];
+  if (state.phase.responses[seat] !== undefined) return [];
+
+  const seatState = state.seats[seat];
+  const discardedId = state.phase.discardedTileId;
+  const discardedKind = tileIdToKind(discardedId);
+  const actions: PlayerAction[] = [];
+
+  // Ron check
+  const furiten = getFuritenStatus(seatState);
+  if (!furiten.isFuriten) {
+    const ctx = buildWinContext(state, seat, {
+      isTsumo: false,
+      isHoutei: state.wall.length === 0,
+    });
+    if (evaluateWinningHand(seatState.hand, seatState.melds, discardedId, ctx) !== null) {
+      actions.push({ type: 'ron' });
+    }
+  }
+
+  // Calls only if not riichi and live wall > 0
+  if (!seatState.isRiichi && state.wall.length > 0) {
+    // Minkan
+    if (state.kanCount < 4 && state.wall.length >= 1) {
+      const matching = seatState.hand.filter((id) => tileIdToKind(id) === discardedKind);
+      if (matching.length === 3) {
+        actions.push({ type: 'minkan' });
+      }
+    }
+
+    // Pon
+    for (const pair of getPonCombinations(seatState.hand, discardedKind)) {
+      actions.push({ type: 'pon', tiles: pair });
+    }
+
+    // Chi (only from 상가)
+    if (nextSeat(state.phase.fromSeat) === seat) {
+      for (const pair of getChiCombinations(seatState.hand, discardedId)) {
+        actions.push({ type: 'chi', tiles: pair });
+      }
+    }
+  }
+
+  if (actions.length > 0) {
+    actions.push({ type: 'pass' });
+  }
+  return actions;
+}
+
+function getKanResponseLegalActions(state: MatchState, seat: SeatIndex): PlayerAction[] {
+  if (state.phase.type !== 'kan_response') return [];
+  if (!state.phase.pendingSeats.includes(seat)) return [];
+  if (state.phase.responses[seat] !== undefined) return [];
+
+  const seatState = state.seats[seat];
+  if (getFuritenStatus(seatState).isFuriten) return [];
+
+  const ctx = buildWinContext(state, seat, {
+    isTsumo: false,
+    isChankan: true,
+  });
+  const winResult = evaluateWinningHand(seatState.hand, seatState.melds, state.phase.tileId, ctx);
+  if (winResult === null) return [];
+
+  // On ankan, only kokushi can chankan
+  if (state.phase.kanKind === 'ankan') {
+    const isKokushi = winResult.yaku.some((y) => y.id === 'kokushi');
+    if (!isKokushi) return [];
+  }
+
+  return [{ type: 'ron' }, { type: 'pass' }];
+}
+
+export function getLegalActions(state: MatchState, seat: SeatIndex): PlayerAction[] {
+  switch (state.phase.type) {
+    case 'discard':
+      return getDiscardLegalActions(state, seat);
+    case 'call_response':
+      return getCallResponseLegalActions(state, seat);
+    case 'kan_response':
+      return getKanResponseLegalActions(state, seat);
+    case 'round_result':
+      return seat === 0 ? [{ type: 'next_round' }] : [];
+    case 'match_result':
+      return [];
+  }
+}
+
+function actionsEqual(a: PlayerAction, b: PlayerAction): boolean {
+  if (a.type !== b.type) return false;
+  switch (a.type) {
+    case 'discard':
+      return b.type === 'discard' && a.tileId === b.tileId && a.riichi === b.riichi;
+    case 'ankan':
+      return b.type === 'ankan' && a.kind === b.kind;
+    case 'kakan':
+      return b.type === 'kakan' && a.tileId === b.tileId;
+    case 'chi':
+      return (
+        b.type === 'chi' &&
+        ((a.tiles[0] === b.tiles[0] && a.tiles[1] === b.tiles[1]) ||
+          (a.tiles[0] === b.tiles[1] && a.tiles[1] === b.tiles[0]))
+      );
+    case 'pon':
+      return (
+        b.type === 'pon' &&
+        ((a.tiles[0] === b.tiles[0] && a.tiles[1] === b.tiles[1]) ||
+          (a.tiles[0] === b.tiles[1] && a.tiles[1] === b.tiles[0]))
+      );
+    default:
+      return true;
+  }
+}
+
+function getPaoSeatForWin(seatState: SeatState, yakuIds: readonly string[]): SeatIndex | null {
+  if (yakuIds.includes('daisangen') && seatState.pao.daisangen !== null) {
+    return seatState.pao.daisangen;
+  }
+  if (yakuIds.includes('daisuushii') && seatState.pao.daisuushii !== null) {
+    return seatState.pao.daisuushii;
+  }
+  return null;
+}
+
+function isOorasuOrExtension(state: MatchState): {
+  isOorasu: boolean;
+  isExtension: boolean;
+  isExtensionLimit: boolean;
+} {
+  if (state.config.mode === 'east') {
+    const isOorasu = state.roundWind === 'east' && state.roundNumber === 3;
+    const isExtension = state.roundWind === 'south';
+    const isExtensionLimit = state.roundWind === 'south' && state.roundNumber === 3;
+    return { isOorasu, isExtension, isExtensionLimit };
+  }
+  const isOorasu = state.roundWind === 'south' && state.roundNumber === 3;
+  const isExtension = state.roundWind === 'west';
+  const isExtensionLimit = state.roundWind === 'west' && state.roundNumber === 3;
+  return { isOorasu, isExtension, isExtensionLimit };
+}
+
+function computeRankOrder(
+  scores: readonly [number, number, number, number],
+  initialDealerSeat: SeatIndex
+): SeatIndex[] {
+  const seats: SeatIndex[] = [0, 1, 2, 3];
+  return seats.sort((a, b) => {
+    const diff = scores[b] - scores[a];
+    if (diff !== 0) return diff;
+    const distA = (a - initialDealerSeat + 4) % 4;
+    const distB = (b - initialDealerSeat + 4) % 4;
+    return distA - distB;
+  });
+}
+
+function checkMatchEndsAfterRound(
+  state: MatchState,
+  newScores: readonly [number, number, number, number],
+  dealerContinues: boolean
+): boolean {
+  if (newScores.some((s) => s < 0)) {
+    return true; // 토비
+  }
+  const { isOorasu, isExtension, isExtensionLimit } = isOorasuOrExtension(state);
+  const maxScore = Math.max(...newScores);
+  const ranked = computeRankOrder(newScores, state.initialDealerSeat);
+  const dealerIsFirst = ranked[0] === state.dealerSeat;
+
+  if (isExtension) {
+    if (maxScore >= RETURN_SCORE) return true;
+    if (isExtensionLimit && !dealerContinues) return true;
+    return false;
+  }
+
+  if (isOorasu) {
+    if (!dealerContinues) {
+      return maxScore >= RETURN_SCORE;
+    }
+    // 오라스 아가리야메/텐파이야메: 친이 1위이고 30,000점 이상이면 종료
+    if (dealerIsFirst && maxScore >= RETURN_SCORE) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function buildMatchResult(
+  state: MatchState,
+  scores: readonly [number, number, number, number],
+  kyoutaku: number
+): MatchResult {
+  const ranked = computeRankOrder(scores, state.initialDealerSeat);
+  const adjustedScores: [number, number, number, number] = [...scores];
+  const firstSeat = ranked[0]!;
+  adjustedScores[firstSeat] = adjustedScores[firstSeat] + kyoutaku * 1000;
+
+  const rankings: PlayerRanking[] = ranked.map((seat, idx) => {
+    const rawScore = adjustedScores[seat];
+    const uma = UMA_POINTS[idx] ?? 0;
+    const oka = idx === 0 ? OKA_POINTS : 0;
+    const finalPoints = Number(((rawScore - RETURN_SCORE) / 1000 + uma + oka).toFixed(1));
+    return {
+      seat,
+      rank: (idx + 1) as 1 | 2 | 3 | 4,
+      rawScore,
+      finalPoints,
+    };
+  });
+
+  const reason: MatchResult['reason'] = scores.some((s) => s < 0)
+    ? 'tobi'
+    : isOorasuOrExtension(state).isExtensionLimit
+      ? 'extension_limit'
+      : 'normal';
+
+  return { rankings, reason };
+}
+
+function finalizeRound(
+  state: MatchState,
+  result: RoundResult,
+  newKyoutaku: number,
+  actionSeat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): MatchState {
+  const newScores: [number, number, number, number] = [
+    state.seats[0].score + result.scoreDeltas[0],
+    state.seats[1].score + result.scoreDeltas[1],
+    state.seats[2].score + result.scoreDeltas[2],
+    state.seats[3].score + result.scoreDeltas[3],
+  ];
+  const updatedSeats = state.seats.map((s, idx) => ({
+    ...s,
+    score: newScores[idx]!,
+  })) as [SeatState, SeatState, SeatState, SeatState];
+
+  const actionLog = [...state.actionLog, { seat: actionSeat, action }];
+  const roundRecord: RoundRecord = {
+    roundWind: state.roundWind,
+    roundNumber: state.roundNumber,
+    honba: state.honba,
+    kyoutaku: newKyoutaku,
+    dealerSeat: state.dealerSeat,
+    doraIndicators: getDoraIndicators(state),
+    uraDoraIndicators: getUraDoraIndicators(state),
+    result,
+    actionStartIndex: state.currentRoundActionStart,
+    actionEndIndex: actionLog.length,
+  };
+
+  void events;
+
+  return {
+    ...state,
+    kyoutaku: newKyoutaku,
+    seats: updatedSeats,
+    phase: { type: 'round_result', result },
+    actionLog,
+    roundHistory: [...state.roundHistory, roundRecord],
+  };
+}
+
+function drawNextTileAndEnterDiscard(
+  state: MatchState,
+  seat: SeatIndex,
+  fromDeadWall: boolean,
+  pendingKandoraAfter?: boolean
+): MatchState {
+  let newWall = [...state.wall];
+  let newDeadWall = [...state.deadWall];
+  let drawnTileId: TileId | undefined;
+
+  if (fromDeadWall) {
+    drawnTileId = newDeadWall[10];
+    const repl = newWall.pop();
+    if (drawnTileId === undefined || repl === undefined) {
+      throw new Error('영상패 보충에 실패했습니다.');
+    }
+    newDeadWall = [...newDeadWall.slice(0, 10), ...newDeadWall.slice(11), repl];
+  } else {
+    drawnTileId = newWall[0];
+    newWall = newWall.slice(1);
+    if (drawnTileId === undefined) {
+      throw new Error('패산이 비어 쯔모할 수 없습니다.');
+    }
+  }
+
+  const targetSeat = state.seats[seat];
+  const updatedSeats = state.seats.map((s, idx) =>
+    idx === seat ? { ...s, hand: sortTileIds([...s.hand, drawnTileId]) } : s
+  ) as [SeatState, SeatState, SeatState, SeatState];
+
+  void pendingKandoraAfter;
+
+  return {
+    ...state,
+    wall: newWall,
+    deadWall: newDeadWall,
+    seats: updatedSeats,
+    phase: {
+      type: 'discard',
+      turnSeat: seat,
+      drawnTileId,
+      isRinshan: fromDeadWall,
+      kuikaeForbiddenKinds: [],
+    },
+    turnCount: state.turnCount + 1,
+  };
+}
+
+function resolveExhaustiveDraw(
+  state: MatchState,
+  actionSeat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): MatchState {
+  const tenpaiSeats: SeatIndex[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const s = i as SeatIndex;
+    if (getSeatWaits(state.seats[s]).length > 0) {
+      tenpaiSeats.push(s);
+    }
+  }
+
+  const deltas: [number, number, number, number] = [0, 0, 0, 0];
+  if (tenpaiSeats.length > 0 && tenpaiSeats.length < 4) {
+    const winEach = 3000 / tenpaiSeats.length;
+    const loseEach = 3000 / (4 - tenpaiSeats.length);
+    for (let i = 0; i < 4; i += 1) {
+      const s = i as SeatIndex;
+      deltas[s] = tenpaiSeats.includes(s) ? winEach : -loseEach;
+    }
+  }
+
+  const newScores: [number, number, number, number] = [
+    state.seats[0].score + deltas[0],
+    state.seats[1].score + deltas[1],
+    state.seats[2].score + deltas[2],
+    state.seats[3].score + deltas[3],
+  ];
+  const dealerContinues = tenpaiSeats.includes(state.dealerSeat);
+  const matchEnds = checkMatchEndsAfterRound(state, newScores, dealerContinues);
+
+  events.push({ type: 'exhaustive_draw', message: '황패유국입니다.' });
+  return finalizeRound(
+    state,
+    {
+      kind: 'exhaustive_draw',
+      tenpaiSeats,
+      scoreDeltas: deltas,
+      dealerContinues,
+      matchEnds,
+    },
+    state.kyoutaku,
+    actionSeat,
+    action,
+    events
+  );
+}
+
+function resolveAbortiveDraw(
+  state: MatchState,
+  reason: 'kyuushu' | 'suufon_renda' | 'suucha_riichi' | 'suukan_sanra' | 'triple_ron',
+  reasonLabel: string,
+  actionSeat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): MatchState {
+  events.push({ type: 'abortive_draw', message: `${reasonLabel}(으)로 유국되었습니다.` });
+  return finalizeRound(
+    state,
+    {
+      kind: 'abortive_draw',
+      reason,
+      reasonLabel,
+      scoreDeltas: [0, 0, 0, 0],
+      dealerContinues: true,
+      matchEnds: false,
+    },
+    state.kyoutaku,
+    actionSeat,
+    action,
+    events
+  );
+}
+
+function checkSuufonRenda(state: MatchState): boolean {
+  if (state.anyCallsMade) return false;
+  const firstKinds: TileKind[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const d = state.seats[i]!.discards;
+    if (d.length !== 1) return false;
+    const k = tileIdToKind(d[0]!.tileId);
+    if (k < 27 || k > 30) return false;
+    firstKinds.push(k);
+  }
+  return firstKinds.every((k) => k === firstKinds[0]);
+}
+
+function checkSuukanSanra(state: MatchState): boolean {
+  if (state.kanCount < 4) return false;
+  const seatsWithKan = state.seats.filter((s) =>
+    s.melds.some((m) => m.kind === 'ankan' || m.kind === 'minkan' || m.kind === 'kakan')
+  ).length;
+  return seatsWithKan >= 2;
+}
+
+function advanceAfterNoCall(
+  state: MatchState,
+  fromSeat: SeatIndex,
+  isRiichiDiscard: boolean,
+  actionSeat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): MatchState {
+  let working = state;
+
+  // Finalize riichi declaration if discard passed without ron
+  if (isRiichiDiscard) {
+    const s = working.seats[fromSeat];
+    const isDouble = !s.firstTurnPassed && !working.anyCallsMade;
+    const updatedSeats = working.seats.map((seatState, idx) =>
+      idx === fromSeat
+        ? {
+            ...seatState,
+            score: seatState.score - 1000,
+            isRiichi: true,
+            isDoubleRiichi: isDouble,
+            riichiTurn: seatState.discards.length - 1,
+            isIppatsu: true,
+          }
+        : seatState
+    ) as [SeatState, SeatState, SeatState, SeatState];
+    working = {
+      ...working,
+      kyoutaku: working.kyoutaku + 1,
+      seats: updatedSeats,
+    };
+    events.push({ type: 'riichi_accepted', seat: fromSeat, message: '리치가 성립했습니다.' });
+
+    // 4-riichi abortive draw
+    if (working.seats.every((st) => st.isRiichi)) {
+      return resolveAbortiveDraw(working, 'suucha_riichi', '사가리치', actionSeat, action, events);
+    }
+  }
+
+  // Reveal pending kandora (from minkan/kakan)
+  if (working.pendingKandora > 0) {
+    working = {
+      ...working,
+      doraCount: Math.min(5, working.doraCount + working.pendingKandora),
+      pendingKandora: 0,
+    };
+  }
+
+  if (checkSuufonRenda(working)) {
+    return resolveAbortiveDraw(working, 'suufon_renda', '사풍연타', actionSeat, action, events);
+  }
+  if (checkSuukanSanra(working)) {
+    return resolveAbortiveDraw(working, 'suukan_sanra', '사깡산료', actionSeat, action, events);
+  }
+
+  if (working.wall.length === 0) {
+    return resolveExhaustiveDraw(working, actionSeat, action, events);
+  }
+
+  const next = nextSeat(fromSeat);
+  const drawn = drawNextTileAndEnterDiscard(working, next, false);
+  return {
+    ...drawn,
+    actionLog: [...working.actionLog, { seat: actionSeat, action }],
+  };
+}
+
+function resolveRonWinners(
+  state: MatchState,
+  fromSeat: SeatIndex,
+  tileId: TileId,
+  winnerSeats: SeatIndex[],
+  isChankan: boolean,
+  actionSeat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): MatchState {
+  if (winnerSeats.length >= 3) {
+    return resolveAbortiveDraw(state, 'triple_ron', '트리플 론', actionSeat, action, events);
+  }
+
+  // Sort by counter-clockwise order from fromSeat (head-bump priority)
+  const ordered = [...winnerSeats].sort(
+    (a, b) => ((a - fromSeat + 4) % 4) - ((b - fromSeat + 4) % 4)
+  );
+
+  const deltas: [number, number, number, number] = [0, 0, 0, 0];
+  const winners: RonWinnerInfo[] = [];
+
+  ordered.forEach((wSeat, idx) => {
+    const isHeadBump = idx === 0;
+    const ctx = buildWinContext(state, wSeat, {
+      isTsumo: false,
+      isChankan,
+      isHoutei: !isChankan && state.wall.length === 0,
+    });
+    const scoreRes = evaluateWinningHand(
+      state.seats[wSeat].hand,
+      state.seats[wSeat].melds,
+      tileId,
+      ctx
+    );
+    if (!scoreRes) {
+      throw new Error('론 판정 중 유효한 역을 찾지 못했습니다.');
+    }
+
+    const baseRon = scoreRes.payments.ron ?? 0;
+    const honbaBonus = isHeadBump ? state.honba * 300 : 0;
+    const kyoutakuBonus = isHeadBump ? state.kyoutaku * 1000 : 0;
+
+    const paoSeat =
+      scoreRes.yakumanCount > 0
+        ? getPaoSeatForWin(
+            state.seats[wSeat],
+            scoreRes.yaku.map((y) => y.id)
+          )
+        : null;
+
+    if (paoSeat !== null && paoSeat !== fromSeat) {
+      const half = baseRon / 2;
+      deltas[paoSeat] -= half;
+      deltas[fromSeat] -= half + honbaBonus;
+    } else {
+      deltas[fromSeat] -= baseRon + honbaBonus;
+    }
+
+    const gain = baseRon + honbaBonus + kyoutakuBonus;
+    deltas[wSeat] += gain;
+
+    winners.push({
+      seat: wSeat,
+      scoreResult: scoreRes,
+      scoreDelta: gain,
+      paoSeat,
+    });
+  });
+
+  const newScores: [number, number, number, number] = [
+    state.seats[0].score + deltas[0],
+    state.seats[1].score + deltas[1],
+    state.seats[2].score + deltas[2],
+    state.seats[3].score + deltas[3],
+  ];
+  const dealerContinues = ordered.includes(state.dealerSeat);
+  const matchEnds = checkMatchEndsAfterRound(state, newScores, dealerContinues);
+
+  events.push({ type: 'ron', message: '론 화료!' });
+  return finalizeRound(
+    state,
+    {
+      kind: 'ron',
+      fromSeat,
+      winningTileId: tileId,
+      winners,
+      scoreDeltas: deltas,
+      dealerContinues,
+      matchEnds,
+    },
+    0,
+    actionSeat,
+    action,
+    events
+  );
+}
+
+function updatePaoOnMeld(
+  seatState: SeatState,
+  newMeld: Meld,
+  fromSeat: SeatIndex
+): SeatState['pao'] {
+  const kind = tileIdToKind(newMeld.tiles[0]);
+  const allMelds = [...seatState.melds, newMeld];
+  let daisangen = seatState.pao.daisangen;
+  let daisuushii = seatState.pao.daisuushii;
+
+  if (kind >= 31 && kind <= 33 && daisangen === null) {
+    const dragonCount = allMelds.filter((m) => {
+      const k = tileIdToKind(m.tiles[0]);
+      return k >= 31 && k <= 33;
+    }).length;
+    if (dragonCount === 3) daisangen = fromSeat;
+  }
+
+  if (kind >= 27 && kind <= 30 && daisuushii === null) {
+    const windCount = allMelds.filter((m) => {
+      const k = tileIdToKind(m.tiles[0]);
+      return k >= 27 && k <= 30;
+    }).length;
+    if (windCount === 4) daisuushii = fromSeat;
+  }
+
+  return { daisangen, daisuushii };
+}
+
+function computeKuikaeForChi(
+  tiles: readonly [TileId, TileId],
+  calledId: TileId
+): TileKind[] {
+  const calledKind = tileIdToKind(calledId);
+  const kinds = [...tiles.map(tileIdToKind), calledKind].sort((a, b) => a - b);
+  const forbidden: TileKind[] = [calledKind];
+  const minK = kinds[0]!;
+  const maxK = kinds[2]!;
+  if (calledKind === minK && maxK % 9 < 8) {
+    forbidden.push(maxK + 1);
+  } else if (calledKind === maxK && minK % 9 > 0) {
+    forbidden.push(minK - 1);
+  }
+  return forbidden;
+}
+
+function executeCallMeld(
+  state: MatchState,
+  callerSeat: SeatIndex,
+  fromSeat: SeatIndex,
+  discardedTileId: TileId,
+  isRiichiDiscard: boolean,
+  callAction: Extract<PlayerAction, { type: 'chi' | 'pon' | 'minkan' }>,
+  actionSeat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): MatchState {
+  let working = state;
+
+  // Finalize riichi if discard was a riichi declaration (called by chi/pon/minkan, so riichi still succeeds!)
+  if (isRiichiDiscard) {
+    const s = working.seats[fromSeat];
+    const isDouble = !s.firstTurnPassed && !working.anyCallsMade;
+    const updated = working.seats.map((st, idx) =>
+      idx === fromSeat
+        ? {
+            ...st,
+            score: st.score - 1000,
+            isRiichi: true,
+            isDoubleRiichi: isDouble,
+            riichiTurn: st.discards.length - 1,
+            isIppatsu: true,
+          }
+        : st
+    ) as [SeatState, SeatState, SeatState, SeatState];
+    working = { ...working, kyoutaku: working.kyoutaku + 1, seats: updated };
+  }
+
+  const caller = working.seats[callerSeat];
+  const rel = relativeSeat(fromSeat, callerSeat);
+  let newMeld: Meld;
+  let removedFromHand: TileId[];
+  let kuikaeForbiddenKinds: TileKind[] = [];
+
+  if (callAction.type === 'chi') {
+    newMeld = {
+      kind: 'chi',
+      tiles: [discardedTileId, callAction.tiles[0], callAction.tiles[1]],
+      calledTileId: discardedTileId,
+      fromRelative: 3,
+    };
+    removedFromHand = [...callAction.tiles];
+    kuikaeForbiddenKinds = computeKuikaeForChi(callAction.tiles, discardedTileId);
+  } else if (callAction.type === 'pon') {
+    newMeld = {
+      kind: 'pon',
+      tiles: [discardedTileId, callAction.tiles[0], callAction.tiles[1]],
+      calledTileId: discardedTileId,
+      fromRelative: rel,
+    };
+    removedFromHand = [...callAction.tiles];
+    kuikaeForbiddenKinds = [tileIdToKind(discardedTileId)];
+  } else {
+    const matching = caller.hand.filter(
+      (id) => tileIdToKind(id) === tileIdToKind(discardedTileId)
+    );
+    newMeld = {
+      kind: 'minkan',
+      tiles: [discardedTileId, matching[0]!, matching[1]!, matching[2]!],
+      calledTileId: discardedTileId,
+      fromRelative: rel,
+    };
+    removedFromHand = matching.slice(0, 3);
+  }
+
+  const newPao = updatePaoOnMeld(caller, newMeld, fromSeat);
+
+  // Mark discard as called and clear everyone's ippatsu
+  const updatedSeats = working.seats.map((st, idx) => {
+    let nextDiscards = st.discards;
+    if (idx === fromSeat && nextDiscards.length > 0) {
+      const last = nextDiscards[nextDiscards.length - 1]!;
+      nextDiscards = [
+        ...nextDiscards.slice(0, -1),
+        { ...last, calledBySeat: callerSeat },
+      ];
+    }
+    if (idx === callerSeat) {
+      const removeSet = new Set(removedFromHand);
+      return {
+        ...st,
+        hand: sortTileIds(st.hand.filter((id) => !removeSet.has(id))),
+        melds: [...st.melds, newMeld],
+        discards: nextDiscards,
+        isIppatsu: false,
+        furitenTemp: false,
+        pao: newPao,
+      };
+    }
+    return {
+      ...st,
+      discards: nextDiscards,
+      isIppatsu: false,
+    };
+  }) as [SeatState, SeatState, SeatState, SeatState];
+
+  working = {
+    ...working,
+    seats: updatedSeats,
+    anyCallsMade: true,
+    pendingKandora: callAction.type === 'minkan' ? working.pendingKandora + 1 : working.pendingKandora,
+    kanCount: callAction.type === 'minkan' ? working.kanCount + 1 : working.kanCount,
+  };
+
+  events.push({
+    type: callAction.type,
+    seat: callerSeat,
+    tileId: discardedTileId,
+    message: `${callAction.type === 'chi' ? '치' : callAction.type === 'pon' ? '퐁' : '깡'} 선언`,
+  });
+
+  if (callAction.type === 'minkan') {
+    const drawn = drawNextTileAndEnterDiscard(working, callerSeat, true);
+    return {
+      ...drawn,
+      actionLog: [...working.actionLog, { seat: actionSeat, action }],
+    };
+  }
+
+  return {
+    ...working,
+    phase: {
+      type: 'discard',
+      turnSeat: callerSeat,
+      drawnTileId: null,
+      isRinshan: false,
+      kuikaeForbiddenKinds,
+    },
+    actionLog: [...working.actionLog, { seat: actionSeat, action }],
+  };
+}
+
+function markTempAndRiichiFuritenForPass(
+  state: MatchState,
+  passedSeats: readonly SeatIndex[],
+  tileId: TileId,
+  isChankan: boolean
+): MatchState {
+  if (passedSeats.length === 0) return state;
+  const updatedSeats = state.seats.map((st, idx) => {
+    const s = idx as SeatIndex;
+    if (!passedSeats.includes(s)) return st;
+    const ctx = buildWinContext(state, s, {
+      isTsumo: false,
+      isChankan,
+      isHoutei: !isChankan && state.wall.length === 0,
+    });
+    const couldRon = evaluateWinningHand(st.hand, st.melds, tileId, ctx) !== null;
+    if (!couldRon) return st;
+    return {
+      ...st,
+      furitenTemp: true,
+      furitenRiichi: st.isRiichi ? true : st.furitenRiichi,
+    };
+  }) as [SeatState, SeatState, SeatState, SeatState];
+  return { ...state, seats: updatedSeats };
+}
+
+function stepDiscardPhase(
+  state: MatchState,
+  seat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): StepResult {
+  if (state.phase.type !== 'discard') {
+    return { ok: false, reason: '타패 단계가 아닙니다.' };
+  }
+  const drawnId = state.phase.drawnTileId;
+  const seatState = state.seats[seat];
+
+  if (action.type === 'tsumo') {
+    if (drawnId === null) {
+      return { ok: false, reason: '쯔모한 패가 없습니다.' };
+    }
+    const handWithoutDrawn = seatState.hand.filter((id) => id !== drawnId);
+    const isTenhou = !seatState.firstTurnPassed && !state.anyCallsMade && seat === state.dealerSeat;
+    const isChiihou = !seatState.firstTurnPassed && !state.anyCallsMade && seat !== state.dealerSeat;
+    const isHaitei = state.wall.length === 0 && !state.phase.isRinshan;
+    const ctx = buildWinContext(state, seat, {
+      isTsumo: true,
+      isRinshan: state.phase.isRinshan,
+      isHaitei,
+      isTenhou,
+      isChiihou,
+    });
+    const scoreRes = evaluateWinningHand(handWithoutDrawn, seatState.melds, drawnId, ctx);
+    if (!scoreRes) {
+      return { ok: false, reason: '화료 조건(역)을 만족하지 않습니다.' };
+    }
+
+    const deltas: [number, number, number, number] = [0, 0, 0, 0];
+    const paoSeat =
+      scoreRes.yakumanCount > 0
+        ? getPaoSeatForWin(
+            seatState,
+            scoreRes.yaku.map((y) => y.id)
+          )
+        : null;
+
+    if (paoSeat !== null) {
+      const total = scoreRes.payments.totalFromLosers + state.honba * 300;
+      deltas[paoSeat] -= total;
+      deltas[seat] += total + state.kyoutaku * 1000;
+    } else {
+      for (const s of [0, 1, 2, 3] as const) {
+        if (s === seat) continue;
+        const pay =
+          s === state.dealerSeat
+            ? (scoreRes.payments.tsumoDealer ?? 0)
+            : (scoreRes.payments.tsumoNonDealer ?? 0);
+        const totalPay = pay + state.honba * 100;
+        deltas[s] -= totalPay;
+        deltas[seat] += totalPay;
+      }
+      deltas[seat] += state.kyoutaku * 1000;
+    }
+
+    const newScores: [number, number, number, number] = [
+      state.seats[0].score + deltas[0],
+      state.seats[1].score + deltas[1],
+      state.seats[2].score + deltas[2],
+      state.seats[3].score + deltas[3],
+    ];
+    const dealerContinues = seat === state.dealerSeat;
+    const matchEnds = checkMatchEndsAfterRound(state, newScores, dealerContinues);
+
+    events.push({ type: 'tsumo', seat, tileId: drawnId, message: '쯔모 화료!' });
+    return {
+      ok: true,
+      state: finalizeRound(
+        state,
+        {
+          kind: 'tsumo',
+          winnerSeat: seat,
+          winningTileId: drawnId,
+          scoreResult: scoreRes,
+          paoSeat,
+          scoreDeltas: deltas,
+          dealerContinues,
+          matchEnds,
+        },
+        0,
+        seat,
+        action,
+        events
+      ),
+      events,
+    };
+  }
+
+  if (action.type === 'kyuushu') {
+    return {
+      ok: true,
+      state: resolveAbortiveDraw(state, 'kyuushu', '구종구패', seat, action, events),
+      events,
+    };
+  }
+
+  if (action.type === 'ankan') {
+    const tiles = seatState.hand.filter((id) => tileIdToKind(id) === action.kind);
+    const newMeld: Meld = {
+      kind: 'ankan',
+      tiles: [tiles[0]!, tiles[1]!, tiles[2]!, tiles[3]!],
+    };
+    const removeSet = new Set(tiles);
+    const updatedSeats = state.seats.map((st, idx) =>
+      idx === seat
+        ? {
+            ...st,
+            hand: sortTileIds(st.hand.filter((id) => !removeSet.has(id))),
+            melds: [...st.melds, newMeld],
+            isIppatsu: false,
+            firstTurnPassed: true,
+          }
+        : { ...st, isIppatsu: false }
+    ) as [SeatState, SeatState, SeatState, SeatState];
+
+    // Check chankan for kokushi
+    const working: MatchState = {
+      ...state,
+      seats: updatedSeats,
+      kanCount: state.kanCount + 1,
+      doraCount: Math.min(5, state.doraCount + 1), // 안깡은 즉시 공개
+    };
+    const sampleTileId = tiles[0]!;
+    const pendingSeats: SeatIndex[] = [];
+    for (let offset = 1; offset <= 3; offset += 1) {
+      const other = ((seat + offset) % 4) as SeatIndex;
+      const candidateState: MatchState = {
+        ...working,
+        phase: {
+          type: 'kan_response',
+          fromSeat: seat,
+          kanKind: 'ankan',
+          tileId: sampleTileId,
+          pendingSeats: [other],
+          responses: {},
+        },
+      };
+      if (getKanResponseLegalActions(candidateState, other).length > 0) {
+        pendingSeats.push(other);
+      }
+    }
+
+    events.push({ type: 'ankan', seat, tileId: sampleTileId, message: '안깡 선언' });
+    if (pendingSeats.length > 0) {
+      return {
+        ok: true,
+        state: {
+          ...working,
+          phase: {
+            type: 'kan_response',
+            fromSeat: seat,
+            kanKind: 'ankan',
+            tileId: sampleTileId,
+            pendingSeats,
+            responses: {},
+          },
+          actionLog: [...working.actionLog, { seat, action }],
+        },
+        events,
+      };
+    }
+    const nextState = drawNextTileAndEnterDiscard(working, seat, true);
+    return {
+      ok: true,
+      state: { ...nextState, actionLog: [...working.actionLog, { seat, action }] },
+      events,
+    };
+  }
+
+  if (action.type === 'kakan') {
+    const addedId = action.tileId;
+    const ponKind = tileIdToKind(addedId);
+    const updatedMelds = seatState.melds.map((m) => {
+      if (m.kind === 'pon' && tileIdToKind(m.tiles[0]) === ponKind) {
+        return {
+          kind: 'kakan' as const,
+          tiles: [m.tiles[0], m.tiles[1], m.tiles[2], addedId] as const,
+          calledTileId: m.calledTileId,
+          addedTileId: addedId,
+          fromRelative: m.fromRelative,
+        };
+      }
+      return m;
+    });
+
+    const updatedSeats = state.seats.map((st, idx) =>
+      idx === seat
+        ? {
+            ...st,
+            hand: sortTileIds(st.hand.filter((id) => id !== addedId)),
+            melds: updatedMelds,
+            isIppatsu: false,
+          }
+        : { ...st, isIppatsu: false }
+    ) as [SeatState, SeatState, SeatState, SeatState];
+
+    // 가깡은 후공개이므로 pendingKandora 증가
+    const working: MatchState = {
+      ...state,
+      seats: updatedSeats,
+      kanCount: state.kanCount + 1,
+      pendingKandora: state.pendingKandora + 1,
+    };
+
+    const pendingSeats: SeatIndex[] = [];
+    for (let offset = 1; offset <= 3; offset += 1) {
+      const other = ((seat + offset) % 4) as SeatIndex;
+      const probe: MatchState = {
+        ...working,
+        phase: {
+          type: 'kan_response',
+          fromSeat: seat,
+          kanKind: 'kakan',
+          tileId: addedId,
+          pendingSeats: [other],
+          responses: {},
+        },
+      };
+      if (getKanResponseLegalActions(probe, other).length > 0) {
+        pendingSeats.push(other);
+      }
+    }
+
+    events.push({ type: 'kakan', seat, tileId: addedId, message: '가깡 선언' });
+    if (pendingSeats.length > 0) {
+      return {
+        ok: true,
+        state: {
+          ...working,
+          phase: {
+            type: 'kan_response',
+            fromSeat: seat,
+            kanKind: 'kakan',
+            tileId: addedId,
+            pendingSeats,
+            responses: {},
+          },
+          actionLog: [...working.actionLog, { seat, action }],
+        },
+        events,
+      };
+    }
+
+    const nextState = drawNextTileAndEnterDiscard(working, seat, true);
+    return {
+      ok: true,
+      state: { ...nextState, actionLog: [...working.actionLog, { seat, action }] },
+      events,
+    };
+  }
+
+  if (action.type === 'discard') {
+    const isTsumogiri = drawnId !== null && action.tileId === drawnId;
+    const discardEntry: DiscardEntry = {
+      tileId: action.tileId,
+      isTsumogiri,
+      isRiichi: action.riichi,
+      calledBySeat: null,
+    };
+
+    const updatedSeats = state.seats.map((st, idx) => {
+      if (idx === seat) {
+        return {
+          ...st,
+          hand: sortTileIds(st.hand.filter((id) => id !== action.tileId)),
+          discards: [...st.discards, discardEntry],
+          isIppatsu: false,
+          furitenTemp: false,
+          firstTurnPassed: true,
+        };
+      }
+      return st;
+    }) as [SeatState, SeatState, SeatState, SeatState];
+
+    const working: MatchState = {
+      ...state,
+      seats: updatedSeats,
+    };
+
+    // Determine who can respond to this discard
+    const pendingSeats: SeatIndex[] = [];
+    for (let offset = 1; offset <= 3; offset += 1) {
+      const other = ((seat + offset) % 4) as SeatIndex;
+      const probe: MatchState = {
+        ...working,
+        phase: {
+          type: 'call_response',
+          fromSeat: seat,
+          discardedTileId: action.tileId,
+          isRiichiDiscard: action.riichi,
+          pendingSeats: [other],
+          responses: {},
+        },
+      };
+      if (getCallResponseLegalActions(probe, other).length > 0) {
+        pendingSeats.push(other);
+      }
+    }
+
+    events.push({
+      type: 'discard',
+      seat,
+      tileId: action.tileId,
+      message: `${tileIdToLabel(action.tileId)} 버림${action.riichi ? ' (리치)' : ''}`,
+    });
+
+    if (pendingSeats.length === 0) {
+      return {
+        ok: true,
+        state: advanceAfterNoCall(working, seat, action.riichi, seat, action, events),
+        events,
+      };
+    }
+
+    return {
+      ok: true,
+      state: {
+        ...working,
+        phase: {
+          type: 'call_response',
+          fromSeat: seat,
+          discardedTileId: action.tileId,
+          isRiichiDiscard: action.riichi,
+          pendingSeats,
+          responses: {},
+        },
+        actionLog: [...working.actionLog, { seat, action }],
+      },
+      events,
+    };
+  }
+
+  return { ok: false, reason: '허용되지 않는 행동입니다.' };
+}
+
+function stepCallResponsePhase(
+  state: MatchState,
+  seat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): StepResult {
+  if (state.phase.type !== 'call_response') {
+    return { ok: false, reason: '응답 단계가 아닙니다.' };
+  }
+  const responses: Partial<Record<SeatIndex, PlayerAction>> = {
+    ...state.phase.responses,
+    [seat]: action,
+  };
+
+  const allResponded = state.phase.pendingSeats.every((s) => responses[s] !== undefined);
+  if (!allResponded) {
+    return {
+      ok: true,
+      state: {
+        ...state,
+        phase: { ...state.phase, responses },
+        actionLog: [...state.actionLog, { seat, action }],
+      },
+      events,
+    };
+  }
+
+  // All pending seats responded: resolve by priority (ron > pon/minkan > chi > pass)
+  const ronSeats: SeatIndex[] = [];
+  const passedSeats: SeatIndex[] = [];
+  let ponOrKan: { seat: SeatIndex; action: Extract<PlayerAction, { type: 'pon' | 'minkan' }> } | null =
+    null;
+  let chiCall: { seat: SeatIndex; action: Extract<PlayerAction, { type: 'chi' }> } | null = null;
+
+  for (const s of state.phase.pendingSeats) {
+    const resp = responses[s];
+    if (!resp) continue;
+    if (resp.type === 'ron') {
+      ronSeats.push(s);
+    } else {
+      passedSeats.push(s);
+      if (resp.type === 'pon' || resp.type === 'minkan') {
+        ponOrKan = { seat: s, action: resp };
+      } else if (resp.type === 'chi') {
+        chiCall = { seat: s, action: resp };
+      }
+    }
+  }
+
+  if (ronSeats.length > 0) {
+    return {
+      ok: true,
+      state: resolveRonWinners(
+        state,
+        state.phase.fromSeat,
+        state.phase.discardedTileId,
+        ronSeats,
+        false,
+        seat,
+        action,
+        events
+      ),
+      events,
+    };
+  }
+
+  // Mark furiten for seats that passed a ron
+  const afterFuriten = markTempAndRiichiFuritenForPass(
+    state,
+    passedSeats,
+    state.phase.discardedTileId,
+    false
+  );
+
+  if (ponOrKan !== null) {
+    return {
+      ok: true,
+      state: executeCallMeld(
+        afterFuriten,
+        ponOrKan.seat,
+        state.phase.fromSeat,
+        state.phase.discardedTileId,
+        state.phase.isRiichiDiscard,
+        ponOrKan.action,
+        seat,
+        action,
+        events
+      ),
+      events,
+    };
+  }
+
+  if (chiCall !== null) {
+    return {
+      ok: true,
+      state: executeCallMeld(
+        afterFuriten,
+        chiCall.seat,
+        state.phase.fromSeat,
+        state.phase.discardedTileId,
+        state.phase.isRiichiDiscard,
+        chiCall.action,
+        seat,
+        action,
+        events
+      ),
+      events,
+    };
+  }
+
+  return {
+    ok: true,
+    state: advanceAfterNoCall(
+      afterFuriten,
+      state.phase.fromSeat,
+      state.phase.isRiichiDiscard,
+      seat,
+      action,
+      events
+    ),
+    events,
+  };
+}
+
+function stepKanResponsePhase(
+  state: MatchState,
+  seat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): StepResult {
+  if (state.phase.type !== 'kan_response') {
+    return { ok: false, reason: '창깡 응답 단계가 아닙니다.' };
+  }
+  const responses: Partial<Record<SeatIndex, PlayerAction>> = {
+    ...state.phase.responses,
+    [seat]: action,
+  };
+  const allResponded = state.phase.pendingSeats.every((s) => responses[s] !== undefined);
+  if (!allResponded) {
+    return {
+      ok: true,
+      state: {
+        ...state,
+        phase: { ...state.phase, responses },
+        actionLog: [...state.actionLog, { seat, action }],
+      },
+      events,
+    };
+  }
+
+  const ronSeats: SeatIndex[] = [];
+  const passedSeats: SeatIndex[] = [];
+  for (const s of state.phase.pendingSeats) {
+    const r = responses[s];
+    if (r?.type === 'ron') ronSeats.push(s);
+    else passedSeats.push(s);
+  }
+
+  if (ronSeats.length > 0) {
+    return {
+      ok: true,
+      state: resolveRonWinners(
+        state,
+        state.phase.fromSeat,
+        state.phase.tileId,
+        ronSeats,
+        true,
+        seat,
+        action,
+        events
+      ),
+      events,
+    };
+  }
+
+  const afterFuriten = markTempAndRiichiFuritenForPass(
+    state,
+    passedSeats,
+    state.phase.tileId,
+    true
+  );
+  const drawn = drawNextTileAndEnterDiscard(afterFuriten, state.phase.fromSeat, true);
+  return {
+    ok: true,
+    state: {
+      ...drawn,
+      actionLog: [...afterFuriten.actionLog, { seat, action }],
+    },
+    events,
+  };
+}
+
+function stepRoundResultPhase(
+  state: MatchState,
+  seat: SeatIndex,
+  action: PlayerAction,
+  events: MatchEvent[]
+): StepResult {
+  if (state.phase.type !== 'round_result' || action.type !== 'next_round') {
+    return { ok: false, reason: '국 정산 단계가 아닙니다.' };
+  }
+  const res = state.phase.result;
+  const scores: [number, number, number, number] = [
+    state.seats[0].score,
+    state.seats[1].score,
+    state.seats[2].score,
+    state.seats[3].score,
+  ];
+  const actionLog = [...state.actionLog, { seat, action }];
+
+  if (res.matchEnds) {
+    const matchResult = buildMatchResult(state, scores, state.kyoutaku);
+    events.push({ type: 'match_end', message: '대국이 종료되었습니다.' });
+    return {
+      ok: true,
+      state: {
+        ...state,
+        phase: { type: 'match_result', result: matchResult },
+        actionLog,
+      },
+      events,
+    };
+  }
+
+  const nextHonba =
+    res.kind === 'exhaustive_draw' || res.kind === 'abortive_draw' || res.dealerContinues
+      ? state.honba + 1
+      : 0;
+  let nextDealerSeat = state.dealerSeat;
+  let nextRoundNumber = state.roundNumber;
+  let nextRoundWind = state.roundWind;
+
+  if (!res.dealerContinues) {
+    nextDealerSeat = nextSeat(state.dealerSeat);
+    nextRoundNumber += 1;
+    if (nextRoundNumber >= 4) {
+      nextRoundNumber = 0;
+      const windIdx = WINDS.indexOf(state.roundWind);
+      nextRoundWind = WINDS[(windIdx + 1) % 4] ?? 'east';
+    }
+  }
+
+  const nextState = setupRound(
+    {
+      engineVersion: state.engineVersion,
+      config: state.config,
+      roundWind: nextRoundWind,
+      roundNumber: nextRoundNumber,
+      honba: nextHonba,
+      kyoutaku: state.kyoutaku,
+      dealerSeat: nextDealerSeat,
+      initialDealerSeat: state.initialDealerSeat,
+      shuffleRng: state.shuffleRng,
+      abilityRng: state.abilityRng,
+      actionLog,
+      roundHistory: state.roundHistory,
+    },
+    scores
+  );
+
+  events.push({ type: 'round_start', message: '새 국을 시작합니다.' });
+  return { ok: true, state: nextState, events };
+}
+
+export function stepMatch(
+  state: MatchState,
+  seat: SeatIndex,
+  action: PlayerAction
+): StepResult {
+  const legal = getLegalActions(state, seat);
+  if (!legal.some((a) => actionsEqual(a, action))) {
+    return { ok: false, reason: '현재 상태에서 허용되지 않는 행동입니다.' };
+  }
+
+  const events: MatchEvent[] = [];
+  switch (state.phase.type) {
+    case 'discard':
+      return stepDiscardPhase(state, seat, action, events);
+    case 'call_response':
+      return stepCallResponsePhase(state, seat, action, events);
+    case 'kan_response':
+      return stepKanResponsePhase(state, seat, action, events);
+    case 'round_result':
+      return stepRoundResultPhase(state, seat, action, events);
+    case 'match_result':
+      return { ok: false, reason: '이미 종료된 대국입니다.' };
+  }
+}
+
+export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservation {
+  const mySeatState = state.seats[seat];
+  const publicSeats = state.seats.map((s) => ({
+    seat: s.seat,
+    wind: getSeatWind(s.seat, state.dealerSeat),
+    score: s.score,
+    handCount: s.hand.length,
+    melds: s.melds,
+    discards: s.discards,
+    isRiichi: s.isRiichi,
+    isDoubleRiichi: s.isDoubleRiichi,
+    isDealer: s.seat === state.dealerSeat,
+  })) as [
+    PublicSeatObservation,
+    PublicSeatObservation,
+    PublicSeatObservation,
+    PublicSeatObservation,
+  ];
+
+  const drawnTileId =
+    state.phase.type === 'discard' && state.phase.turnSeat === seat
+      ? state.phase.drawnTileId
+      : null;
+
+  const discardedTileId =
+    state.phase.type === 'call_response'
+      ? state.phase.discardedTileId
+      : state.phase.type === 'kan_response'
+        ? state.phase.tileId
+        : null;
+
+  const fromSeat =
+    state.phase.type === 'call_response' || state.phase.type === 'kan_response'
+      ? state.phase.fromSeat
+      : null;
+
+  const turnSeat = state.phase.type === 'discard' ? state.phase.turnSeat : null;
+
+  return {
+    mySeat: seat,
+    myHand: mySeatState.hand,
+    drawnTileId,
+    mode: state.config.mode,
+    roundWind: state.roundWind,
+    roundNumber: state.roundNumber,
+    honba: state.honba,
+    kyoutaku: state.kyoutaku,
+    remainingWallCount: state.wall.length,
+    doraIndicators: getDoraIndicators(state),
+    seats: publicSeats,
+    phaseType: state.phase.type,
+    turnSeat,
+    discardedTileId,
+    fromSeat,
+    legalActions: getLegalActions(state, seat),
+    furiten: getFuritenStatus(mySeatState),
+    roundResult: state.phase.type === 'round_result' ? state.phase.result : null,
+    matchResult: state.phase.type === 'match_result' ? state.phase.result : null,
+  };
+}
+
+export function replayMatch(
+  config: MatchConfig,
+  actions: ReadonlyArray<{ readonly seat: SeatIndex; readonly action: PlayerAction }>
+): StepResult {
+  let state = createMatch(config);
+  const allEvents: MatchEvent[] = [];
+  for (const entry of actions) {
+    const res = stepMatch(state, entry.seat, entry.action);
+    if (!res.ok) {
+      return res;
+    }
+    state = res.state;
+    allEvents.push(...res.events);
+  }
+  return { ok: true, state, events: allEvents };
+}
