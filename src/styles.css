@@ -1,18 +1,10 @@
 :root {
-  --felt-bg: #145036;
-  --felt-dark: #09271a;
-  --table-rim: #221912;
-  --table-rim-border: #4a3728;
   --ivory: #fbf7ed;
   --ivory-edge: #d8ceb8;
   --tile-back-top: #235080;
-  --tile-back-side: #0f4028;
   --accent-gold: #f5c542;
-  --accent-red: #c0392b;
-  --accent-green: #2ecc71;
   --text-light: #f4f7f5;
   --text-muted: #b8cfc2;
-  --panel-bg: rgba(8, 26, 18, 0.88);
   --border-subtle: rgba(255, 255, 255, 0.16);
   --tile-xs-w: clamp(19px, 1.45vw, 25px);
   --tile-xs-h: clamp(26px, 2vw, 34px);
@@ -33,19 +25,20 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
   background: #071911;
   color: var(--text-light);
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 button {
   font-family: inherit;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .app-shell {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(circle at center, #185b3e 0%, var(--felt-bg) 45%, var(--felt-dark) 100%);
+  background: url('/felt.svg'), radial-gradient(ellipse at 50% 65%, #18766d, #104d4d 55%, #061e29);
 }
 
 .toggle-chip {
@@ -53,7 +46,9 @@ button {
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 5px;
+  min-height: 36px;
+  justify-content: center;
   border: 1px solid var(--border-subtle);
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-light);
@@ -114,11 +109,9 @@ button {
 }
 
 .start-screen {
-  max-width: 680px;
   margin: auto;
   width: min(92%, 510px);
   padding: 28px;
-  background: var(--panel-bg);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
@@ -151,17 +144,6 @@ button {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-}
-
-/* 6-column discard river */
-.discards-grid {
-  display: grid;
-  grid-template-columns: repeat(6, var(--tile-sm-w));
-  gap: 2px;
-  min-height: calc(var(--tile-sm-h) + 6px);
-  padding: 4px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.18);
 }
 
 .seat-header {
@@ -253,11 +235,6 @@ button {
 .meld-group {
   display: inline-flex;
   align-items: flex-end;
-  gap: 2px;
-  padding: 3px 5px;
-  background: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
 }
 
 .meld-sideways-slot {
@@ -283,9 +260,10 @@ button {
 /* Call Preview Cards (치/퐁/깡 3~4패 미리보기) */
 .call-guide-list {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 7px;
-  width: 100%;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .call-action-row {
@@ -387,17 +365,13 @@ button {
 .my-hand-melds {
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1vw;
 }
 
 .hand-row {
   display: flex;
   align-items: flex-end;
-  gap: 4px;
-  flex-wrap: wrap;
-  padding-top: 6px;
 }
 
 .action-bar {
@@ -581,7 +555,6 @@ button {
   max-width: 660px;
   max-height: 90vh;
   overflow-y: auto;
-  background: #102a1d;
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   padding: 22px;

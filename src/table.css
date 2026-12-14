@@ -1,8 +1,4 @@
 /* 강의 패 너비를 한 단위로 삼아 중앙판·패산·상대 손패를 함께 축소한다. */
-.app-shell {
-  background: url('/felt.svg'), radial-gradient(ellipse at 50% 65%, #18766d, #104d4d 55%, #061e29);
-}
-
 .in-match {
   --unit: min(4.18dvh, 4.25vw);
   --hand: min(4.95vw, 8.3dvh);
@@ -212,8 +208,8 @@
 }
 
 .opp-top .opponent-tiles { top: 2%; left: 50%; transform: translateX(-50%); }
-.opp-left .opponent-tiles { top: 43%; left: 15%; transform: translate(-50%, -50%) skewX(-10deg) rotate(90deg); }
-.opp-right .opponent-tiles { top: 43%; right: 15%; transform: translate(50%, -50%) skewX(10deg) rotate(-90deg); }
+.opp-left .opponent-tiles { top: 42%; left: 16%; transform: translate(-50%, -50%) skewX(-10deg) rotate(90deg); }
+.opp-right .opponent-tiles { top: 42%; right: 16%; transform: translate(50%, -50%) skewX(10deg) rotate(-90deg); }
 .standing-hand-h, .standing-hand-v { display: flex; }
 .standing-hand-h .tile-back, .side-tile-back {
   width: .95em;
@@ -237,7 +233,6 @@
 }
 
 .opp-top .melds-row { transform: rotate(180deg); }
-.meld-group { padding: 0; gap: 0; background: none; border: 0; }
 .meld-sideways-slot .tile { flex-shrink: 0; }
 .mahjong-board .meld-sideways-slot { width: var(--tile-xs-h); height: var(--tile-xs-w); }
 
@@ -289,7 +284,6 @@
 }
 
 .toolbar-controls:popover-open { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-.toggle-chip { border-radius: 5px; justify-content: center; min-height: 36px; }
 .toggle-chip.active::before { content: '✓'; }
 select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 
@@ -306,7 +300,7 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 
 .dora-box {
   top: 3%;
-  left: 2%;
+  left: 1%;
   padding: .5em;
   font-size: clamp(12px, 1.7dvh, 18px);
   --tile-sm-w: min(2.55vw, 4.2dvh);
@@ -370,15 +364,11 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 
 .my-area > * { pointer-events: auto; }
 .my-hand-melds {
-  flex-wrap: nowrap;
-  justify-content: center;
   width: 100%;
-  gap: 1vw;
   padding-top: 1.7dvh;
   --tile-sm-w: calc(.65 * var(--hand));
   --tile-sm-h: calc(.88 * var(--hand));
 }
-.my-hand-melds .hand-row { gap: 0; flex-wrap: nowrap; padding: 0; }
 .my-hand-melds .tile-lg {
   width: var(--hand);
   height: calc(1.4 * var(--hand));
@@ -429,12 +419,6 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
   padding: 6px;
   border-radius: 9px;
 }
-.call-guide-list {
-  flex-flow: row wrap;
-  width: auto;
-  align-items: center;
-  justify-content: flex-end;
-}
 .call-action-row { flex-direction: column; justify-content: center; gap: 3px; }
 .call-action-row .call-hint-text { max-width: 164px; text-align: center; font-size: .75rem; }
 .call-option-card { min-height: 44px; background: linear-gradient(#72552b, #413015); }
@@ -459,13 +443,14 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 .lobby-tiles .tile:nth-child(n+3) { transform: rotate(8deg); }
 .start-screen, .modal-card { background: linear-gradient(145deg, #1b3440, #091827); border-color: #a88c57; }
 .start-screen h1, .start-screen > .start-subtitle { text-align: center; }
-.start-screen .mode-buttons:not([style]) .btn { flex: 1; min-height: 44px; }
+.character-list { margin-bottom: 10px; max-height: 160px; overflow-y: auto; padding-right: 4px; }
+.start-screen .mode-buttons:not(.character-list) .btn { flex: 1; min-height: 44px; }
 .start-screen .action-bar .btn-primary { width: 100%; font-size: 1.15rem; min-height: 48px; }
 
 /* 폭이 좁으면 좌우 좌석 이름을 탁 위쪽으로 옮겨 패산과 손패를 모두 남긴다. */
 @media (max-aspect-ratio: 7/5) {
   .in-match {
-    --unit: min(4.32vw, 3.44dvh);
+    --unit: min(4.32vw, 3.13dvh);
     --hand: min(6.72vw, 7.5dvh);
   }
   .mahjong-board::before { display: none; }
@@ -542,7 +527,11 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 }
 
 @media (max-height: 550px) and (orientation: landscape) {
-  .in-match { --unit: min(3.7dvh, 4.2vw); }
+  .in-match { --unit: min(3.5dvh, 4.2vw); }
+  .in-match:has(.last-play) { --unit: min(3.2dvh, 4.2vw); }
+  .in-match:has(.last-play) .table-center-arena { top: 39%; }
+  .opp-left .opponent-tiles, .opp-right .opponent-tiles { top: 39%; }
+  .opp-plate .seat-score { display: none; }
   .dora-box { font-size: 10px; top: 1%; left: 1%; }
   .dora-rack .tile { padding: 0; }
   .opp-plate { padding: 3px; }
@@ -551,10 +540,31 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
   .my-area .seat-header { padding: 3px; }
   .my-area:has(.action-bar:not(:empty)) .discard-guide-bar:has(> .call-hint-text) { display: none; }
   .my-area .action-bar:has(.last-play) { max-width: 85%; }
+  .my-area .action-bar:has(.last-play) .call-option-card { min-height: 31px; padding: 1px 4px; }
   .call-action-row .call-hint-text { max-width: 124px; font-size: 10px; }
   .last-play .tile { width: 18px; height: 25px; padding: 0; }
   .seat-badges { gap: 2px; }
   .seat-badges .badge { padding: 1px 3px; }
+}
+
+@media (max-width: 360px) and (orientation: portrait) {
+  .in-match { --unit: min(4.35vw, 2.65dvh); }
+  .opp-plate .seat-score { display: none; }
+  .mahjong-board .opp-plate { top: 63px; }
+  .my-area .seat-score { display: none; }
+  .table-center-arena { top: 45.5%; }
+  .my-area .action-bar:has(.last-play) .call-hint-text { max-width: 100px; line-height: 1.12; }
+  .opp-plate > .badge:first-child { padding: 0 2px; }
+  .my-area .action-bar:has(.last-play) .call-option-card { min-height: 29px; padding: 0 2px; }
+  .last-play .tile { width: 17px; height: 22px; padding: 0; }
+  .opp-top .opponent-tiles { top: calc(45.5% - 10.5 * var(--unit)); }
+}
+@media (max-width: 620px) and (orientation: landscape) {
+  .dora-box { --tile-sm-w: 2.45vw; padding: 2px; }
+  .opp-plate { font-size: 10px; max-width: 11%; }
+  .my-area .action-bar .call-hint-text { max-width: 102px; }
+  .opp-left .opponent-tiles { left: 17%; }
+  .opp-right .opponent-tiles { right: 17%; }
 }
 
 /* 평면 탁은 직교 시점에서 네 강을 같은 크기로 읽는다. */
@@ -589,9 +599,123 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 .flat-table .single { box-shadow: 0 .12em #e4dac3; }
 
 @media (aspect-ratio > 7/5) {
-  .flat-table { --unit: min(3.96dvh, 2.78vw); }
+  .flat-table {
+    --unit: min(3.96dvh, 2.78vw);
+    --hand: min(4.95vw, 8dvh);
+    background: #080f1b;
+  }
+  .flat-table .mahjong-board::before {
+    display: block;
+    inset-inline: max(0px, 50% - 59dvh);
+    background: url('/felt.svg'), radial-gradient(ellipse, #395d91, #213959 85%);
+    box-shadow: inset 0 0 20px #060e1e70;
+    border-inline: 2px solid #030b15;
+  }
   .flat-table .table-center-arena { top: 45%; }
-  .flat-table .opp-left .opponent-tiles { left: calc(50% - 47dvh); }
-  .flat-table .opp-right .opponent-tiles { right: calc(50% - 47dvh); }
+  .flat-table .opp-left .opponent-tiles { left: calc(50% - min(55dvh, 34vw)); }
+  .flat-table .opp-right .opponent-tiles { right: calc(50% - min(55dvh, 34vw)); }
+  .flat-table .dora-box { --tile-sm-w: min(2.25vw, 4.2dvh); }
   .flat-table .opp-plate { border: 0; }
+  .flat-table .opp-left .opp-plate, .flat-table .opp-right .opp-plate {
+    max-width: 10%;
+  }
+}
+
+.replay-state, .replay-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #0a192bee;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: .85rem;
+}
+.replay-state strong { color: var(--gold); }
+.replay .top-bar select, .replay .top-bar button {
+  border-radius: 6px;
+  background: var(--ink);
+  color: white;
+  border: 1px solid #8a99aa;
+  padding: 6px;
+}
+.replay .btn:not(.btn-primary, :disabled):hover { background: #364968; }
+@media (aspect-ratio > 7/5) {
+  .replay-state {
+    position: absolute;
+    bottom: 0;
+    left: 1%;
+    max-width: 12.5%;
+    text-align: center;
+  }
+}
+@media (max-height: 550px), (max-width: 600px) {
+  .replay .btn, .replay-state, .replay .top-bar select { font-size: 11px; padding: 5px; }
+  .replay .top-bar { flex-direction: column; align-items: flex-end; }
+}
+
+@media (1/1 < aspect-ratio <= 7/5) and (max-height: 720px) {
+  .in-match { --unit: 2.8dvh; }
+}
+
+.quick-options { display: none; }
+@media (aspect-ratio > 7/5) and (min-width: 1100px) and (min-height: 700px) {
+  .in-match:not(:has(:popover-open)) .quick-options {
+    position: absolute;
+    right: 1.5%;
+    bottom: 1.2%;
+    display: grid;
+    gap: 3px;
+    width: min(12vw, 146px);
+  }
+  .quick-options button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 3.4dvh;
+    min-height: 24px;
+    font-size: clamp(12px, 1.55dvh, 16px);
+    font-weight: 650;
+    background: #091a2bd9;
+    border: 1px solid #638593;
+    border-radius: 4px;
+    color: #d8e9ef;
+    padding: 0 10%;
+  }
+  .quick-options button::after {
+    content: '';
+    width: .65em;
+    height: .65em;
+    border: 1px solid #95aebe;
+    transform: rotate(45deg);
+  }
+  .quick-options button[aria-pressed="true"], .quick-options button:hover {
+    color: var(--gold);
+    border-color: currentColor;
+  }
+  .quick-options button[aria-pressed="true"]::after {
+    background: var(--gold);
+    box-shadow: 0 0 7px #ffd969;
+  }
+  .auto-badge { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .river-row > span:last-child { animation: discard .13s ease-out; }
+  @keyframes discard {
+    from { scale: .88; opacity: .6; }
+  }
+}
+
+@media (7/5 < aspect-ratio) and (550px < height < 770px) {
+  .my-area .action-bar:has(.last-play) .call-option-card { min-height: 36px; padding-block: 3px; }
+  .my-area .action-bar:has(.last-play) .call-hint-text { font-size: 11px; }
+}
+
+@media (aspect-ratio > 7/5) and (max-height: 550px) {
+  .flat-table .opp-top .opp-plate { left: min(66%, 50% + 32dvh); top: 1%; max-width: 10%; }
+  .flat-table :is(.opp-left, .opp-right) .opponent-tiles { top: 42%; }
+  .flat-table .table-center-arena { top: 43%; }
+  .flat-table:has(.last-play) :is(.opp-left, .opp-right) .opponent-tiles { top: 39%; }
 }

@@ -28,6 +28,122 @@ function startPreviewServer() {
   });
 }
 
+// 실제 CPU 대국에서 재개 가능한 선택 지점을 얻어 두 시점에 같은 패보를 사용한다.
+async function matchScenes() {
+  const { tsImport } = await import('tsx/esm/api');
+  const { createMatch, observeMatch, stepMatch, createPrng } = await tsImport('../src/engine/index.ts', import.meta.url);
+  const { chooseCpuAction } = await tsImport('../src/cpu/cpu.ts', import.meta.url);
+  const scenes = {};
+  for (const seed of [100, 101]) {
+    let state = createMatch({ seed, mode: 'east' });
+    let cpuPrng = createPrng(seed);
+    for (let step = 0; step < 1500 && state.phase.type !== 'match_result'; step++) {
+      const record = { config: state.config, cpuPrng, actionLog: state.actionLog };
+
+      if (state.phase.type === 'round_result') {
+        if (state.phase.result.matchEnds) scenes.final = record;
+        else scenes.result ??= record;
+      }
+      for (const seat of [0, 1, 2, 3]) {
+        const obs = observeMatch(state, seat);
+        if (seat === 0 && obs.furiten.isFuriten) scenes.furiten ??= record;
+        if (!obs.legalActions.length) continue;
+        if (seat === 0) {
+          if (obs.legalActions.filter((a) => a.type === 'chi').length >= 2) scenes.chi ??= record;
+          if (obs.legalActions.some((a) => a.type === 'discard' && a.riichi)) scenes.riichi ??= record;
+        }
+        const { action, nextPrng } = chooseCpuAction(obs, cpuPrng, { level: 'standard' });
+        const result = stepMatch(state, seat, action);
+        if (!result.ok) throw new Error(result.reason);
+        state = result.state;
+        cpuPrng = nextPrng;
+        break;
+      }
+    }
+    if (scenes.chi && scenes.riichi && scenes.final && scenes.furiten) break;
+  }
+  return scenes;
+}
+
+async function verifyTable(page) {
+  const scenes = await matchScenes();
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  async function resume(record) {
+    if (!record) throw new Error('검증에 필요한 대국 장면이 없습니다.');
+    await page.evaluate((saved) => {
+      localStorage.setItem('project-tsumo:active-match:v1', JSON.stringify(saved));
+    }, record);
+    await page.reload();
+    await page.getByRole('button', { name: /진행 중인 대국 이어하기/ }).click();
+  }
+
+  // 첫 타패를 하가가 치한 경우 재개해도 강과 부로에 중복 표시되지 않아야 한다.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.clock.setFixedTime(new Date(1800000000100));
+  await page.reload();
+  await button('대국 시작').click();
+  const drawn = page.locator('.hand-row .tile-drawn');
+  const label = await drawn.getAttribute('aria-label');
+  await drawn.click();
+  const called = page.locator('.opp-right .meld-sideways-slot .tile');
+  await called.waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: /진행 중인 대국 이어하기/ }).click();
+  if (await called.getAttribute('aria-label') !== label || await page.locator('.side-bottom .river .tile').count()) {
+    throw new Error('재개 후 치한 패 위치가 맞지 않습니다.');
+  }
+
+  await resume(scenes.chi);
+  for (const view of ['입체 탁', '평면 탁']) {
+    await button('대국 설정').click();
+    await button(view).click();
+    await page.keyboard.press('Escape');
+    for (const [width, height] of [[1280, 800], [390, 844], [320, 568], [768, 1024], [1024, 720], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      const error = await page.evaluate(() => {
+        const tiles = [...document.querySelectorAll('.hand-row .tile')];
+        const actions = document.querySelector('.my-area .action-bar').getBoundingClientRect();
+        const hand = document.querySelector('.hand-row').getBoundingClientRect();
+        if (hand.left < 0 || hand.right > innerWidth || hand.bottom > innerHeight) return '손패 잘림';
+        if (new Set(tiles.map((tile) => tile.getBoundingClientRect().bottom)).size !== 1) return '손패 줄바꿈';
+        for (const tile of document.querySelectorAll('.river .tile')) {
+          const rect = tile.getBoundingClientRect();
+          if (rect.bottom > actions.top + 1 && rect.right > actions.left && rect.left < actions.right) {
+            return '부로 선택창이 버림패를 가림';
+          }
+        }
+        if (document.querySelectorAll('.call-option-card').length < 2) return '치 조합 누락';
+        return null;
+      });
+      if (error) throw new Error(`${view} ${width}×${height} ${error}`);
+    }
+  }
+  await page.locator('.call-option-card').first().click();
+  await page.locator('.hand-row button:enabled').first().waitFor();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await resume(scenes.riichi);
+  await button('리치 선언').click();
+  await page.keyboard.press('ArrowRight');
+  await page.locator('.preview-banner').getByText(/대기/).waitFor();
+  await page.keyboard.press('Enter');
+  await page.locator('.side-bottom .tile-riichi').waitFor();
+  await resume(scenes.furiten);
+  await page.locator('.status-banner').getByText(/후리텐/).waitFor();
+  await resume(scenes.result);
+  await button('다음 국').click();
+  await page.getByLabel('국 정산 결과').waitFor({ state: 'hidden' });
+  await resume(scenes.final);
+  await button('최종 결과 보기').click();
+  await button('패보 복기').click();
+  await button('결말 직전').click();
+  await page.locator('.replay .river .tile').first().waitFor();
+  await button('이전 수').click();
+  await button('다음 수').click();
+  await page.getByLabel('복기할 국').selectOption({ index: 1 });
+  await button('닫기').click();
+  await page.getByLabel('최종 순위').waitFor();
+}
+
 async function run() {
   const server = await startPreviewServer();
   const browser = await chromium.launch({
@@ -44,6 +160,9 @@ async function run() {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
+    // 첫 타패가 상대 부로로 옮겨가지 않는 배패로 재개 전후의 강을 비교한다.
+    await page.clock.setFixedTime(new Date(1800000000101));
+    page.setDefaultTimeout(10000);
     await page.goto(URL, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: '프로젝트: 쯔모' }).waitFor();
 
@@ -52,8 +171,8 @@ async function run() {
     await page.getByLabel('내 손패').waitFor();
     await page.locator('.mahjong-board').waitFor();
     const wallCount = await page.locator('.wall-stack').count();
-    if (wallCount < 10) {
-      throw new Error(`예상 패산 스택 부족: ${wallCount}`);
+    if (wallCount !== 42) {
+      throw new Error(`첫 패산은 42묶음이어야 합니다. 실제 ${wallCount}`);
     }
 
     const initialHandButtons = page.locator('[aria-label="내 손패"] button');
@@ -63,9 +182,14 @@ async function run() {
     }
 
     // 2. Speed up CPU
-    await page.getByRole("button", { name: "대국 설정" }).click();
+    await page.getByRole('button', { name: '대국 설정' }).click();
     await page.getByLabel('CPU 속도').selectOption('80');
-    await page.keyboard.press("Escape");
+    await page.keyboard.press('Escape');
+
+    const autoWin = page.getByRole('button', { name: '자동 화료' });
+    await autoWin.click();
+    if (await autoWin.getAttribute('aria-pressed') !== 'true') throw new Error('자동 화료 전환 실패');
+    await autoWin.click();
 
     // 3. Verify hover preview & beginner guide bar
     await initialHandButtons.last().hover();
@@ -131,11 +255,13 @@ async function run() {
       throw new Error('모바일 뷰포트(390px)에서 가로 스크롤 오버플로우가 발생했습니다.');
     }
 
+    await verifyTable(page);
+
     if (errors.length > 0) {
       throw new Error(`브라우저 콘솔/페이지 오류 발생: ${errors.join(' | ')}`);
     }
 
-    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 중단·재개, 능력전(염색가) 정상 동작');
+    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전');
   } finally {
     await browser.close();
     server.kill();

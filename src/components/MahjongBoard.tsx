@@ -1,3 +1,5 @@
+import { formatPublicAbility, getCharacterMeta } from './ability-labels';
+import { MeldView } from './MeldView';
 import {
   tileIdToKind,
   tileKindToLabel,
@@ -9,7 +11,13 @@ import { TileView } from './TileView';
 
 export const SEAT_NAMES = ['나', '하가 (CPU 1)', '대면 (CPU 2)', '상가 (CPU 3)'] as const;
 
-interface TableArenaProps {
+export function sortedHand(obs: SeatObservation) {
+  const drawn = obs.drawnTileId;
+  const rest = obs.myHand.filter((id) => id !== drawn).sort((a, b) => a - b);
+  return drawn === null ? rest : [...rest, drawn];
+}
+
+interface BoardProps {
   readonly obs: SeatObservation;
   readonly doraKinds: readonly TileKind[];
   readonly beginnerGuide: boolean;
@@ -25,9 +33,86 @@ const sides = [
   { seat: 3, position: 'left', offset: 72, stacks: 11 },
 ] as const;
 
-export function TableArena({ obs, doraKinds, beginnerGuide, highlight, onHover }: TableArenaProps) {
+export function MahjongBoard({ obs, doraKinds, beginnerGuide, highlight, onHover }: BoardProps) {
+  const renderOpponentArea = (
+    seatIdx: 1 | 2 | 3,
+    areaClass: string,
+    vertical: boolean
+  ) => {
+    const seat = obs.seats[seatIdx];
+    const isTurn = obs.turnSeat === seatIdx;
+    return (
+      <article key={seatIdx} className={areaClass} aria-label={SEAT_NAMES[seatIdx]}>
+        <div className={`opp-plate ${isTurn ? 'turn-active' : ''}`}>
+          <span className="badge">{windToLabelKo(seat.wind)}</span>
+          <strong>{SEAT_NAMES[seatIdx]}</strong>
+          {seat.isDealer && <span className="badge badge-dealer">친</span>}
+          {seat.isRiichi && (
+            <>
+              <span className="badge badge-riichi">리치</span>
+              <span className="riichi-stick" title="리치봉 1,000점" aria-hidden="true" />
+            </>
+          )}
+          {obs.abilityEnabled && seat.characterId !== 'none' && (
+            <span className="badge badge-ability" title={getCharacterMeta(seat.characterId).summary}>
+              {formatPublicAbility(seat)}
+            </span>
+          )}
+          {obs.abilityObservation?.tenpaiSeats?.includes(seatIdx) && (
+            <span className="badge badge-riichi">텐파이 감지</span>
+          )}
+          {(() => {
+            const suitInfo = obs.abilityObservation?.opponentHandSuits?.find(
+              (s) => s.seat === seatIdx
+            );
+            if (!suitInfo) return null;
+            const { m, p, s, z } = suitInfo.counts;
+            return (
+              <span className="badge badge-ability" title="상대 손패 수종 분포">
+                만{m}·통{p}·삭{s}·자{z}
+              </span>
+            );
+          })()}
+          <span className="seat-score">{seat.score.toLocaleString()}점</span>
+        </div>
+
+        <div className="opponent-tiles">
+          <div
+            className={vertical ? 'standing-hand-v' : 'standing-hand-h'}
+            aria-label={`${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
+          >
+            {Array.from({ length: seat.handCount }).map((_, idx) =>
+              vertical ? (
+                <span key={idx} className="side-tile-back" aria-hidden="true" />
+              ) : (
+                <TileView key={idx} faceDown size="xs" />
+              )
+            )}
+          </div>
+
+          {seat.melds.length > 0 && (
+            <div className="melds-row" aria-label={`${SEAT_NAMES[seatIdx]} 부로`}>
+              {seat.melds.map((m, mIdx) => (
+                <MeldView
+                  key={mIdx}
+                  meld={m}
+                  size="xs"
+                  doraIndicators={obs.doraIndicators}
+                  onHover={onHover}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </article>
+    );
+  };
+
   return (
-    <>
+    <section className="mahjong-board" aria-label="마작 탁">
+      {renderOpponentArea(2, 'opp-top', false)}
+      {renderOpponentArea(3, 'opp-left', true)}
+      {renderOpponentArea(1, 'opp-right', true)}
       <aside className="dora-box" aria-label="도라 표시패">
         <div className="match-mode">{obs.abilityEnabled ? '능력전' : '일반전'} · {obs.mode === 'east' ? '동풍전' : '반장전'}</div>
         <div className="dora-rack">
@@ -96,6 +181,6 @@ export function TableArena({ obs, doraKinds, beginnerGuide, highlight, onHover }
           );
         })}
       </section>
-    </>
+    </section>
   );
 }

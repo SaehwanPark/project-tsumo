@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { playSoundEffect } from './audio/sound-effects';
 import { MeldView } from './components/MeldView';
 import { ReplayModal } from './components/ReplayModal';
 import { RuleGuideModal } from './components/RuleGuideModal';
-import { SEAT_NAMES, TableArena } from './components/TableArena';
+import { MahjongBoard, SEAT_NAMES, sortedHand } from './components/MahjongBoard';
+import { formatPublicAbility, formatSuitKo, getCharacterMeta } from './components/ability-labels';
 import { TileView } from './components/TileView';
 import { chooseCpuAction } from './cpu/cpu';
 import {
   advanceTeamRelayLeg,
   analyzeCallActionGuidance,
   analyzeHandGuidance,
-  getCharacterPlan,
   listPlayableCharacters,
   createMatch,
   createPrng,
@@ -45,60 +45,6 @@ import {
 
 const PLAYABLE_CHARACTERS = listPlayableCharacters();
 const ABILITY_CHARS: readonly CharacterId[] = PLAYABLE_CHARACTERS.map((c) => c.id);
-
-function getCharacterMeta(charId: CharacterId): { readonly name: string; readonly summary: string } {
-  const plan = getCharacterPlan(charId);
-  return {
-    name: plan?.name ?? charId,
-    summary: plan?.summary ?? '',
-  };
-}
-
-function formatSuitKo(suit: 'm' | 'p' | 's'): string {
-  return suit === 'm' ? '만수' : suit === 'p' ? '통수' : '삭수';
-}
-
-function formatPublicAbility(seat: SeatObservation['seats'][number]): string {
-  const name = getCharacterMeta(seat.characterId).name;
-  const tags: string[] = [];
-  if (seat.copiedCharacterId !== null) {
-    tags.push(`복사: ${getCharacterMeta(seat.copiedCharacterId).name}`);
-  }
-  if (seat.declaredSuit !== null) {
-    tags.push(`${formatSuitKo(seat.declaredSuit)}(${seat.remainingCharges ?? 0}회)`);
-  }
-  if (seat.awakenedRemainingHands > 0) {
-    tags.push(`각성 ${seat.awakenedRemainingHands}국`);
-  }
-  if (seat.tabooBroken) {
-    tags.push('금기 깨짐');
-  }
-  if (seat.counterAttackActive) {
-    tags.push('반격 대기');
-  }
-  if (seat.postCallBoostActive) {
-    tags.push('부로 강화');
-  }
-  if (seat.targetingLeader) {
-    tags.push('선두 조준');
-  }
-  if (seat.teruChainCount > 0) {
-    tags.push(`연쇄 ${seat.teruChainCount}`);
-  }
-  if (seat.takamiSeedCount > 0) {
-    tags.push(`씨앗 ${seat.takamiSeedCount}종`);
-  }
-  if (seat.sealedThisRound) {
-    tags.push('봉인됨');
-  }
-  if (seat.haiteiReserved) {
-    tags.push('해저 예약');
-  }
-  if (seat.teamReservationActive) {
-    tags.push('릴레이 예약');
-  }
-  return tags.length > 0 ? `${name} · ${tags.join(' · ')}` : name;
-}
 
 function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null {
   const fromRel =
@@ -440,12 +386,7 @@ export function App(): ReactElement {
   // Display hand: sorted closed tiles + drawn tile separated at the end
   const displayHand = useMemo(() => {
     if (!obs) return [];
-    const base = obs.myHand;
-    if (!autoSort) return [...base];
-    const drawn = obs.drawnTileId;
-    if (drawn === null) return [...base].sort((a, b) => a - b);
-    const rest = base.filter((id) => id !== drawn).sort((a, b) => a - b);
-    return [...rest, drawn];
+    return autoSort ? sortedHand(obs) : obs.myHand;
   }, [obs, autoSort]);
 
   const riichiDiscardCandidates = useMemo(() => {
@@ -521,42 +462,37 @@ export function App(): ReactElement {
     ]
   );
 
-  // Keyboard navigation for my hand
+  // 리치 후보와 능력에 따른 타패 제한은 렌더링된 버튼의 활성 상태를 그대로 따른다.
+  const handRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!obs || obs.phaseType !== 'discard' || obs.turnSeat !== 0) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (displayHand.length === 0 || showRuleGuide || showReplay) return;
-      if (e.target instanceof Element && e.target.closest('.top-bar, .action-bar, .modal-backdrop')) return;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const curIdx = selectedTileId !== null ? displayHand.indexOf(selectedTileId) : -1;
-        const delta = e.key === 'ArrowRight' ? 1 : -1;
-        const nextIdx =
-          curIdx === -1
-            ? delta > 0
-              ? 0
-              : displayHand.length - 1
-            : (curIdx + delta + displayHand.length) % displayHand.length;
-        const nextId = displayHand[nextIdx];
-        if (nextId !== undefined) setSelectedTileId(nextId);
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        if (selectedTileId !== null) {
-          const act = obs.legalActions.find(
-            (a) => a.type === 'discard' && a.tileId === selectedTileId && a.riichi === riichiMode
-          );
-          if (act) {
-            e.preventDefault();
-            dispatchHumanAction(act);
-          }
-        }
-      } else if (e.key === 'Escape') {
+    if (obs?.phaseType !== 'discard' || obs.turnSeat !== 0 || showRuleGuide || showReplay) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest('select, [popover], .modal-backdrop')) return;
+      if (event.key === 'Escape') {
         setSelectedTileId(null);
+        setDangerConfirmedTileId(null);
         setRiichiMode(false);
+        return;
       }
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      if (!handRow.current) return;
+      const buttons = Array.from(handRow.current.querySelectorAll<HTMLButtonElement>('button:enabled'));
+      if (!buttons.length) return;
+      event.preventDefault();
+      const current = buttons.findIndex((button) => button === document.activeElement);
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      const start = current < 0 && direction < 0 ? 0 : current;
+      const next = buttons[(start + direction + buttons.length) % buttons.length];
+      if (!next) return;
+      const tileId = displayHand[Array.from(handRow.current.children).indexOf(next)];
+      if (tileId === undefined) return;
+      setSelectedTileId(tileId);
+      setDangerConfirmedTileId(null);
+      next.focus();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [obs, displayHand, selectedTileId, riichiMode, dispatchHumanAction, showRuleGuide, showReplay]);
+  }, [obs, displayHand, showRuleGuide, showReplay]);
 
   const doraKinds = useMemo(
     () => (obs ? obs.doraIndicators.map(doraFromIndicator) : []),
@@ -599,15 +535,7 @@ export function App(): ReactElement {
           {abilityEnabled && (
             <div className="option-group">
               <span className="option-label">내 캐릭터 선택 ({ABILITY_CHARS.length}명 · 중복 가능)</span>
-              <div
-                className="mode-buttons"
-                style={{
-                  marginBottom: 10,
-                  maxHeight: 160,
-                  overflowY: 'auto',
-                  paddingRight: 4,
-                }}
-              >
+              <div className="mode-buttons character-list">
                 {ABILITY_CHARS.map((cid) => (
                   <button
                     key={cid}
@@ -709,79 +637,17 @@ export function App(): ReactElement {
       ? handGuidance.discardGuides.get(previewTileId) ?? null
       : null;
 
-  const renderOpponentArea = (
-    seatIdx: 1 | 2 | 3,
-    areaClass: string,
-    vertical: boolean
-  ) => {
-    const seat = obs.seats[seatIdx];
-    const isTurn = obs.turnSeat === seatIdx;
+  if (showReplay) {
     return (
-      <article key={seatIdx} className={areaClass} aria-label={SEAT_NAMES[seatIdx]}>
-        <div className={`opp-plate ${isTurn ? 'turn-active' : ''}`}>
-          <span className="badge">{windToLabelKo(seat.wind)}</span>
-          <strong>{SEAT_NAMES[seatIdx]}</strong>
-          {seat.isDealer && <span className="badge badge-dealer">친</span>}
-          {seat.isRiichi && (
-            <>
-              <span className="badge badge-riichi">리치</span>
-              <span className="riichi-stick" title="리치봉 1,000점" aria-hidden="true" />
-            </>
-          )}
-          {obs.abilityEnabled && seat.characterId !== 'none' && (
-            <span className="badge badge-ability" title={getCharacterMeta(seat.characterId).summary}>
-              {formatPublicAbility(seat)}
-            </span>
-          )}
-          {obs.abilityObservation?.tenpaiSeats?.includes(seatIdx) && (
-            <span className="badge badge-riichi">텐파이 감지</span>
-          )}
-          {(() => {
-            const suitInfo = obs.abilityObservation?.opponentHandSuits?.find(
-              (s) => s.seat === seatIdx
-            );
-            if (!suitInfo) return null;
-            const { m, p, s, z } = suitInfo.counts;
-            return (
-              <span className="badge badge-ability" title="상대 손패 수종 분포">
-                만{m}·통{p}·삭{s}·자{z}
-              </span>
-            );
-          })()}
-          <span className="seat-score">{seat.score.toLocaleString()}점</span>
-        </div>
-
-        <div className="opponent-tiles">
-          <div
-            className={vertical ? 'standing-hand-v' : 'standing-hand-h'}
-            aria-label={`${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
-          >
-            {Array.from({ length: seat.handCount }).map((_, idx) =>
-              vertical ? (
-                <span key={idx} className="side-tile-back" aria-hidden="true" />
-              ) : (
-                <TileView key={idx} faceDown size="xs" />
-              )
-            )}
-          </div>
-
-          {seat.melds.length > 0 && (
-            <div className="melds-row" aria-label={`${SEAT_NAMES[seatIdx]} 부로`}>
-              {seat.melds.map((m, mIdx) => (
-                <MeldView
-                  key={mIdx}
-                  meld={m}
-                  size="xs"
-                  doraIndicators={obs.doraIndicators}
-                  onHover={setHoveredKind}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </article>
+      <ReplayModal finalState={matchState} flatTable={flatTable} onClose={() => setShowReplay(false)} />
     );
-  };
+  }
+
+  const quickOptions = [
+    { name: '울기 없음', active: noCallToggle, toggle: () => setNoCallToggle(!noCallToggle) },
+    { name: '자동 화료', active: autoWinToggle, toggle: () => setAutoWinToggle(!autoWinToggle) },
+    { name: '리치 후 자동', active: riichiAutoToggle, toggle: () => setRiichiAutoToggle(!riichiAutoToggle) },
+  ];
 
   return (
     <div className={`app-shell in-match${flatTable ? ' flat-table' : ''}`}>
@@ -808,9 +674,7 @@ export function App(): ReactElement {
               },
             },
             { name: '자동 이패', active: autoSort, toggle: () => setAutoSort(!autoSort) },
-            { name: '울기 없음', active: noCallToggle, toggle: () => setNoCallToggle(!noCallToggle) },
-            { name: '자동 화료', active: autoWinToggle, toggle: () => setAutoWinToggle(!autoWinToggle) },
-            { name: '리치 후 자동', active: riichiAutoToggle, toggle: () => setRiichiAutoToggle(!riichiAutoToggle) },
+            ...quickOptions,
           ].map(({ name, active, toggle }) => (
             <button
               key={name}
@@ -851,20 +715,13 @@ export function App(): ReactElement {
       </header>
 
       <main className="table-stage">
-        {/* Realistic 4-seat Mahjong Table */}
-        <section className="mahjong-board" aria-label="마작 탁">
-          {renderOpponentArea(2, 'opp-top', false)}
-          {renderOpponentArea(3, 'opp-left', true)}
-          {renderOpponentArea(1, 'opp-right', true)}
-
-          <TableArena
-            obs={obs}
-            doraKinds={doraKinds}
-            beginnerGuide={beginnerGuide}
-            highlight={activeHighlightKind}
-            onHover={setHoveredKind}
-          />
-        </section>
+        <MahjongBoard
+          obs={obs}
+          doraKinds={doraKinds}
+          beginnerGuide={beginnerGuide}
+          highlight={activeHighlightKind}
+          onHover={setHoveredKind}
+        />
 
         {/* My Area (Seat 0) */}
         <section
@@ -873,9 +730,9 @@ export function App(): ReactElement {
         >
           <div className="seat-header">
             <div className="seat-badges">
-              {noCallToggle && <span className="badge">울기 없음</span>}
-              {autoWinToggle && <span className="badge">자동 화료</span>}
-              {riichiAutoToggle && <span className="badge">리치 후 자동</span>}
+              {noCallToggle && <span className="badge auto-badge">울기 없음</span>}
+              {autoWinToggle && <span className="badge auto-badge">자동 화료</span>}
+              {riichiAutoToggle && <span className="badge auto-badge">리치 후 자동</span>}
               <span className="badge">{windToLabelKo(obs.seats[0].wind)}</span>
               <strong>나</strong>
               {obs.seats[0].isDealer && <span className="badge badge-dealer">친</span>}
@@ -1023,7 +880,7 @@ export function App(): ReactElement {
 
           {/* My closed hand & melds */}
           <div className="my-hand-melds">
-            <div className="hand-row" aria-label="내 손패">
+            <div ref={handRow} className="hand-row" aria-label="내 손패">
               {displayHand.map((tileId, idx) => {
                 const kind = tileIdToKind(tileId);
                 const isDiscardable = obs.legalActions.some(
@@ -1202,6 +1059,13 @@ export function App(): ReactElement {
             )}
           </div>
         </section>
+        <aside className="quick-options" aria-label="자동 진행">
+          {quickOptions.map(({ name, active, toggle }) => (
+            <button key={name} type="button" aria-pressed={active} onClick={toggle}>
+              {name}
+            </button>
+          ))}
+        </aside>
       </main>
 
       {/* Round Result Modal */}
@@ -1478,9 +1342,6 @@ export function App(): ReactElement {
         </div>
       )}
 
-      {showReplay && (
-        <ReplayModal finalState={matchState} onClose={() => setShowReplay(false)} />
-      )}
       {showRuleGuide && <RuleGuideModal onClose={() => setShowRuleGuide(false)} />}
     </div>
   );
