@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { playSoundEffect } from './audio/sound-effects';
+import { MeldView } from './components/MeldView';
 import { ReplayModal } from './components/ReplayModal';
 import { RuleGuideModal } from './components/RuleGuideModal';
 import { TileView } from './components/TileView';
@@ -22,8 +23,10 @@ import {
   type CharacterId,
   type MatchMode,
   type MatchState,
+  type Meld,
   type PlayerAction,
   type PrngState,
+  type SeatObservation,
   type TileId,
   type TileKind,
 } from './engine';
@@ -56,6 +59,69 @@ function formatPublicAbility(
     return `${name} · ${formatSuitKo(declaredSuit)}(${remainingCharges ?? 0}회)`;
   }
   return name;
+}
+
+function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null {
+  const fromRel =
+    obs.fromSeat !== null ? (((obs.fromSeat - obs.mySeat + 4) % 4) as 1 | 2 | 3) : 3;
+
+  if (act.type === 'chi' && obs.discardedTileId !== null) {
+    const tiles = [obs.discardedTileId, act.tiles[0], act.tiles[1]] as [
+      TileId,
+      TileId,
+      TileId,
+    ];
+    return {
+      kind: 'chi',
+      tiles,
+      calledTileId: obs.discardedTileId,
+      fromRelative: 3,
+    };
+  }
+  if (act.type === 'pon' && obs.discardedTileId !== null) {
+    return {
+      kind: 'pon',
+      tiles: [obs.discardedTileId, act.tiles[0], act.tiles[1]],
+      calledTileId: obs.discardedTileId,
+      fromRelative: fromRel,
+    };
+  }
+  if (act.type === 'minkan' && obs.discardedTileId !== null) {
+    const calledKind = tileIdToKind(obs.discardedTileId);
+    const matching = obs.myHand.filter((id) => tileIdToKind(id) === calledKind);
+    if (matching.length >= 3) {
+      return {
+        kind: 'minkan',
+        tiles: [obs.discardedTileId, matching[0]!, matching[1]!, matching[2]!],
+        calledTileId: obs.discardedTileId,
+        fromRelative: fromRel,
+      };
+    }
+  }
+  if (act.type === 'ankan') {
+    const matching = obs.myHand.filter((id) => tileIdToKind(id) === act.kind);
+    if (matching.length === 4) {
+      return {
+        kind: 'ankan',
+        tiles: [matching[0]!, matching[1]!, matching[2]!, matching[3]!],
+      };
+    }
+  }
+  if (act.type === 'kakan') {
+    const ponMeld = obs.seats[obs.mySeat].melds.find(
+      (m) => m.kind === 'pon' && tileIdToKind(m.calledTileId) === tileIdToKind(act.tileId)
+    );
+    if (ponMeld && ponMeld.kind === 'pon') {
+      return {
+        kind: 'kakan',
+        tiles: [ponMeld.tiles[0], ponMeld.tiles[1], ponMeld.tiles[2], act.tileId],
+        calledTileId: ponMeld.calledTileId,
+        addedTileId: act.tileId,
+        fromRelative: ponMeld.fromRelative,
+      };
+    }
+  }
+  return null;
 }
 
 export function App(): ReactElement {
@@ -504,12 +570,37 @@ export function App(): ReactElement {
   const bottomWallStacks = Math.min(11, Math.max(0, totalWallStacks - 25));
   const leftWallStacks = Math.min(11, Math.max(0, totalWallStacks - 36));
 
-  const renderWallStrip = (activeCount: number, maxCount: number, label: string) => (
-    <div className="wall-strip" aria-label={label} title={`${label} (${activeCount * 2}장)`}>
+  const renderWallStrip = (
+    activeCount: number,
+    maxCount: number,
+    label: string,
+    orientation: 'h' | 'v',
+    deadWallDora?: readonly TileKind[]
+  ) => (
+    <div
+      className={orientation === 'h' ? 'wall-strip-h' : 'wall-strip-v'}
+      aria-label={label}
+      title={`${label} (${activeCount * 2}장)`}
+    >
+      {deadWallDora && deadWallDora.length > 0 && (
+        <span className="wall-dora-slot" title="왕패 도라 표시패">
+          {deadWallDora.map((k, idx) => (
+            <TileView key={idx} kind={k} size="xs" onHover={setHoveredKind} />
+          ))}
+        </span>
+      )}
       {Array.from({ length: maxCount }).map((_, idx) => (
         <span
           key={idx}
-          className={idx < activeCount ? 'wall-stack' : 'wall-stack-empty'}
+          className={
+            idx < activeCount
+              ? orientation === 'h'
+                ? 'wall-stack-h'
+                : 'wall-stack-v'
+              : orientation === 'h'
+                ? 'wall-stack-empty-h'
+                : 'wall-stack-empty-v'
+          }
         />
       ))}
     </div>
@@ -587,16 +678,13 @@ export function App(): ReactElement {
         {seat.melds.length > 0 && (
           <div className="melds-row" aria-label={`${SEAT_NAMES[seatIdx]} 부로`}>
             {seat.melds.map((m, mIdx) => (
-              <div key={mIdx} className="meld-group">
-                {m.tiles.map((tid, tIdx) => (
-                  <TileView
-                    key={tIdx}
-                    tileId={tid}
-                    size="xs"
-                    faceDown={m.kind === 'ankan' && (tIdx === 0 || tIdx === 3)}
-                  />
-                ))}
-              </div>
+              <MeldView
+                key={mIdx}
+                meld={m}
+                size="xs"
+                doraIndicators={obs.doraIndicators}
+                onHover={setHoveredKind}
+              />
             ))}
           </div>
         )}
@@ -708,19 +796,19 @@ export function App(): ReactElement {
           {renderOpponentArea(1, 'opp-right', true)}
 
           <div className="table-center-arena">
-            {/* Top River + Top Wall (대면) */}
+            {/* Top River + Top Wall & Dead Wall Dora (대면) */}
             <div className="river-zone river-zone-top">
-              {renderWallStrip(topWallStacks, 14, '상단 패산 및 왕패')}
+              {renderWallStrip(topWallStacks, 12, '상단 패산 및 왕패', 'h', obs.doraIndicators)}
               {renderDiscardRiver(2, 'river-rotated-top')}
               {obs.seats[2].isRiichi && <span className="riichi-stick" aria-hidden="true" />}
             </div>
 
             {/* Left River + Left Wall (상가) */}
             <div className="river-zone river-zone-left">
+              {renderWallStrip(leftWallStacks, 11, '좌측 패산', 'v')}
               <div className="river-side-wrap">
                 {renderDiscardRiver(3, 'river-rotated-left')}
               </div>
-              {renderWallStrip(leftWallStacks, 11, '좌측 패산')}
             </div>
 
             {/* Digital Mahjong Center Compass */}
@@ -774,14 +862,14 @@ export function App(): ReactElement {
               <div className="river-side-wrap">
                 {renderDiscardRiver(1, 'river-rotated-right')}
               </div>
-              {renderWallStrip(rightWallStacks, 11, '우측 패산')}
+              {renderWallStrip(rightWallStacks, 11, '우측 패산', 'v')}
             </div>
 
             {/* Bottom River + Bottom Wall (나) */}
             <div className="river-zone river-zone-bottom">
               {obs.seats[0].isRiichi && <span className="riichi-stick" aria-hidden="true" />}
               {renderDiscardRiver(0, '')}
-              {renderWallStrip(bottomWallStacks, 11, '내 앞 패산')}
+              {renderWallStrip(bottomWallStacks, 11, '내 앞 패산', 'h')}
             </div>
           </div>
         </section>
@@ -952,16 +1040,13 @@ export function App(): ReactElement {
             {obs.seats[0].melds.length > 0 && (
               <div className="melds-row" aria-label="내 부로">
                 {obs.seats[0].melds.map((m, mIdx) => (
-                  <div key={mIdx} className="meld-group">
-                    {m.tiles.map((tid, tIdx) => (
-                      <TileView
-                        key={tIdx}
-                        tileId={tid}
-                        size="md"
-                        faceDown={m.kind === 'ankan' && (tIdx === 0 || tIdx === 3)}
-                      />
-                    ))}
-                  </div>
+                  <MeldView
+                    key={mIdx}
+                    meld={m}
+                    size="sm"
+                    doraIndicators={obs.doraIndicators}
+                    onHover={setHoveredKind}
+                  />
                 ))}
               </div>
             )}
@@ -1039,18 +1124,35 @@ export function App(): ReactElement {
                     label = '넘기기';
                   }
                   const guide = beginnerGuide ? analyzeCallActionGuidance(obs, act) : null;
+                  const previewMeld = buildPreviewMeld(obs, act);
                   if (guide?.tone === 'caution' && cls === 'btn btn-primary') {
                     cls = 'btn btn-caution';
                   }
                   return (
                     <div key={`${act.type}-${idx}`} className="call-action-row">
-                      <button
-                        type="button"
-                        className={cls}
-                        onClick={() => dispatchHumanAction(act)}
-                      >
-                        {label}
-                      </button>
+                      {previewMeld ? (
+                        <button
+                          type="button"
+                          className={`call-option-card ${guide?.tone === 'caution' ? 'caution' : ''}`}
+                          onClick={() => dispatchHumanAction(act)}
+                          aria-label={label}
+                        >
+                          <span>{label}</span>
+                          <MeldView
+                            meld={previewMeld}
+                            size="xs"
+                            doraIndicators={obs.doraIndicators}
+                          />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={cls}
+                          onClick={() => dispatchHumanAction(act)}
+                        >
+                          {label}
+                        </button>
+                      )}
                       {guide && (guide.badge || guide.hint) && (
                         <span className="call-hint-text">
                           {guide.badge && (
