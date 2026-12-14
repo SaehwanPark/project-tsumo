@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.15.0 (2026-12-14)
+- 능력 확장 E6: 장 지배·배패 충돌·생존 캐릭터 3명(C18 시즈노·C28 키라메·C37 아와이) 도입, `suppressDrawEffect`(시즈노 후반 능력 억제)·`beforeDiscardLegal`(키라메 안전패 존재 시 위험패 제한)·`beforeSettlement`(론 지급 바닥 보호 및 복수 론 수령액 비례 조정)·`disruptOpponentOpeningHands`(아와이 순위 조건 및 복수 배패 제약 동시 해결, `immuneToOpeningDisrupt` 수용) 추가 및 E6 계약 검증(`tests/ability-e6.test.ts`) 완료
+
 ## 0.14.0 (2026-12-14)
 - 능력 확장 E5: 영상패·해저·예지 캐릭터 3명(C01 사키·C07 코로모·C24 토키) 도입, 타가 깡 봉인(`sealThisRound`), 코로모 해저 실물 패 보존(`haiteiReservedTileId`·`protectedTileIds`), 토키 조건부 예지(`futureDraws` 1~3순, 12,000/32,000점 차 확장), CPU 합법 깡 활용 및 E5 계약 검증(`tests/ability-e5.test.ts`) 추가
 

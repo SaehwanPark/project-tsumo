@@ -132,6 +132,8 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
       return !ctx.seatAbility.sealedThisRound;
     case 'isHaiteiDraw':
       return ctx.isHaiteiDraw === true;
+    case 'scoreAtMost':
+      return (ctx.ownerScore ?? 25000) <= cond.maxScore;
   }
 }
 
@@ -697,7 +699,8 @@ function evaluateOpeningCondition(
   mode: 'east' | 'hanchan',
   roundNumber: number,
   isOorasu: boolean,
-  score: number
+  score: number,
+  rank: number
 ): boolean {
   if (cond === 'counterAttackActive') return ability.counterAttackActive;
   if (cond === 'tabooIntact') return !ability.tabooBroken;
@@ -705,6 +708,7 @@ function evaluateOpeningCondition(
   if (cond === 'isOorasuNotHarvested') return isOorasu && !ability.takamiHarvested;
   if (cond === 'teruChainActive') return ability.teruChainCount > 0 && !ability.teruChainBroken;
   if (cond.kind === 'scoreAtMost') return score <= cond.maxScore;
+  if (cond.kind === 'rankAtLeast') return rank >= cond.minRank;
   if (cond.kind === 'lateHands') return handIndex >= cond.minHandsInclusive;
   return handIndex >= (mode === 'east' ? cond.eastMin : cond.hanchanMin);
 }
@@ -721,6 +725,7 @@ export function executeBeforeOpeningDeal(params: {
   readonly roundNumber?: number;
   readonly isOorasu?: boolean;
   readonly scores?: readonly [number, number, number, number];
+  readonly ranks?: readonly [number, number, number, number];
   readonly mode?: 'east' | 'hanchan';
   readonly seatAbilities?: readonly [
     SeatAbilityState,
@@ -744,6 +749,7 @@ export function executeBeforeOpeningDeal(params: {
     roundNumber = 0,
     isOorasu = false,
     scores = [25000, 25000, 25000, 25000],
+    ranks = [1, 2, 3, 4],
     mode = 'east',
     seatAbilities,
     hands,
@@ -769,10 +775,12 @@ export function executeBeforeOpeningDeal(params: {
     return { hands: nextHands, nextWall: curWall, nextPrng: curPrng, seatAbilities: nextAbilities };
   }
 
+  // Pass 1: Positive opening builders & harvests
   for (let s = 0; s < 4; s += 1) {
     const plan = plans[s]!;
     let ability = nextAbilities[s]!;
     for (const rule of plan.beforeOpeningDealRules) {
+      if (rule.effect.kind === 'disruptOpponentOpeningHands') continue;
       if (rule.when) {
         const ok = rule.when.every((cond) =>
           evaluateOpeningCondition(
@@ -782,7 +790,8 @@ export function executeBeforeOpeningDeal(params: {
             mode,
             roundNumber,
             isOorasu,
-            scores[s]!
+            scores[s]!,
+            ranks[s]!
           )
         );
         if (!ok) continue;
@@ -898,11 +907,128 @@ export function executeBeforeOpeningDeal(params: {
     }
   }
 
+  // Pass 2: Opponent opening hand disruptions (respecting immunity, symmetric across multiple sources)
+  for (let s = 0; s < 4; s += 1) {
+    const plan = plans[s]!;
+    const ability = nextAbilities[s]!;
+    for (const rule of plan.beforeOpeningDealRules) {
+      if (rule.effect.kind !== 'disruptOpponentOpeningHands') continue;
+      if (rule.when) {
+        const ok = rule.when.every((cond) =>
+          evaluateOpeningCondition(
+            cond,
+            ability,
+            handIndex,
+            mode,
+            roundNumber,
+            isOorasu,
+            scores[s]!,
+            ranks[s]!
+          )
+        );
+        if (!ok) continue;
+      }
+
+      for (let target = 0; target < 4; target += 1) {
+        if (target === s) continue;
+        const targetPlan = plans[target]!;
+        if (
+          rule.effect.respectedImmunityFlag === 'immuneToOpeningDisrupt' &&
+          targetPlan.immuneToOpeningDisrupt
+        ) {
+          continue;
+        }
+        const currentTargetHand = nextHands[target]!;
+        const pool = [...currentTargetHand, ...curWall];
+        if (pool.length < currentTargetHand.length) continue;
+
+        let worstHand = currentTargetHand;
+        let worstShanten = calculateShanten(currentTargetHand.map(tileIdToKind), 0);
+        let worstPoolAfter = curWall;
+
+        for (let c = 1; c < rule.effect.candidateHands; c += 1) {
+          const [shuffledPool, nextRng] = shuffleArray(pool, curPrng);
+          curPrng = nextRng;
+          const candidateHand = shuffledPool.slice(0, currentTargetHand.length);
+          const candidateShanten = calculateShanten(candidateHand.map(tileIdToKind), 0);
+          if (
+            candidateShanten > worstShanten &&
+            worstShanten < rule.effect.minTargetShanten
+          ) {
+            worstShanten = candidateShanten;
+            worstHand = candidateHand;
+            worstPoolAfter = shuffledPool.slice(currentTargetHand.length);
+          }
+        }
+        nextHands[target] = worstHand;
+        curWall = worstPoolAfter;
+      }
+    }
+  }
+
   return {
     hands: nextHands,
     nextWall: curWall,
     nextPrng: curPrng,
     seatAbilities: nextAbilities,
+  };
+}
+
+export function evaluateDrawSuppression(params: {
+  readonly opponentPlans: readonly CompiledAbilityPlan[];
+  readonly opponentContexts: readonly NormalDrawContext[];
+  readonly abilityEnabled: boolean;
+  readonly prng: PrngState;
+}): { readonly suppressed: boolean; readonly nextPrng: PrngState } {
+  const { opponentPlans, opponentContexts, abilityEnabled, prng } = params;
+  if (!abilityEnabled) {
+    return { suppressed: false, nextPrng: prng };
+  }
+  let curPrng = prng;
+  for (let i = 0; i < opponentPlans.length; i += 1) {
+    const plan = opponentPlans[i]!;
+    const ctx = opponentContexts[i]!;
+    for (const rule of plan.suppressDrawEffectRules) {
+      if (!rule.when.every((cond) => evaluateCondition(cond, ctx))) continue;
+      const [roll, nextRng] = nextRandom(curPrng);
+      curPrng = nextRng;
+      if (roll < rule.probability) {
+        return { suppressed: true, nextPrng: curPrng };
+      }
+    }
+  }
+  return { suppressed: false, nextPrng: curPrng };
+}
+
+export function applyRonSettlementProtection(params: {
+  readonly loserPlan: CompiledAbilityPlan;
+  readonly loserScore: number;
+  readonly abilityEnabled: boolean;
+  readonly baseWinnerPayments: readonly number[];
+}): { readonly adjustedPayments: number[]; readonly totalFromLoser: number } {
+  const { loserPlan, loserScore, abilityEnabled, baseWinnerPayments } = params;
+  const totalBase = baseWinnerPayments.reduce((sum, p) => sum + p, 0);
+  if (!abilityEnabled || loserPlan.beforeSettlementRules.length === 0 || totalBase === 0) {
+    return { adjustedPayments: [...baseWinnerPayments], totalFromLoser: totalBase };
+  }
+  const rule = loserPlan.beforeSettlementRules[0]!;
+  const maxPayable = Math.max(0, loserScore - rule.effect.minRemainingScore);
+  if (totalBase <= maxPayable) {
+    return { adjustedPayments: [...baseWinnerPayments], totalFromLoser: totalBase };
+  }
+  if (maxPayable === 0) {
+    return { adjustedPayments: baseWinnerPayments.map(() => 0), totalFromLoser: 0 };
+  }
+  const ratio = maxPayable / totalBase;
+  const scaled = baseWinnerPayments.map((p) => Math.floor((p * ratio) / 100) * 100);
+  const scaledSum = scaled.reduce((sum, p) => sum + p, 0);
+  const remainder = maxPayable - scaledSum;
+  if (remainder > 0 && scaled.length > 0) {
+    scaled[0] = scaled[0]! + remainder;
+  }
+  return {
+    adjustedPayments: scaled,
+    totalFromLoser: scaled.reduce((sum, p) => sum + p, 0),
   };
 }
 

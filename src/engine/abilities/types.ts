@@ -8,6 +8,9 @@ export type AbilityPhase =
   | 'beforeNormalDraw'
   | 'beforeRinshanDraw'
   | 'beforeCallResponse'
+  | 'beforeDiscardLegal'
+  | 'beforeSettlement'
+  | 'suppressDrawEffect'
   | 'observation'
   | 'declareAction'
   | 'eventTrigger';
@@ -30,7 +33,8 @@ export type OpeningDealCondition =
   | 'teruChainActive'
   | { readonly kind: 'lateHands'; readonly minHandsInclusive: number }
   | { readonly kind: 'lateHandsByMode'; readonly eastMin: number; readonly hanchanMin: number }
-  | { readonly kind: 'scoreAtMost'; readonly maxScore: number };
+  | { readonly kind: 'scoreAtMost'; readonly maxScore: number }
+  | { readonly kind: 'rankAtLeast'; readonly minRank: number };
 
 export type NormalDrawCondition =
   | { readonly kind: 'menzen' }
@@ -53,7 +57,8 @@ export type NormalDrawCondition =
   | { readonly kind: 'exactWaitPatternSet'; readonly patternSetId: string }
   | { readonly kind: 'hasActiveGoal' }
   | { readonly kind: 'notSealedThisRound' }
-  | { readonly kind: 'isHaiteiDraw' };
+  | { readonly kind: 'isHaiteiDraw' }
+  | { readonly kind: 'scoreAtMost'; readonly maxScore: number };
 
 export type TileSelector =
   | { readonly kind: 'dora'; readonly indicators: 'first' | 'allPublic' }
@@ -99,6 +104,12 @@ export type OpeningDealEffect =
     }
   | {
       readonly kind: 'takamiHarvest';
+    }
+  | {
+      readonly kind: 'disruptOpponentOpeningHands';
+      readonly minTargetShanten: number;
+      readonly candidateHands: number;
+      readonly respectedImmunityFlag: 'immuneToOpeningDisrupt';
     };
 
 export interface BeforeOpeningDealRule {
@@ -202,11 +213,39 @@ export interface ObservationRule {
   readonly grant: ObservationGrantKind;
 }
 
+export interface SuppressDrawEffectRule {
+  readonly ruleId: string;
+  readonly phase: 'suppressDrawEffect';
+  readonly when: readonly NormalDrawCondition[];
+  readonly probability: number;
+}
+
+export interface BeforeDiscardLegalRule {
+  readonly ruleId: string;
+  readonly phase: 'beforeDiscardLegal';
+  readonly when: readonly NormalDrawCondition[];
+  readonly effect: {
+    readonly kind: 'forbidDangerousDiscardsIfSafeExists';
+  };
+}
+
+export interface BeforeSettlementRule {
+  readonly ruleId: string;
+  readonly phase: 'beforeSettlement';
+  readonly effect: {
+    readonly kind: 'ronPaymentFloorProtection';
+    readonly minRemainingScore: number;
+  };
+}
+
 export type AbilityRule =
   | BeforeOpeningDealRule
   | BeforeNormalDrawRule
   | BeforeRinshanDrawRule
   | BeforeCallResponseRule
+  | BeforeDiscardLegalRule
+  | BeforeSettlementRule
+  | SuppressDrawEffectRule
   | ObservationRule
   | DeclareActionRule
   | EventTriggerRule;
@@ -246,6 +285,7 @@ export interface CharacterDefinition {
   readonly sourceNote?: string;
   readonly playableInSelector: boolean;
   readonly immuneToResponseBlock?: boolean;
+  readonly immuneToOpeningDisrupt?: boolean;
   readonly defaultProfileId: string;
   readonly profiles: readonly AbilityProfile[];
 }
@@ -271,11 +311,15 @@ export interface CompiledAbilityPlan {
   readonly summary: string;
   readonly playableInSelector: boolean;
   readonly immuneToResponseBlock: boolean;
+  readonly immuneToOpeningDisrupt: boolean;
   readonly cpuPolicy: CpuPolicy;
   readonly beforeOpeningDealRules: readonly BeforeOpeningDealRule[];
   readonly beforeNormalDrawRules: readonly BeforeNormalDrawRule[];
   readonly beforeRinshanDrawRules: readonly BeforeRinshanDrawRule[];
   readonly beforeCallResponseRules: readonly BeforeCallResponseRule[];
+  readonly beforeDiscardLegalRules: readonly BeforeDiscardLegalRule[];
+  readonly beforeSettlementRules: readonly BeforeSettlementRule[];
+  readonly suppressDrawEffectRules: readonly SuppressDrawEffectRule[];
   readonly observationRules: readonly ObservationRule[];
   readonly declareActionRules: readonly DeclareActionRule[];
   readonly eventTriggerRules: readonly EventTriggerRule[];
@@ -353,6 +397,7 @@ export interface NormalDrawContext {
   readonly waitPatternSets?: Readonly<Record<string, readonly WaitPatternDefinition[]>>;
   readonly isHaiteiDraw?: boolean;
   readonly protectedTileIds?: ReadonlySet<TileId>;
+  readonly ownerScore?: number;
 }
 
 export interface NormalDrawExecutionResult {

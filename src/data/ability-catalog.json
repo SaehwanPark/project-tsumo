@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.14.0-e5",
+  "catalogVersion": "0.15.0-e6",
   "waitPatternSets": {
     "arata-pinzu-7": [
       { "name": "그리크차치", "kinds": [12, 14, 15, 17] },
@@ -1021,6 +1021,80 @@
           }
         }
       ]
+    },
+    {
+      "id": "c18_shizuno",
+      "refId": "C18",
+      "name": "타카카모 시즈노",
+      "summary": "후반으로 갈수록 자기 유효패가 강해지고 타가의 진전 및 쯔모 능력을 확률적으로 억제합니다.",
+      "sourceNote": "원전 보고: 아치가편 후반 자기 강화·타가 억제·능력 억제(이미 공개된 정보·완료 행동은 되돌리지 않음).",
+      "playableInSelector": true,
+      "defaultProfileId": "c18-default",
+      "profiles": [
+        {
+          "profileId": "c18-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e6-shizuno-field-control"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c28_kirame",
+      "refId": "C28",
+      "name": "하나다 키라메",
+      "summary": "저점수 위기 시 위험패 타패를 제한하고(전패 위험 시 진행 허용), 론 방총 시 최소 100점을 남기며 상대 수령액도 함께 조정합니다. (쯔모·노텐 벌점 제외)",
+      "sourceNote": "원전 보고: 신도지 생존 개입. 론 지급 보호 시 상대 수령액 비례 조정(100,000점 보존).",
+      "playableInSelector": true,
+      "defaultProfileId": "c28-default",
+      "profiles": [
+        {
+          "profileId": "c28-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e6-kirame-survival-floor"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "avoidDangerWhenObserved": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c37_awai",
+      "refId": "C37",
+      "name": "오오호시 아와이",
+      "summary": "2위 이하일 때 배패가 크게 강화되고, 타가의 배패를 방해하며(면역 제외), 깡·도라와 시너지를 냅니다.",
+      "sourceNote": "원전 보고: 아치가편 순위 조건 배패, 타가 배패 제약(히메코 면역 수용), 깡·도라 보정(더블리치·우라도라는 공통 판정).",
+      "playableInSelector": true,
+      "defaultProfileId": "c37-default",
+      "profiles": [
+        {
+          "profileId": "c37-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e6-awai-dominance"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "preferAnkanAndKakan": true
+          }
+        }
+      ]
     }
   ],
   "recipes": [
@@ -1931,6 +2005,149 @@
           "phase": "observation",
           "when": [],
           "grant": "dangerTileKinds"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e6-shizuno-field-control",
+      "rules": [
+        {
+          "ruleId": "shizuno-opening-quality",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 4
+          }
+        },
+        {
+          "ruleId": "shizuno-late-self-draw",
+          "phase": "beforeNormalDraw",
+          "subject": "owner",
+          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 4 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "shizuno-suppress-others-always",
+          "phase": "beforeNormalDraw",
+          "subject": "others",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "uselessDraw" },
+            "probability": 0.55,
+            "extraCandidates": 1
+          }
+        },
+        {
+          "ruleId": "shizuno-suppress-others-late",
+          "phase": "beforeNormalDraw",
+          "subject": "others",
+          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 4 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "uselessDraw" },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "shizuno-suppress-ability-effects",
+          "phase": "suppressDrawEffect",
+          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 4 }],
+          "probability": 0.5
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e6-kirame-survival-floor",
+      "rules": [
+        {
+          "ruleId": "kirame-observe-danger",
+          "phase": "observation",
+          "when": [],
+          "grant": "dangerTileKinds"
+        },
+        {
+          "ruleId": "kirame-forbid-danger-discards",
+          "phase": "beforeDiscardLegal",
+          "when": [{ "kind": "scoreAtMost", "maxScore": 15000 }],
+          "effect": {
+            "kind": "forbidDangerousDiscardsIfSafeExists"
+          }
+        },
+        {
+          "ruleId": "kirame-counter-send-win",
+          "phase": "beforeNormalDraw",
+          "subject": "others",
+          "when": [{ "kind": "ownerTenpai" }, { "kind": "scoreAtMost", "maxScore": 15000 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "ownerWinningWaits" },
+            "probability": 0.65,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "kirame-ron-floor-100",
+          "phase": "beforeSettlement",
+          "effect": {
+            "kind": "ronPaymentFloorProtection",
+            "minRemainingScore": 100
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e6-awai-dominance",
+      "rules": [
+        {
+          "ruleId": "awai-rank2-opening",
+          "phase": "beforeOpeningDeal",
+          "when": [{ "kind": "rankAtLeast", "minRank": 2 }],
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 7
+          }
+        },
+        {
+          "ruleId": "awai-disrupt-opponents",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "disruptOpponentOpeningHands",
+            "minTargetShanten": 4,
+            "candidateHands": 4,
+            "respectedImmunityFlag": "immuneToOpeningDisrupt"
+          }
+        },
+        {
+          "ruleId": "awai-kan-material-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "kanMaterialDraw" },
+            "probability": 0.65,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "awai-rinshan-dora-win",
+          "phase": "beforeRinshanDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveOrWinningDraw" },
+            "probability": 0.85,
+            "extraCandidates": 3
+          }
         }
       ]
     }
