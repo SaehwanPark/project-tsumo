@@ -39,6 +39,8 @@ export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityS
     rinshanBoostActive: false,
     disruptOthersNextDraws: 0,
     firstRiichiBoostActive: false,
+    sealedThisRound: false,
+    haiteiReservedTileId: null,
     activeGoal: null,
     teruChainCount: 0,
     teruLastBasePoints: null,
@@ -126,6 +128,10 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
     }
     case 'hasActiveGoal':
       return ctx.seatAbility.activeGoal !== null;
+    case 'notSealedThisRound':
+      return !ctx.seatAbility.sealedThisRound;
+    case 'isHaiteiDraw':
+      return ctx.isHaiteiDraw === true;
   }
 }
 
@@ -136,6 +142,16 @@ function computeGoalTarget(
   hand: readonly TileId[]
 ): ActiveAbilityGoal {
   const counts = countKinds(hand.map(tileIdToKind));
+  if (goal === 'kan_triplets') {
+    const tripletKinds: TileKind[] = [];
+    for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+      if ((counts[k] ?? 0) >= 2) tripletKinds.push(k);
+    }
+    return { name: '암각·깡 재료', targetKinds: tripletKinds };
+  }
+  if (goal === 'koromo_honors_pairs') {
+    return { name: '자패·또이츠 성향', targetKinds: [27, 28, 29, 30, 31, 32, 33] };
+  }
   if (goal === 'yakuman_seed') {
     return { name: '국사무쌍 기회', targetKinds: KOKUSHI_KINDS };
   }
@@ -201,7 +217,16 @@ function computeGoalTarget(
   return { name: `${suitLabel} 혼일색(만관+ 목표)`, targetKinds };
 }
 
-function scoreHandForGoal(hand: readonly TileId[], goal: ActiveAbilityGoal): number {
+function scoreHandForGoal(hand: readonly TileId[], goal: ActiveAbilityGoal, goalKind?: OpeningGoalKind): number {
+  if (goalKind === 'kan_triplets') {
+    const counts = countKinds(hand.map(tileIdToKind));
+    let score = 0;
+    for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+      if ((counts[k] ?? 0) === 2) score += 2;
+      else if ((counts[k] ?? 0) >= 3) score += 5;
+    }
+    return score;
+  }
   const targetSet = new Set(goal.targetKinds);
   let score = 0;
   for (const id of hand) {
@@ -331,6 +356,15 @@ export function resolveSelectorTargetKinds(
       }
       return targets;
     }
+    case 'kanMaterialDraw': {
+      const counts = countKinds(ctx.hand.map(tileIdToKind));
+      for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+        if ((counts[k] ?? 0) === 2 || (counts[k] ?? 0) === 3) {
+          targets.add(k);
+        }
+      }
+      return targets;
+    }
     case 'tilePredicate': {
       if (selector.suits) {
         const suitSet = new Set(selector.suits);
@@ -384,6 +418,7 @@ export function applyCandidateSwap(params: {
   readonly wall: readonly TileId[];
   readonly targetKinds?: ReadonlySet<TileKind>;
   readonly matcher?: { readonly hasTargets: boolean; readonly matches: (tileId: TileId) => boolean };
+  readonly protectedTileIds?: ReadonlySet<TileId>;
   readonly probability: number;
   readonly extraCandidates: number;
   readonly prng: PrngState;
@@ -394,7 +429,7 @@ export function applyCandidateSwap(params: {
   readonly hit: boolean;
   readonly swapped: boolean;
 } {
-  const { wall, targetKinds, matcher, probability, extraCandidates, prng } = params;
+  const { wall, targetKinds, matcher, protectedTileIds, probability, extraCandidates, prng } = params;
   const resolvedMatcher = matcher ?? {
     hasTargets: (targetKinds?.size ?? 0) > 0,
     matches: (tileId: TileId) => targetKinds?.has(tileIdToKind(tileId)) ?? false,
@@ -417,7 +452,12 @@ export function applyCandidateSwap(params: {
     };
   }
 
-  if (firstHit || wall.length <= 1 || extraCandidates <= 0) {
+  if (
+    firstHit ||
+    wall.length <= 1 ||
+    extraCandidates <= 0 ||
+    (protectedTileIds?.has(firstTile) ?? false)
+  ) {
     return {
       nextWall: [...wall],
       nextPrng: rngAfterRoll,
@@ -446,7 +486,11 @@ export function applyCandidateSwap(params: {
   const nextWall = [...wall];
   for (const idx of indices) {
     const candidate = nextWall[idx];
-    if (candidate !== undefined && resolvedMatcher.matches(candidate)) {
+    if (
+      candidate !== undefined &&
+      !(protectedTileIds?.has(candidate) ?? false) &&
+      resolvedMatcher.matches(candidate)
+    ) {
       nextWall[0] = candidate;
       nextWall[idx] = firstTile;
       return {
@@ -532,6 +576,7 @@ export function executeBeforeNormalDraw(params: {
     const res = applyCandidateSwap({
       wall: curWall,
       matcher,
+      ...(ruleContext.protectedTileIds ? { protectedTileIds: ruleContext.protectedTileIds } : {}),
       probability: rule.effect.probability,
       extraCandidates: rule.effect.extraCandidates,
       prng: curPrng,
@@ -778,7 +823,7 @@ export function executeBeforeOpeningDeal(params: {
         }
         let bestHand = currentHand;
         let bestGoal = computeGoalTarget(rule.effect.goal, currentHand);
-        let bestGoalScore = scoreHandForGoal(currentHand, bestGoal);
+        let bestGoalScore = scoreHandForGoal(currentHand, bestGoal, rule.effect.goal);
         let bestPoolAfter = curWall;
 
         for (let c = 1; c < rule.effect.candidateHands; c += 1) {
@@ -786,7 +831,7 @@ export function executeBeforeOpeningDeal(params: {
           curPrng = nextRng;
           const candidateHand = shuffledPool.slice(0, currentHand.length);
           const candidateGoal = computeGoalTarget(rule.effect.goal, candidateHand);
-          const candidateScore = scoreHandForGoal(candidateHand, candidateGoal);
+          const candidateScore = scoreHandForGoal(candidateHand, candidateGoal, rule.effect.goal);
           if (candidateScore > bestGoalScore) {
             bestGoalScore = candidateScore;
             bestGoal = candidateGoal;
@@ -796,7 +841,11 @@ export function executeBeforeOpeningDeal(params: {
         }
         nextHands[s] = bestHand;
         curWall = bestPoolAfter;
-        ability = { ...ability, activeGoal: bestGoal };
+        // Note: activeGoal is only set for explicit goal-tracking characters;
+        // kan_triplets and koromo_honors_pairs are pure opening-hand preferences without abandon_goal UI.
+        if (rule.effect.goal !== 'kan_triplets' && rule.effect.goal !== 'koromo_honors_pairs') {
+          ability = { ...ability, activeGoal: bestGoal };
+        }
         nextAbilities[s] = ability;
         continue;
       }
@@ -974,6 +1023,9 @@ export function applyAbilityEventTrigger(params: {
         }
         break;
       }
+      case 'sealThisRound':
+        next = { ...next, sealedThisRound: true };
+        break;
     }
   }
   return next;

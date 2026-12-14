@@ -243,8 +243,11 @@ export function chooseCpuAction(
     const currentShanten = calculateShantenFromCounts(currentCounts, mySeat.melds.length);
 
     if (style !== 'menzen') {
-      // Check pon / chi that reduces shanten (or maintains shanten if ability benefits from calls)
+      // Check pon / chi / minkan that reduces shanten (or maintains shanten if ability benefits from calls)
       for (const a of actions) {
+        if (a.type === 'minkan' && cpuPolicy?.preferAnkanAndKakan === true) {
+          return { action: a, nextPrng: prng };
+        }
         if (a.type === 'pon' || a.type === 'chi') {
           const removeSet = new Set<TileId>(a.tiles);
           const after = obs.myHand.filter((id) => !removeSet.has(id)).map(tileIdToKind);
@@ -266,8 +269,15 @@ export function chooseCpuAction(
     return { action: pass ?? actions[0]!, nextPrng: prng };
   }
 
-  // Kakan when ability benefits from rinshan/calls (e.g. C22 Ako)
-  if (obs.abilityEnabled && cpuPolicy?.preferCallsForAbility === true) {
+  // Ankan / Kakan when ability benefits from rinshan/calls (e.g. C01 Saki, C22 Ako)
+  if (
+    obs.abilityEnabled &&
+    (cpuPolicy?.preferCallsForAbility === true || cpuPolicy?.preferAnkanAndKakan === true)
+  ) {
+    if (cpuPolicy?.preferAnkanAndKakan === true) {
+      const ankanAction = actions.find((a) => a.type === 'ankan');
+      if (ankanAction) return { action: ankanAction, nextPrng: prng };
+    }
     const kakanAction = actions.find((a) => a.type === 'kakan');
     if (kakanAction) {
       return { action: kakanAction, nextPrng: prng };

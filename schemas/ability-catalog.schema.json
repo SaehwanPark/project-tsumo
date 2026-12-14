@@ -197,6 +197,9 @@
             },
             "avoidDangerWhenObserved": {
               "type": "boolean"
+            },
+            "preferAnkanAndKakan": {
+              "type": "boolean"
             }
           }
         }
@@ -344,7 +347,9 @@
                 "ittsu_or_kokushi",
                 "yakuman_seed",
                 "sanshoku",
-                "ryuka_high_hand"
+                "ryuka_high_hand",
+                "kan_triplets",
+                "koromo_honors_pairs"
               ]
             },
             "candidateHands": {
@@ -417,7 +422,9 @@
                   "liveWallWinningCountAtMost",
                   "riichiIppatsuHighValue",
                   "exactWaitPatternSet",
-                  "hasActiveGoal"
+                  "hasActiveGoal",
+                  "notSealedThisRound",
+                  "isHaiteiDraw"
                 ]
               },
               "maxHandsExclusive": {
@@ -498,6 +505,7 @@
                     "ownerWinningWaits",
                     "goalDraw",
                     "activeGoalDraw",
+                    "kanMaterialDraw",
                     "tilePredicate"
                   ]
                 },
@@ -517,7 +525,9 @@
                     "ittsu_or_kokushi",
                     "yakuman_seed",
                     "sanshoku",
-                    "ryuka_high_hand"
+                    "ryuka_high_hand",
+                    "kan_triplets",
+                    "koromo_honors_pairs"
                   ]
                 },
                 "suits": {
@@ -660,7 +670,8 @@
             "tenpaiSeats",
             "dangerTileKinds",
             "opponentHandSuits",
-            "targetGoal"
+            "targetGoal",
+            "futureDraws"
           ]
         }
       }
@@ -690,7 +701,8 @@
             "onMeldConfirmed",
             "onFirstRiichiConfirmed",
             "onDiscardPublicDoraOrRed",
-            "onFirstDiscard"
+            "onFirstDiscard",
+            "onOpponentKanConfirmed"
           ]
         },
         "meldKinds": {
@@ -717,7 +729,8 @@
             "grantDisruptOthers",
             "setFirstRiichiBoost",
             "recordTakamiSeed",
-            "updateTeruChain"
+            "updateTeruChain",
+            "sealThisRound"
           ]
         },
         "value": {

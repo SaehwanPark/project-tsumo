@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.13.0-e4",
+  "catalogVersion": "0.14.0-e5",
   "waitPatternSets": {
     "arata-pinzu-7": [
       { "name": "그리크차치", "kinds": [12, 14, 15, 17] },
@@ -947,6 +947,80 @@
           }
         }
       ]
+    },
+    {
+      "id": "c01_saki",
+      "refId": "C01",
+      "name": "미야나가 사키",
+      "summary": "암각·깡 재료가 모이기 쉬우며, 깡 이후 손패 기준으로 영상패의 유효·화료패를 끌어옵니다. (타가 깡 시 해당 국 봉인)",
+      "sourceNote": "원전 보고: B 깡 재료 보정 + 타가 깡 시 국 봉인, 깡 이후 손패 기준 영상패 평가(창깡·불법 안깡 미우회).",
+      "playableInSelector": true,
+      "defaultProfileId": "c01-default",
+      "profiles": [
+        {
+          "profileId": "c01-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e5-saki-kan-rinshan"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "preferAnkanAndKakan": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c07_koromo",
+      "refId": "C07",
+      "name": "아마에 코로모",
+      "summary": "자패·또이츠 성향 배패, 타가 텐파이 감지 및 진행 억제, 텐파이 시 해저 실물 패 보존과 해저 화료를 결합합니다.",
+      "sourceNote": "원전 보고: B 자패 배패 + 텐파이 억제 + 실물 화료패 해저 보존(대기/해저 수취자 변경 시 예약 정리).",
+      "playableInSelector": true,
+      "defaultProfileId": "c07-default",
+      "profiles": [
+        {
+          "profileId": "c07-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e5-koromo-haitei-moon"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c24_toki",
+      "refId": "C24",
+      "name": "온죠지 토키",
+      "summary": "다음 쯔모(1~3순, 선두와 12,000/32,000점 차 확장)를 조건부 예지하고 위험패를 관측합니다.",
+      "sourceNote": "원전 보고: 아치가편 1·2·3순 예지(12,000/32,000점 차) + 위험패 감지. 울기·깡 시 조건부 예측 자동 갱신.",
+      "playableInSelector": true,
+      "defaultProfileId": "c24-default",
+      "profiles": [
+        {
+          "profileId": "c24-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e5-toki-future-sight"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "avoidDangerWhenObserved": true
+          }
+        }
+      ]
     }
   ],
   "recipes": [
@@ -1751,6 +1825,112 @@
             "probability": 0.65,
             "extraCandidates": 2
           }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e5-saki-kan-rinshan",
+      "rules": [
+        {
+          "ruleId": "saki-opening-triplets",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandGoal",
+            "goal": "kan_triplets",
+            "candidateHands": 5
+          }
+        },
+        {
+          "ruleId": "saki-seal-on-opponent-kan",
+          "phase": "eventTrigger",
+          "event": "onOpponentKanConfirmed",
+          "action": "sealThisRound"
+        },
+        {
+          "ruleId": "saki-kan-material-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "notSealedThisRound" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "kanMaterialDraw" },
+            "probability": 0.6,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "saki-rinshan-draw",
+          "phase": "beforeRinshanDraw",
+          "when": [{ "kind": "notSealedThisRound" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveOrWinningDraw" },
+            "probability": 0.9,
+            "extraCandidates": 3
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e5-koromo-haitei-moon",
+      "rules": [
+        {
+          "ruleId": "koromo-opening-honors",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandGoal",
+            "goal": "koromo_honors_pairs",
+            "candidateHands": 5
+          }
+        },
+        {
+          "ruleId": "koromo-observe-tenpai",
+          "phase": "observation",
+          "when": [],
+          "grant": "tenpaiSeats"
+        },
+        {
+          "ruleId": "koromo-suppress-others",
+          "phase": "beforeNormalDraw",
+          "subject": "others",
+          "when": [{ "kind": "ownerTenpai" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "uselessDraw" },
+            "probability": 0.7,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "koromo-haitei-win",
+          "phase": "beforeNormalDraw",
+          "subject": "owner",
+          "when": [{ "kind": "isHaiteiDraw" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "winningDraw" },
+            "probability": 0.9,
+            "extraCandidates": 1
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e5-toki-future-sight",
+      "rules": [
+        {
+          "ruleId": "toki-observe-future",
+          "phase": "observation",
+          "when": [],
+          "grant": "futureDraws"
+        },
+        {
+          "ruleId": "toki-observe-danger",
+          "phase": "observation",
+          "when": [],
+          "grant": "dangerTileKinds"
         }
       ]
     }
