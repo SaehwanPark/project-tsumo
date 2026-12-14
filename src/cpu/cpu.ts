@@ -69,6 +69,18 @@ function estimateUkeire(
   return score;
 }
 
+function isSujiOfDiscards(kind: TileKind, discardKinds: ReadonlySet<TileKind>): boolean {
+  if (kind >= 27) return false;
+  const base = Math.floor(kind / 9) * 9;
+  const num = (kind % 9) + 1;
+  if (num <= 3) return discardKinds.has(base + num + 2); // 1<-4, 2<-5, 3<-6
+  if (num >= 7) return discardKinds.has(base + num - 4); // 7<-4, 8<-5, 9<-6
+  if (num === 4) return discardKinds.has(base + 0) && discardKinds.has(base + 6);
+  if (num === 5) return discardKinds.has(base + 1) && discardKinds.has(base + 7);
+  if (num === 6) return discardKinds.has(base + 2) && discardKinds.has(base + 8);
+  return false;
+}
+
 function getDangerScore(
   kind: TileKind,
   obs: SeatObservation
@@ -76,15 +88,24 @@ function getDangerScore(
   let danger = 0;
   for (const seat of obs.seats) {
     if (seat.seat === obs.mySeat || !seat.isRiichi) continue;
-    const isGenbutsu = seat.discards.some((d) => tileIdToKind(d.tileId) === kind);
-    if (isGenbutsu) continue;
-    if (kind >= 27) danger += 12;
-    else {
-      const n = (kind % 9) + 1;
-      danger += n >= 3 && n <= 7 ? 35 : 22;
+    const discardKinds = new Set(seat.discards.map((d) => tileIdToKind(d.tileId)));
+    if (discardKinds.has(kind)) continue; // 현물
+    if (kind >= 27) {
+      danger += 12;
+      continue;
     }
+    const n = (kind % 9) + 1;
+    const baseDanger = n >= 3 && n <= 7 ? 36 : 22;
+    danger += isSujiOfDiscards(kind, discardKinds) ? Math.round(baseDanger * 0.55) : baseDanger;
   }
   return danger;
+}
+
+function isOorasuRound(obs: SeatObservation): boolean {
+  return (
+    (obs.mode === 'east' && obs.roundWind === 'east' && obs.roundNumber === 3) ||
+    (obs.mode === 'hanchan' && obs.roundWind === 'south' && obs.roundNumber === 3)
+  );
 }
 
 function evaluateDiscardUtility(
@@ -139,12 +160,19 @@ function evaluateDiscardUtility(
     }
   }
 
-  // Defense against riichi in standard level
+  // Defense & score-situation awareness in standard level
   if (level === 'standard' && !riichi && shanten >= 1) {
     const anyRiichi = obs.seats.some((s) => s.seat !== obs.mySeat && s.isRiichi);
     if (anyRiichi) {
       const danger = getDangerScore(kind, obs);
-      const defenseWeight = style === 'defensive' ? 4.5 : shanten >= 2 ? 3.0 : 1.2;
+      const myScore = obs.seats[obs.mySeat].score;
+      const topScore = Math.max(...obs.seats.map((s) => s.score));
+      const inOorasu = isOorasuRound(obs);
+      const isTrailingHard = inOorasu && topScore - myScore >= 4000;
+      const isLeadingSafely = inOorasu && myScore === topScore;
+      let defenseWeight = style === 'defensive' ? 4.5 : shanten >= 2 ? 3.0 : 1.2;
+      if (isLeadingSafely) defenseWeight *= 1.4;
+      if (isTrailingHard && shanten === 1) defenseWeight *= 0.4;
       utility -= danger * defenseWeight;
     }
   }
