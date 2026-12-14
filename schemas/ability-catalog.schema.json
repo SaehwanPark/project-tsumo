@@ -47,11 +47,19 @@
           "type": "string",
           "minLength": 1
         },
+        "refId": {
+          "type": "string",
+          "minLength": 1
+        },
         "name": {
           "type": "string",
           "minLength": 1
         },
         "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceNote": {
           "type": "string",
           "minLength": 1
         },
@@ -169,12 +177,51 @@
           "items": {
             "oneOf": [
               {
+                "$ref": "#/$defs/beforeOpeningDealRule"
+              },
+              {
                 "$ref": "#/$defs/beforeNormalDrawRule"
               },
               {
                 "$ref": "#/$defs/declareActionRule"
               }
             ]
+          }
+        }
+      }
+    },
+    "beforeOpeningDealRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "effect"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "beforeOpeningDeal"
+        },
+        "effect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "candidateHands"
+          ],
+          "properties": {
+            "kind": {
+              "const": "openingHandQuality"
+            },
+            "candidateHands": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 16
+            }
           }
         }
       }
@@ -239,7 +286,10 @@
                     "dora",
                     "declaredSuit",
                     "handExactCount",
-                    "firstRiichiDiscards"
+                    "firstRiichiDiscards",
+                    "effectiveDraw",
+                    "uselessDraw",
+                    "tilePredicate"
                   ]
                 },
                 "indicators": {
@@ -249,6 +299,28 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 4
+                },
+                "suits": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "m",
+                      "p",
+                      "s",
+                      "z"
+                    ]
+                  }
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 33
+                  }
+                },
+                "includeRedFive": {
+                  "type": "boolean"
                 }
               }
             },

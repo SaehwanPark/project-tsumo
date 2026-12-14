@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.9.1-e0",
+  "catalogVersion": "0.10.0-e1",
   "characters": [
     {
       "id": "none",
@@ -111,6 +111,270 @@
           }
         }
       ]
+    },
+    {
+      "id": "c08_hajime",
+      "refId": "C08",
+      "name": "쿠니히로 하지메",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "sourceNote": "원전 보고: A/B 모두 고유 능력 없음. 추정 보정 미채택.",
+      "playableInSelector": true,
+      "defaultProfileId": "c08-default",
+      "profiles": [
+        {
+          "profileId": "c08-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c16_yasuko",
+      "refId": "C16",
+      "name": "후지타 야스코",
+      "summary": "좋은 배패와 빠른 유효패 쯔모로 특정 역에 묶이지 않고 전진합니다.",
+      "sourceNote": "원전 보고: A/B 배패·쯔모 우수. 프로젝트 수치: 배패 후보 4개 중 최소 샨텐, 유효패 쯔모(55%, 후보 1).",
+      "playableInSelector": true,
+      "defaultProfileId": "c16-default",
+      "profiles": [
+        {
+          "profileId": "c16-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e1-yasuko-allround"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c19_yuu",
+      "refId": "C19",
+      "name": "마츠미 유우",
+      "summary": "만수·중·적5와 붉은 그림이 들어간 삭수(1·5·6·7·9삭) 등 따뜻한 패를 상시 우대합니다.",
+      "sourceNote": "원전 보고: 아치가편 붉은 요소 패 선호. 프로젝트 수치: 명시적 따뜻한 패 메타데이터 집합(75%, 후보 2).",
+      "playableInSelector": true,
+      "defaultProfileId": "c19-default",
+      "profiles": [
+        {
+          "profileId": "c19-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e1-yuu-warm-tiles"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c25_sera",
+      "refId": "C25",
+      "name": "에구치 세라",
+      "summary": "발동 조건 없이 샨텐을 줄이는 유효패 쯔모 확률을 높입니다.",
+      "sourceNote": "원전 보고: 아치가편 유효패 쯔모 성향. 프로젝트 수치: 유효패 쯔모(65%, 후보 2).",
+      "playableInSelector": true,
+      "defaultProfileId": "c25-default",
+      "profiles": [
+        {
+          "profileId": "c25-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e1-sera-effective-draw"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c26_izumi",
+      "refId": "C26",
+      "name": "니죠 이즈미",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "sourceNote": "원전 보고: 아치가편 고유 능력 없음.",
+      "playableInSelector": true,
+      "defaultProfileId": "c26-default",
+      "profiles": [
+        {
+          "profileId": "c26-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c27_hiroko",
+      "refId": "C27",
+      "name": "후나쿠보 히로코",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "sourceNote": "원전 보고: 아치가편 고유 능력 없음. 만화 추론 정보 능력 미추가.",
+      "playableInSelector": true,
+      "defaultProfileId": "c27-default",
+      "profiles": [
+        {
+          "profileId": "c27-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c29_yoshiko",
+      "refId": "C29",
+      "name": "야스코우치 요시코",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "sourceNote": "원전 보고: 아치가편 고유 능력 없음.",
+      "playableInSelector": true,
+      "defaultProfileId": "c29-default",
+      "profiles": [
+        {
+          "profileId": "c29-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c30_hitomi",
+      "refId": "C30",
+      "name": "에자키 히토미",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "sourceNote": "원전 보고: 아치가편 고유 능력 없음.",
+      "playableInSelector": true,
+      "defaultProfileId": "c30-default",
+      "profiles": [
+        {
+          "profileId": "c30-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c38_tomoki",
+      "refId": "C38",
+      "name": "사와무라 토모키",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "sourceNote": "원전 보고: 아치가편 고유 능력 없음.",
+      "playableInSelector": true,
+      "defaultProfileId": "c38-default",
+      "profiles": [
+        {
+          "profileId": "c38-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c39_satomi",
+      "refId": "C39",
+      "name": "칸바라 사토미",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "sourceNote": "원전 보고: 아치가편 고유 능력 없음.",
+      "playableInSelector": true,
+      "defaultProfileId": "c39-default",
+      "profiles": [
+        {
+          "profileId": "c39-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c42_kyotaro",
+      "refId": "C42",
+      "name": "스가 쿄타로",
+      "summary": "도전형: 10% 확률로 샨텐을 줄이지 않는 불필요한 패를 뽑는 부정적 보정을 받습니다.",
+      "sourceNote": "원전 보고: 아치가편 10% 확률 불필요 패 쯔모. 프로젝트 수치: uselessDraw 10%, 후보 2.",
+      "playableInSelector": true,
+      "defaultProfileId": "c42-default",
+      "profiles": [
+        {
+          "profileId": "c42-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e1-kyotaro-useless-draw"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
     }
   ],
   "recipes": [
@@ -188,6 +452,87 @@
             "selector": { "kind": "firstRiichiDiscards" },
             "probability": 0.9,
             "extraCandidates": 3
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e1-yasuko-allround",
+      "rules": [
+        {
+          "ruleId": "yasuko-opening-quality",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 4
+          }
+        },
+        {
+          "ruleId": "yasuko-effective-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.55,
+            "extraCandidates": 1
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e1-yuu-warm-tiles",
+      "rules": [
+        {
+          "ruleId": "yuu-warm-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "tilePredicate",
+              "suits": ["m"],
+              "kinds": [18, 22, 23, 24, 26, 33],
+              "includeRedFive": true
+            },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e1-sera-effective-draw",
+      "rules": [
+        {
+          "ruleId": "sera-effective-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.65,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e1-kyotaro-useless-draw",
+      "rules": [
+        {
+          "ruleId": "kyotaro-useless-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "uselessDraw" },
+            "probability": 0.1,
+            "extraCandidates": 2
           }
         }
       ]

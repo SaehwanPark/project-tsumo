@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.10.0 (2026-12-14)
+- 능력 확장 E1: 무능력 7명(C08 하지메·C26 이즈미·C27 히로코·C29 요시코·C30 히토미·C38 토모키·C39 사토미) 및 상시·배패·부정 보정 4명(C16 야스코·C19 유우·C25 세라·C42 쿄타로) 도입, `beforeOpeningDeal` 배패 품질 연산·`effectiveDraw`·`uselessDraw`·`tilePredicate`(적5 실물 구분) 추가, 시작 화면 캐릭터 목록 스크롤 UI 및 E1 계약 검증(`tests/ability-e1.test.ts`) 추가
+
 ## 0.9.1 (2026-12-14)
 - 능력 확장 E0 기반 이관: 외부 능력 카탈로그(`src/data/ability-catalog.json`)·단일 출처 스키마 검증 및 JSON Schema(`schemas/ability-catalog.schema.json`)·단계별 레시피 실행기(`src/engine/abilities/`) 도입, 기존 네 능력(수집가·염색가·쌍둥이·파수꾼) 동일성 보존 이관, CPU 정책·저장 카탈로그 스냅샷·UI 카탈로그 연동 및 헤드리스 플레이 CLI(`src/engine/play-session.ts`, `scripts/play-cli.ts`) 추가 (#24)
 

@@ -481,8 +481,16 @@ export function App(): ReactElement {
 
           {abilityEnabled && (
             <div className="option-group">
-              <span className="option-label">내 캐릭터 선택 (중복 가능)</span>
-              <div className="mode-buttons" style={{ marginBottom: 10 }}>
+              <span className="option-label">내 캐릭터 선택 ({ABILITY_CHARS.length}명 · 중복 가능)</span>
+              <div
+                className="mode-buttons"
+                style={{
+                  marginBottom: 10,
+                  maxHeight: 160,
+                  overflowY: 'auto',
+                  paddingRight: 4,
+                }}
+              >
                 {ABILITY_CHARS.map((cid) => (
                   <button
                     key={cid}
