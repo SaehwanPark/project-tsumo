@@ -289,7 +289,8 @@
                   "tabooIntact",
                   "evenRound",
                   "isOorasuNotHarvested",
-                  "teruChainActive"
+                  "teruChainActive",
+                  "hasTeamReservation"
                 ]
               },
               {
@@ -390,6 +391,9 @@
               "maximum": 1
             },
             "scaleWithTeruChain": {
+              "type": "boolean"
+            },
+            "grantsOpeningDisruptImmunity": {
               "type": "boolean"
             }
           }

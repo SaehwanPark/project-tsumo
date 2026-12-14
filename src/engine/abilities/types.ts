@@ -31,6 +31,7 @@ export type OpeningDealCondition =
   | 'evenRound'
   | 'isOorasuNotHarvested'
   | 'teruChainActive'
+  | 'hasTeamReservation'
   | { readonly kind: 'lateHands'; readonly minHandsInclusive: number }
   | { readonly kind: 'lateHandsByMode'; readonly eastMin: number; readonly hanchanMin: number }
   | { readonly kind: 'scoreAtMost'; readonly maxScore: number }
@@ -86,6 +87,7 @@ export type OpeningDealEffect =
       readonly kind: 'openingHandQuality';
       readonly candidateHands: number;
       readonly scaleWithTeruChain?: boolean;
+      readonly grantsOpeningDisruptImmunity?: boolean;
     }
   | {
       readonly kind: 'openingHandPairs';
@@ -364,6 +366,7 @@ export interface SeatAbilityState {
   readonly teruChainBroken: boolean;
   readonly takamiSeeds: readonly TileKind[];
   readonly takamiHarvested: boolean;
+  readonly teamReservationActiveThisRound: boolean;
 }
 
 export interface AbilityDrawLog {

@@ -39,6 +39,7 @@ function makeBaseObs(overrides: Partial<SeatObservation> = {}): SeatObservation 
     takamiSeedCount: 0,
     sealedThisRound: false,
     haiteiReserved: false,
+    teamReservationActive: false,
   });
 
   return {

@@ -167,12 +167,20 @@ export interface RoundRecord {
   readonly actionEndIndex: number;
 }
 
+export interface TeamReservationKey {
+  readonly seat: SeatIndex;
+  readonly roundWind: Wind;
+  readonly roundNumber: number;
+  readonly honba: number;
+}
+
 export interface MatchConfig {
   readonly seed: number;
   readonly mode: MatchMode;
   readonly abilityEnabled?: boolean;
   readonly characters?: readonly [CharacterId, CharacterId, CharacterId, CharacterId];
   readonly catalogSnapshot?: AbilityCatalog;
+  readonly teamReservations?: readonly TeamReservationKey[];
 }
 
 export interface MatchState {
@@ -251,6 +259,7 @@ export interface PublicSeatObservation {
   readonly takamiSeedCount: number;
   readonly sealedThisRound: boolean;
   readonly haiteiReserved: boolean;
+  readonly teamReservationActive: boolean;
 }
 
 export interface SeatObservation {

@@ -47,6 +47,7 @@ export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityS
     teruChainBroken: false,
     takamiSeeds: [],
     takamiHarvested: false,
+    teamReservationActiveThisRound: false,
   };
 }
 
@@ -707,6 +708,7 @@ function evaluateOpeningCondition(
   if (cond === 'evenRound') return roundNumber % 2 === 1;
   if (cond === 'isOorasuNotHarvested') return isOorasu && !ability.takamiHarvested;
   if (cond === 'teruChainActive') return ability.teruChainCount > 0 && !ability.teruChainBroken;
+  if (cond === 'hasTeamReservation') return ability.teamReservationActiveThisRound;
   if (cond.kind === 'scoreAtMost') return score <= cond.maxScore;
   if (cond.kind === 'rankAtLeast') return rank >= cond.minRank;
   if (cond.kind === 'lateHands') return handIndex >= cond.minHandsInclusive;
@@ -768,6 +770,7 @@ export function executeBeforeOpeningDeal(params: {
     seatAbilities?.[2] ?? createInitialSeatAbility(plans[2].characterId),
     seatAbilities?.[3] ?? createInitialSeatAbility(plans[3].characterId),
   ];
+  const openingDisruptImmuneSeats = new Set<number>();
   let curWall = [...wall];
   let curPrng = prng;
 
@@ -904,6 +907,12 @@ export function executeBeforeOpeningDeal(params: {
 
       nextHands[s] = bestHand;
       curWall = bestPoolAfter;
+      if (
+        rule.effect.kind === 'openingHandQuality' &&
+        rule.effect.grantsOpeningDisruptImmunity === true
+      ) {
+        openingDisruptImmuneSeats.add(s);
+      }
     }
   }
 
@@ -934,7 +943,7 @@ export function executeBeforeOpeningDeal(params: {
         const targetPlan = plans[target]!;
         if (
           rule.effect.respectedImmunityFlag === 'immuneToOpeningDisrupt' &&
-          targetPlan.immuneToOpeningDisrupt
+          (targetPlan.immuneToOpeningDisrupt || openingDisruptImmuneSeats.has(target))
         ) {
           continue;
         }
