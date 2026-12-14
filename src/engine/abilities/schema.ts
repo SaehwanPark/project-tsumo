@@ -448,12 +448,22 @@ function parseOpeningDealEffect(
     errors.push(`${path}.kind: 지원하지 않는 배패 효과 '${String(raw.kind)}'`);
     return null;
   }
-  checkAllowedKeys(raw, ['kind', 'candidateHands', 'scaleWithTeruChain'], path, errors);
+  checkAllowedKeys(
+    raw,
+    ['kind', 'candidateHands', 'scaleWithTeruChain', 'grantsOpeningDisruptImmunity'],
+    path,
+    errors
+  );
   const candidateHands = readInt(raw, 'candidateHands', 2, 16, path, errors);
   let scaleWithTeruChain: boolean | undefined;
   if (raw.scaleWithTeruChain !== undefined) {
     const parsed = readBoolean(raw, 'scaleWithTeruChain', path, errors);
     if (parsed !== null) scaleWithTeruChain = parsed;
+  }
+  let grantsOpeningDisruptImmunity: boolean | undefined;
+  if (raw.grantsOpeningDisruptImmunity !== undefined) {
+    const parsed = readBoolean(raw, 'grantsOpeningDisruptImmunity', path, errors);
+    if (parsed !== null) grantsOpeningDisruptImmunity = parsed;
   }
   if (candidateHands === null) return null;
   if (raw.kind === 'openingHandPairs') {
@@ -463,6 +473,7 @@ function parseOpeningDealEffect(
     kind: 'openingHandQuality',
     candidateHands,
     ...(scaleWithTeruChain !== undefined ? { scaleWithTeruChain } : {}),
+    ...(grantsOpeningDisruptImmunity !== undefined ? { grantsOpeningDisruptImmunity } : {}),
   };
 }
 
@@ -540,7 +551,8 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
             w === 'tabooIntact' ||
             w === 'evenRound' ||
             w === 'isOorasuNotHarvested' ||
-            w === 'teruChainActive'
+            w === 'teruChainActive' ||
+            w === 'hasTeamReservation'
           ) {
             when!.push(w);
           } else if (isRecord(w) && w.kind === 'scoreAtMost') {
@@ -1520,6 +1532,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                     'evenRound',
                     'isOorasuNotHarvested',
                     'teruChainActive',
+                    'hasTeamReservation',
                   ],
                 },
                 {
@@ -1559,6 +1572,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
               respectedImmunityFlag: { const: 'immuneToOpeningDisrupt' },
               probability: { type: 'number', minimum: 0, maximum: 1 },
               scaleWithTeruChain: { type: 'boolean' },
+              grantsOpeningDisruptImmunity: { type: 'boolean' },
             },
           },
         },

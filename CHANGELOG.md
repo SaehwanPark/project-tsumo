@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.16.0 (2026-12-14)
+- 능력 확장 E7: 팀 릴레이와 마이루·히메코 연계(C31 시로우즈 마이루·C32 츠루타 히메코) 도입, 4팀 선수 교대·누적 점수 계승 엔진(`src/engine/team-relay.ts`)·장풍/국/본장 예약 연결·예약 배패 시 아와이 방해 면역(`grantsOpeningDisruptImmunity`)·UI 단체전 릴레이 모드 및 E7 계약 검증(`tests/ability-e7.test.ts`) 추가
+
 ## 0.15.0 (2026-12-14)
 - 능력 확장 E6: 장 지배·배패 충돌·생존 캐릭터 3명(C18 시즈노·C28 키라메·C37 아와이) 도입, `suppressDrawEffect`(시즈노 후반 능력 억제)·`beforeDiscardLegal`(키라메 안전패 존재 시 위험패 제한)·`beforeSettlement`(론 지급 바닥 보호 및 복수 론 수령액 비례 조정)·`disruptOpponentOpeningHands`(아와이 순위 조건 및 복수 배패 제약 동시 해결, `immuneToOpeningDisrupt` 수용) 추가 및 E6 계약 검증(`tests/ability-e6.test.ts`) 완료
 

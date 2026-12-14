@@ -6,17 +6,20 @@ import { RuleGuideModal } from './components/RuleGuideModal';
 import { TileView } from './components/TileView';
 import { chooseCpuAction } from './cpu/cpu';
 import {
+  advanceTeamRelayLeg,
   analyzeCallActionGuidance,
   analyzeHandGuidance,
   getCharacterPlan,
   listPlayableCharacters,
   createMatch,
   createPrng,
+  createTeamRelay,
   doraFromIndicator,
   getWaits,
   observeMatch,
   replayMatch,
   stepMatch,
+  stepTeamRelay,
   tileIdToKind,
   tileIdToLabel,
   tileKindToLabel,
@@ -28,6 +31,7 @@ import {
   type PlayerAction,
   type PrngState,
   type SeatObservation,
+  type TeamRelayState,
   type TileId,
   type TileKind,
 } from './engine';
@@ -91,6 +95,9 @@ function formatPublicAbility(seat: SeatObservation['seats'][number]): string {
   }
   if (seat.haiteiReserved) {
     tags.push('해저 예약');
+  }
+  if (seat.teamReservationActive) {
+    tags.push('릴레이 예약');
   }
   return tags.length > 0 ? `${name} · ${tags.join(' · ')}` : name;
 }
@@ -165,6 +172,7 @@ export function App(): ReactElement {
     readonly [CharacterId, CharacterId, CharacterId, CharacterId]
   >(['collector', 'painter', 'twins', 'sentinel']);
   const [matchState, setMatchState] = useState<MatchState | null>(null);
+  const [relayState, setRelayState] = useState<TeamRelayState | null>(null);
   const [cpuPrng, setCpuPrng] = useState<PrngState>(() => createPrng(12345));
   const [savedRecord, setSavedRecord] = useState<SavedMatchRecord | null>(() =>
     loadActiveMatch()
@@ -200,6 +208,7 @@ export function App(): ReactElement {
         characters: withAbility ? selectedChars : ['none', 'none', 'none', 'none'],
       });
     const freshCpuPrng = createPrng((seed ^ 0x517cc1b7) >>> 0);
+    setRelayState(null);
     setMatchState(fresh);
     setCpuPrng(freshCpuPrng);
     setShowReplay(false);
@@ -216,6 +225,32 @@ export function App(): ReactElement {
     });
     setSavedRecord(loadActiveMatch());
   }, []);
+
+  const startNewTeamRelay = useCallback(
+    (selectedMode: MatchMode) => {
+      const seed = Math.floor(Date.now() % 1000000000) || 20261214;
+      const relay = createTeamRelay({
+        seed,
+        legMode: selectedMode,
+        abilityEnabled: true,
+        startingTeamScore: 100000,
+        teams: [
+          { name: '신도지 (나)', roster: ['c31_mairu', 'c32_himeko'] },
+          { name: '아치가', roster: ['c18_shizuno', 'c20_kuro'] },
+          { name: '시라이토다이', roster: ['c33_teru', 'c37_awai'] },
+          { name: '센리야마', roster: ['c23_ryuka', 'c24_toki'] },
+        ],
+      });
+      const freshCpuPrng = createPrng((seed ^ 0x517cc1b7) >>> 0);
+      setRelayState(relay);
+      setMatchState(relay.currentMatch);
+      setCpuPrng(freshCpuPrng);
+      setShowReplay(false);
+      setSelectedTileId(null);
+      setRiichiMode(false);
+    },
+    []
+  );
 
   const resumeSavedMatch = useCallback(() => {
     if (!savedRecord) return;
@@ -267,18 +302,26 @@ export function App(): ReactElement {
       } else if (action.type === 'next_round') {
         playSoundEffect('draw', soundEnabled);
       }
-      setMatchState((prev) => {
-        if (!prev) return prev;
-        const res = stepMatch(prev, 0, action);
-        if (!res.ok) return prev;
-        return res.state;
-      });
+      if (relayState !== null) {
+        const relayRes = stepTeamRelay(relayState, 0, action);
+        if (relayRes.ok) {
+          setRelayState(relayRes.state);
+          setMatchState(relayRes.state.currentMatch);
+        }
+      } else {
+        setMatchState((prev) => {
+          if (!prev) return prev;
+          const res = stepMatch(prev, 0, action);
+          if (!res.ok) return prev;
+          return res.state;
+        });
+      }
       setSelectedTileId(null);
       setHoveredTileId(null);
       setHoveredKind(null);
       setRiichiMode(false);
     },
-    [soundEnabled]
+    [soundEnabled, relayState]
   );
 
   const obs = useMemo(
@@ -326,17 +369,38 @@ export function App(): ReactElement {
 
     // Check which CPU seat has legal actions
     const timer = setTimeout(() => {
-      setMatchState((prev) => {
-        if (!prev) return prev;
-        let currentPrng = cpuPrng;
-        for (const s of [1, 2, 3] as const) {
-          const cpuObs = observeMatch(prev, s);
-          if (cpuObs.legalActions.length > 0) {
-            const { action, nextPrng } = chooseCpuAction(cpuObs, currentPrng, {
-              level: 'standard',
-            });
-            currentPrng = nextPrng;
-            const res = stepMatch(prev, s, action);
+      let currentPrng = cpuPrng;
+      const curMatch = relayState ? relayState.currentMatch : matchState;
+      if (!curMatch) return;
+      for (const s of [1, 2, 3] as const) {
+        const cpuObs = observeMatch(curMatch, s);
+        if (cpuObs.legalActions.length > 0) {
+          const { action, nextPrng } = chooseCpuAction(cpuObs, currentPrng, {
+            level: 'standard',
+          });
+          currentPrng = nextPrng;
+          if (relayState) {
+            const relayRes = stepTeamRelay(relayState, s, action);
+            if (relayRes.ok) {
+              if (action.type === 'discard') {
+                playSoundEffect(action.riichi ? 'riichi' : 'discard', soundEnabled);
+              } else if (
+                action.type === 'chi' ||
+                action.type === 'pon' ||
+                action.type === 'minkan' ||
+                action.type === 'ankan' ||
+                action.type === 'kakan'
+              ) {
+                playSoundEffect('call', soundEnabled);
+              } else if (action.type === 'tsumo' || action.type === 'ron') {
+                playSoundEffect('win', soundEnabled);
+              }
+              setCpuPrng(currentPrng);
+              setRelayState(relayRes.state);
+              setMatchState(relayRes.state.currentMatch);
+            }
+          } else {
+            const res = stepMatch(curMatch, s, action);
             if (res.ok) {
               if (action.type === 'discard') {
                 playSoundEffect(action.riichi ? 'riichi' : 'discard', soundEnabled);
@@ -352,17 +416,18 @@ export function App(): ReactElement {
                 playSoundEffect('win', soundEnabled);
               }
               setCpuPrng(currentPrng);
-              return res.state;
+              setMatchState(res.state);
             }
           }
+          break;
         }
-        return prev;
-      });
+      }
     }, cpuDelayMs);
 
     return () => clearTimeout(timer);
   }, [
     matchState,
+    relayState,
     obs,
     cpuPrng,
     cpuDelayMs,
@@ -593,6 +658,13 @@ export function App(): ReactElement {
               onClick={() => startNewMatch(mode, abilityEnabled, characters)}
             >
               대국 시작
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => startNewTeamRelay(mode)}
+            >
+              단체전 릴레이 (마이루·히메코)
             </button>
             {savedRecord && (
               <button
@@ -1489,7 +1561,52 @@ export function App(): ReactElement {
               </div>
             )}
 
+            {relayState && (
+              <div style={{ margin: '12px 0' }}>
+                <h3 style={{ marginBottom: 6 }}>
+                  단체전 릴레이 현황 ({relayState.currentLegIndex + 1} /{' '}
+                  {relayState.config.teams[0].roster.length}차전)
+                </h3>
+                <table className="score-table">
+                  <thead>
+                    <tr>
+                      <th>팀</th>
+                      <th>누적 점수</th>
+                      <th>다음 출전</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {relayState.config.teams.map((t, idx) => (
+                      <tr key={t.name}>
+                        <td>{t.name}</td>
+                        <td>{relayState.teamScores[idx]!.toLocaleString()}점</td>
+                        <td>
+                          {t.roster[relayState.currentLegIndex + 1]
+                            ? getCharacterMeta(t.roster[relayState.currentLegIndex + 1]!).name
+                            : '종료'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="action-bar">
+              {relayState &&
+                relayState.currentLegIndex + 1 < relayState.config.teams[0].roster.length && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      const nextRelay = advanceTeamRelayLeg(relayState);
+                      setRelayState(nextRelay);
+                      setMatchState(nextRelay.currentMatch);
+                    }}
+                  >
+                    다음 선수 교대 ({relayState.currentLegIndex + 2}차전)
+                  </button>
+                )}
               <button
                 type="button"
                 className="btn btn-primary"

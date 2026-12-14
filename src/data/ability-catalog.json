@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.15.0-e6",
+  "catalogVersion": "0.16.0-e7",
   "waitPatternSets": {
     "arata-pinzu-7": [
       { "name": "그리크차치", "kinds": [12, 14, 15, 17] },
@@ -1095,6 +1095,54 @@
           }
         }
       ]
+    },
+    {
+      "id": "c31_mairu",
+      "refId": "C31",
+      "name": "시로우즈 마이루",
+      "summary": "유효패 쯔모 성향이 높으며, 단체전 릴레이에서 화료한 국·본장을 직후 출전하는 히메코에게 예약으로 남깁니다.",
+      "sourceNote": "원전 보고: 아치가편 유효패 쯔모 + 단체전 릴레이에서 직후 히메코(같은 팀, 같은 국·본장)에게 배패 예약.",
+      "playableInSelector": true,
+      "defaultProfileId": "c31-default",
+      "profiles": [
+        {
+          "profileId": "c31-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e7-mairu-relay-producer"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c32_himeko",
+      "refId": "C32",
+      "name": "츠루타 히메코",
+      "summary": "단체전 릴레이에서 직전 마이루가 화료한 같은 국·본장에 도달하면 아와이의 배패 방해를 무시하는 강한 배패를 받습니다. (개인전에서는 연계 없음)",
+      "sourceNote": "원전 보고: 아치가편 단체전 직전 마이루 화료 국·본장 예약 배패(아와이 제약 면역). 개인전 기본 보정 없음.",
+      "playableInSelector": true,
+      "defaultProfileId": "c32-default",
+      "profiles": [
+        {
+          "profileId": "c32-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e7-himeko-relay-consumer"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
     }
   ],
   "recipes": [
@@ -2147,6 +2195,39 @@
             "selector": { "kind": "effectiveOrWinningDraw" },
             "probability": 0.85,
             "extraCandidates": 3
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e7-mairu-relay-producer",
+      "rules": [
+        {
+          "ruleId": "mairu-effective-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.65,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e7-himeko-relay-consumer",
+      "rules": [
+        {
+          "ruleId": "himeko-reserved-opening",
+          "phase": "beforeOpeningDeal",
+          "when": ["hasTeamReservation"],
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 7,
+            "grantsOpeningDisruptImmunity": true
           }
         }
       ]

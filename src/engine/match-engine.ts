@@ -160,11 +160,41 @@ function setupRound(
     requireCharacterPlan(chars[3], roundCatalog),
   ] as const;
 
+  const teamReservations = base.config.teamReservations ?? [];
+  const hasReservationForSeat = (s: SeatIndex): boolean =>
+    teamReservations.some(
+      (r) =>
+        r.seat === s &&
+        r.roundWind === base.roundWind &&
+        r.roundNumber === base.roundNumber &&
+        r.honba === base.honba
+    );
+
   const seatAbilities: [SeatAbilityState, SeatAbilityState, SeatAbilityState, SeatAbilityState] = [
-    prevAbilities ? resetSeatAbilityForNewRound(prevAbilities[0]) : createInitialSeatAbility(chars[0]),
-    prevAbilities ? resetSeatAbilityForNewRound(prevAbilities[1]) : createInitialSeatAbility(chars[1]),
-    prevAbilities ? resetSeatAbilityForNewRound(prevAbilities[2]) : createInitialSeatAbility(chars[2]),
-    prevAbilities ? resetSeatAbilityForNewRound(prevAbilities[3]) : createInitialSeatAbility(chars[3]),
+    {
+      ...(prevAbilities
+        ? resetSeatAbilityForNewRound(prevAbilities[0])
+        : createInitialSeatAbility(chars[0])),
+      teamReservationActiveThisRound: hasReservationForSeat(0),
+    },
+    {
+      ...(prevAbilities
+        ? resetSeatAbilityForNewRound(prevAbilities[1])
+        : createInitialSeatAbility(chars[1])),
+      teamReservationActiveThisRound: hasReservationForSeat(1),
+    },
+    {
+      ...(prevAbilities
+        ? resetSeatAbilityForNewRound(prevAbilities[2])
+        : createInitialSeatAbility(chars[2])),
+      teamReservationActiveThisRound: hasReservationForSeat(2),
+    },
+    {
+      ...(prevAbilities
+        ? resetSeatAbilityForNewRound(prevAbilities[3])
+        : createInitialSeatAbility(chars[3])),
+      teamReservationActiveThisRound: hasReservationForSeat(3),
+    },
   ];
 
   const isOorasu =
@@ -2789,6 +2819,7 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
       takamiSeedCount: s.ability.takamiSeeds.length,
       sealedThisRound: s.ability.sealedThisRound,
       haiteiReserved: s.ability.haiteiReservedTileId !== null,
+      teamReservationActive: s.ability.teamReservationActiveThisRound,
     };
   }) as [
     PublicSeatObservation,
