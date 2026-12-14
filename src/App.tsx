@@ -3,6 +3,7 @@ import { playSoundEffect } from './audio/sound-effects';
 import { MeldView } from './components/MeldView';
 import { ReplayModal } from './components/ReplayModal';
 import { RuleGuideModal } from './components/RuleGuideModal';
+import { SEAT_NAMES, TableArena } from './components/TableArena';
 import { TileView } from './components/TileView';
 import { chooseCpuAction } from './cpu/cpu';
 import {
@@ -41,12 +42,6 @@ import {
   saveActiveMatch,
   type SavedMatchRecord,
 } from './storage/match-storage';
-
-const SEAT_NAMES: readonly string[] = ['나', '하가 (CPU 1)', '대면 (CPU 2)', '상가 (CPU 3)'];
-
-function formatRoundTitle(wind: MatchState['roundWind'], num: number): string {
-  return `${windToLabelKo(wind)} ${num + 1}국`;
-}
 
 const PLAYABLE_CHARACTERS = listPlayableCharacters();
 const ABILITY_CHARS: readonly CharacterId[] = PLAYABLE_CHARACTERS.map((c) => c.id);
@@ -529,7 +524,8 @@ export function App(): ReactElement {
   useEffect(() => {
     if (!obs || obs.phaseType !== 'discard' || obs.turnSeat !== 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (displayHand.length === 0) return;
+      if (displayHand.length === 0 || showRuleGuide || showReplay) return;
+      if (e.target instanceof Element && e.target.closest('.top-bar, .action-bar, .modal-backdrop')) return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         const curIdx = selectedTileId !== null ? displayHand.indexOf(selectedTileId) : -1;
@@ -559,7 +555,7 @@ export function App(): ReactElement {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [obs, displayHand, selectedTileId, riichiMode, dispatchHumanAction]);
+  }, [obs, displayHand, selectedTileId, riichiMode, dispatchHumanAction, showRuleGuide, showReplay]);
 
   const doraKinds = useMemo(
     () => (obs ? obs.doraIndicators.map(doraFromIndicator) : []),
@@ -572,15 +568,12 @@ export function App(): ReactElement {
   if (!matchState || !obs) {
     return (
       <div className="app-shell">
-        <header className="top-bar">
-          <span className="brand-title">프로젝트: 쯔모</span>
-        </header>
         <main className="start-screen">
+          <div className="lobby-tiles" aria-hidden="true">
+            {[27, 28, 29, 30].map((kind) => <TileView key={kind} kind={kind} size="md" />)}
+          </div>
           <h1>프로젝트: 쯔모</h1>
-          <p className="start-subtitle">
-            브라우저에서 CPU 세 명과 곧장 즐기는 4인 리치마작입니다. 한국어 용어와
-            대기패·후리텐 안내를 함께 제공합니다.
-          </p>
+          <p className="start-subtitle">4인 리치마작　·　나와 CPU 3명</p>
 
           <div className="option-group">
             <span className="option-label">대전 방식</span>
@@ -715,73 +708,6 @@ export function App(): ReactElement {
       ? handGuidance.discardGuides.get(previewTileId) ?? null
       : null;
 
-  const totalWallStacks = Math.ceil((obs.remainingWallCount + 14) / 2);
-  const topWallStacks = Math.min(14, totalWallStacks);
-  const rightWallStacks = Math.min(11, Math.max(0, totalWallStacks - 14));
-  const bottomWallStacks = Math.min(11, Math.max(0, totalWallStacks - 25));
-  const leftWallStacks = Math.min(11, Math.max(0, totalWallStacks - 36));
-
-  const renderWallStrip = (
-    activeCount: number,
-    maxCount: number,
-    label: string,
-    orientation: 'h' | 'v',
-    deadWallDora?: readonly TileKind[]
-  ) => (
-    <div
-      className={orientation === 'h' ? 'wall-strip-h' : 'wall-strip-v'}
-      aria-label={label}
-      title={`${label} (${activeCount * 2}장)`}
-    >
-      {deadWallDora && deadWallDora.length > 0 && (
-        <span className="wall-dora-slot" title="왕패 도라 표시패">
-          {deadWallDora.map((k, idx) => (
-            <TileView key={idx} kind={k} size="xs" onHover={setHoveredKind} />
-          ))}
-        </span>
-      )}
-      {Array.from({ length: maxCount }).map((_, idx) => (
-        <span
-          key={idx}
-          className={
-            idx < activeCount
-              ? orientation === 'h'
-                ? 'wall-stack-h'
-                : 'wall-stack-v'
-              : orientation === 'h'
-                ? 'wall-stack-empty-h'
-                : 'wall-stack-empty-v'
-          }
-        />
-      ))}
-    </div>
-  );
-
-  const renderDiscardRiver = (seatIdx: 0 | 1 | 2 | 3, rotatedClass: string) => {
-    const seat = obs.seats[seatIdx];
-    const riverLabel = seatIdx === 0 ? '내 버림패' : `${SEAT_NAMES[seatIdx]} 버림패`;
-    return (
-      <div className={rotatedClass}>
-        <div className="discards-grid" aria-label={riverLabel}>
-          {seat.discards
-            .filter((d) => d.calledBySeat === null)
-            .map((d, idx) => (
-              <TileView
-                key={idx}
-                tileId={d.tileId}
-                size="sm"
-                isTsumogiri={d.isTsumogiri}
-                isRiichi={d.isRiichi}
-                highlighted={activeHighlightKind === tileIdToKind(d.tileId)}
-                isDora={doraKinds.includes(tileIdToKind(d.tileId))}
-                onHover={setHoveredKind}
-              />
-            ))}
-        </div>
-      </div>
-    );
-  };
-
   const renderOpponentArea = (
     seatIdx: 1 | 2 | 3,
     areaClass: string,
@@ -855,14 +781,18 @@ export function App(): ReactElement {
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell in-match">
       <header className="top-bar">
-        <span className="brand-title">
-          프로젝트: 쯔모 · {obs.abilityEnabled ? '능력전' : '일반전'}
-        </span>
-        <div className="toolbar-controls">
+        <button type="button" className="tool-button" popoverTarget="preferences" aria-label="대국 설정" title="대국 설정">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10" />
+            <circle cx="9" cy="6" r="2" /><circle cx="15" cy="12" r="2" /><circle cx="9" cy="18" r="2" />
+          </svg>
+        </button>
+        <div className="toolbar-controls" id="preferences" popover="auto">
           <button
             type="button"
+            aria-pressed={oneClickDiscard}
             className={`toggle-chip ${oneClickDiscard ? 'active' : ''}`}
             onClick={() => setOneClickDiscard((v) => !v)}
           >
@@ -870,6 +800,7 @@ export function App(): ReactElement {
           </button>
           <button
             type="button"
+            aria-pressed={beginnerGuide}
             className={`toggle-chip ${beginnerGuide ? 'active' : ''}`}
             onClick={() => setBeginnerGuide((v) => !v)}
           >
@@ -877,6 +808,7 @@ export function App(): ReactElement {
           </button>
           <button
             type="button"
+            aria-pressed={tileAssistLabels}
             className={`toggle-chip ${tileAssistLabels ? 'active' : ''}`}
             onClick={() => setTileAssistLabels((v) => !v)}
           >
@@ -884,6 +816,7 @@ export function App(): ReactElement {
           </button>
           <button
             type="button"
+            aria-pressed={soundEnabled}
             className={`toggle-chip ${soundEnabled ? 'active' : ''}`}
             onClick={() => {
               setSoundEnabled((v) => {
@@ -897,6 +830,7 @@ export function App(): ReactElement {
           </button>
           <button
             type="button"
+            aria-pressed={autoSort}
             className={`toggle-chip ${autoSort ? 'active' : ''}`}
             onClick={() => setAutoSort((v) => !v)}
           >
@@ -904,6 +838,7 @@ export function App(): ReactElement {
           </button>
           <button
             type="button"
+            aria-pressed={noCallToggle}
             className={`toggle-chip ${noCallToggle ? 'active' : ''}`}
             onClick={() => setNoCallToggle((v) => !v)}
           >
@@ -911,6 +846,7 @@ export function App(): ReactElement {
           </button>
           <button
             type="button"
+            aria-pressed={autoWinToggle}
             className={`toggle-chip ${autoWinToggle ? 'active' : ''}`}
             onClick={() => setAutoWinToggle((v) => !v)}
           >
@@ -918,6 +854,7 @@ export function App(): ReactElement {
           </button>
           <button
             type="button"
+            aria-pressed={riichiAutoToggle}
             className={`toggle-chip ${riichiAutoToggle ? 'active' : ''}`}
             onClick={() => setRiichiAutoToggle((v) => !v)}
           >
@@ -933,19 +870,19 @@ export function App(): ReactElement {
             <option value={260}>CPU 보통</option>
             <option value={650}>CPU 느림</option>
           </select>
+        </div>
+        <div className="table-tools">
           <button
             type="button"
-            className="toggle-chip"
+            className="tool-button"
+            aria-label="역·규칙 도움말"
+            title="역·규칙 도움말"
             onClick={() => setShowRuleGuide(true)}
           >
-            역·규칙 도움말
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9 9a3 3 0 1 1 4 2.83q-1 .4-1 2M12 17v.1" /></svg>
           </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setMatchState(null)}
-          >
-            나가기
+          <button type="button" className="tool-button" aria-label="나가기" title="나가기" onClick={() => setMatchState(null)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5" /></svg>
           </button>
         </div>
       </header>
@@ -957,83 +894,13 @@ export function App(): ReactElement {
           {renderOpponentArea(3, 'opp-left', true)}
           {renderOpponentArea(1, 'opp-right', true)}
 
-          <div className="table-center-arena">
-            {/* Top River + Top Wall & Dead Wall Dora (대면) */}
-            <div className="river-zone river-zone-top">
-              {renderWallStrip(topWallStacks, 12, '상단 패산 및 왕패', 'h', obs.doraIndicators)}
-              {renderDiscardRiver(2, 'river-rotated-top')}
-              {obs.seats[2].isRiichi && <span className="riichi-stick" aria-hidden="true" />}
-            </div>
-
-            {/* Left River + Left Wall (상가) */}
-            <div className="river-zone river-zone-left">
-              {renderWallStrip(leftWallStacks, 11, '좌측 패산', 'v')}
-              <div className="river-side-wrap">
-                {renderDiscardRiver(3, 'river-rotated-left')}
-              </div>
-            </div>
-
-            {/* Digital Mahjong Center Compass */}
-            <section className="center-compass" aria-label="탁 중앙 정보">
-              <div className="compass-seats">
-                <span className={`cseat cseat-top ${obs.turnSeat === 2 ? 'active' : ''}`}>
-                  {windToLabelKo(obs.seats[2].wind)} {obs.seats[2].score.toLocaleString()}
-                </span>
-                <span className={`cseat cseat-left ${obs.turnSeat === 3 ? 'active' : ''}`}>
-                  {windToLabelKo(obs.seats[3].wind)} {obs.seats[3].score.toLocaleString()}
-                </span>
-                <div className="compass-core">
-                  <div className="round-title">
-                    {formatRoundTitle(obs.roundWind, obs.roundNumber)}
-                  </div>
-                  <div className="round-sub">
-                    {obs.honba}본장 · 공탁 {obs.kyoutaku} · 잔여 {obs.remainingWallCount}장
-                  </div>
-                </div>
-                <span className={`cseat cseat-right ${obs.turnSeat === 1 ? 'active' : ''}`}>
-                  {windToLabelKo(obs.seats[1].wind)} {obs.seats[1].score.toLocaleString()}
-                </span>
-                <span className={`cseat cseat-bottom ${obs.turnSeat === 0 ? 'active' : ''}`}>
-                  {windToLabelKo(obs.seats[0].wind)} {obs.seats[0].score.toLocaleString()}
-                </span>
-              </div>
-
-              <div className="dora-box">
-                <span>도라</span>
-                {obs.doraIndicators.map((k, idx) => (
-                  <TileView key={idx} kind={k} size="xs" onHover={setHoveredKind} />
-                ))}
-                {beginnerGuide && doraKinds.length > 0 && (
-                  <span className="dora-actual-hint">
-                    → {doraKinds.map(tileKindToLabel).join(' · ')}
-                  </span>
-                )}
-              </div>
-
-              {obs.discardedTileId !== null && obs.fromSeat !== null && (
-                <div className="latest-discard-callout" role="status">
-                  <span>{SEAT_NAMES[obs.fromSeat]}</span>
-                  <TileView tileId={obs.discardedTileId} size="xs" onHover={setHoveredKind} />
-                  <strong>{tileIdToLabel(obs.discardedTileId)}</strong>
-                </div>
-              )}
-            </section>
-
-            {/* Right River + Right Wall (하가) */}
-            <div className="river-zone river-zone-right">
-              <div className="river-side-wrap">
-                {renderDiscardRiver(1, 'river-rotated-right')}
-              </div>
-              {renderWallStrip(rightWallStacks, 11, '우측 패산', 'v')}
-            </div>
-
-            {/* Bottom River + Bottom Wall (나) */}
-            <div className="river-zone river-zone-bottom">
-              {obs.seats[0].isRiichi && <span className="riichi-stick" aria-hidden="true" />}
-              {renderDiscardRiver(0, '')}
-              {renderWallStrip(bottomWallStacks, 11, '내 앞 패산', 'h')}
-            </div>
-          </div>
+          <TableArena
+            obs={obs}
+            doraKinds={doraKinds}
+            beginnerGuide={beginnerGuide}
+            highlight={activeHighlightKind}
+            onHover={setHoveredKind}
+          />
         </section>
 
         {/* My Area (Seat 0) */}
@@ -1042,6 +909,7 @@ export function App(): ReactElement {
           aria-label="내 좌석"
         >
           <div className="seat-header">
+            <span className="match-mode">{obs.abilityEnabled ? '능력전' : '일반전'} · {obs.mode === 'east' ? '동풍전' : '반장전'}</span>
             <div className="seat-badges">
               <span className="badge">{windToLabelKo(obs.seats[0].wind)}</span>
               <strong>나</strong>
@@ -1181,8 +1049,8 @@ export function App(): ReactElement {
               ) : (
                 <span className="call-hint-text">
                   {oneClickDiscard
-                    ? '패 위에 마우스를 올리면 대기패·유효패·위험도를 미리 볼 수 있고, 클릭하면 바로 버립니다.'
-                    : '패를 클릭해 대기패·유효패를 확인한 뒤 한 번 더 클릭하거나 버튼을 눌러 버리세요.'}
+                    ? '패에 올려 미리보기 · 한 번 눌러 버리기'
+                    : '패를 선택하고 한 번 더 눌러 버리기'}
                 </span>
               )}
             </div>
@@ -1237,6 +1105,13 @@ export function App(): ReactElement {
 
           {/* Action bar */}
           <div className="action-bar" aria-label="가능한 행동">
+            {obs.discardedTileId !== null && obs.fromSeat !== null && callActions.length > 0 && (
+              <div className="last-play" role="status">
+                {SEAT_NAMES[obs.fromSeat]} 타패
+                <TileView tileId={obs.discardedTileId} size="sm" onHover={setHoveredKind} />
+                {tileIdToLabel(obs.discardedTileId)}
+              </div>
+            )}
             {!oneClickDiscard &&
               selectedTileId !== null &&
               obs.phaseType === 'discard' &&
