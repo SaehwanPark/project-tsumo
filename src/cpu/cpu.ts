@@ -242,7 +242,7 @@ export function chooseCpuAction(
     const currentShanten = calculateShantenFromCounts(currentCounts, mySeat.melds.length);
 
     if (style !== 'menzen') {
-      // Check pon / chi that reduces shanten
+      // Check pon / chi that reduces shanten (or maintains shanten if ability benefits from calls)
       for (const a of actions) {
         if (a.type === 'pon' || a.type === 'chi') {
           const removeSet = new Set<TileId>(a.tiles);
@@ -251,7 +251,11 @@ export function chooseCpuAction(
             countKinds(after),
             mySeat.melds.length + 1
           );
-          if (nextShanten < currentShanten || (style === 'fast' && nextShanten <= currentShanten)) {
+          if (
+            nextShanten < currentShanten ||
+            ((style === 'fast' || cpuPolicy?.preferCallsForAbility === true) &&
+              nextShanten <= currentShanten)
+          ) {
             return { action: a, nextPrng: prng };
           }
         }
@@ -261,15 +265,38 @@ export function chooseCpuAction(
     return { action: pass ?? actions[0]!, nextPrng: prng };
   }
 
+  // Kakan when ability benefits from rinshan/calls (e.g. C22 Ako)
+  if (obs.abilityEnabled && cpuPolicy?.preferCallsForAbility === true) {
+    const kakanAction = actions.find((a) => a.type === 'kakan');
+    if (kakanAction) {
+      return { action: kakanAction, nextPrng: prng };
+    }
+  }
+
   // Discard phase
   const discardActions = actions.filter(
     (a): a is Extract<PlayerAction, { type: 'discard' }> => a.type === 'discard'
   );
   if (discardActions.length > 0) {
+    let filteredDiscards = discardActions;
+    if (
+      obs.abilityEnabled &&
+      cpuPolicy?.avoidPublicDoraDiscard === true &&
+      !mySeatInfo.tabooBroken
+    ) {
+      const publicDoraKinds = new Set(obs.doraIndicators.map(doraFromIndicator));
+      const nonDoraDiscards = discardActions.filter(
+        (a) => !isRedFive(a.tileId) && !publicDoraKinds.has(tileIdToKind(a.tileId))
+      );
+      if (nonDoraDiscards.length > 0) {
+        filteredDiscards = nonDoraDiscards;
+      }
+    }
+
     let bestUtility = -Infinity;
     let bestCandidates: Array<Extract<PlayerAction, { type: 'discard' }>> = [];
 
-    for (const a of discardActions) {
+    for (const a of filteredDiscards) {
       const u = evaluateDiscardUtility(a.tileId, a.riichi, obs, visibleCounts, options);
       if (u > bestUtility) {
         bestUtility = u;

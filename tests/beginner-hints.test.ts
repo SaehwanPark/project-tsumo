@@ -30,6 +30,11 @@ function makeBaseObs(overrides: Partial<SeatObservation> = {}): SeatObservation 
     characterId: 'none' as const,
     declaredSuit: null,
     remainingCharges: null,
+    awakenedRemainingHands: 0,
+    tabooBroken: false,
+    counterAttackActive: false,
+    postCallBoostActive: false,
+    targetingLeader: false,
   });
 
   return {

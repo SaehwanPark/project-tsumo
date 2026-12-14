@@ -3,20 +3,43 @@ import type { SeatIndex, Suit, TileId, TileKind } from '../types';
 
 export type CharacterId = string;
 
-export type AbilityPhase = 'beforeOpeningDeal' | 'beforeNormalDraw' | 'declareAction';
+export type AbilityPhase =
+  | 'beforeOpeningDeal'
+  | 'beforeNormalDraw'
+  | 'beforeRinshanDraw'
+  | 'declareAction'
+  | 'eventTrigger';
+
+export type NormalDrawSubject = 'owner' | 'others' | 'leader';
+
+export type OpeningDealCondition = 'counterAttackActive' | 'tabooIntact';
 
 export type NormalDrawCondition =
   | { readonly kind: 'menzen' }
   | { readonly kind: 'declaredSuitActive' }
-  | { readonly kind: 'firstRiichiExists' };
+  | { readonly kind: 'firstRiichiExists' }
+  | { readonly kind: 'awakened' }
+  | { readonly kind: 'counterAttackActive' }
+  | { readonly kind: 'tabooIntact' }
+  | { readonly kind: 'earlyHands'; readonly maxHandsExclusive: number }
+  | { readonly kind: 'postCallBoostActive' }
+  | { readonly kind: 'disruptOthersActive' }
+  | { readonly kind: 'firstRiichiBoostActive' }
+  | { readonly kind: 'meldCountAtLeast'; readonly count: number; readonly includeAnkan: boolean }
+  | { readonly kind: 'ownerTenpai' }
+  | { readonly kind: 'rinshanBoostActive' };
 
 export type TileSelector =
-  | { readonly kind: 'dora'; readonly indicators: 'first' }
+  | { readonly kind: 'dora'; readonly indicators: 'first' | 'allPublic' }
+  | { readonly kind: 'publicDoraAndRed' }
   | { readonly kind: 'declaredSuit' }
   | { readonly kind: 'handExactCount'; readonly count: number }
   | { readonly kind: 'firstRiichiDiscards' }
   | { readonly kind: 'effectiveDraw' }
   | { readonly kind: 'uselessDraw' }
+  | { readonly kind: 'winningDraw' }
+  | { readonly kind: 'effectiveOrWinningDraw' }
+  | { readonly kind: 'ownerWinningWaits' }
   | {
       readonly kind: 'tilePredicate';
       readonly suits?: readonly Suit[];
@@ -24,16 +47,24 @@ export type TileSelector =
       readonly includeRedFive?: boolean;
     };
 
-export type OpeningDealEffect = {
-  readonly kind: 'openingHandQuality';
-  readonly candidateHands: number;
-};
+export type OpeningDealEffect =
+  | {
+      readonly kind: 'openingHandQuality';
+      readonly candidateHands: number;
+    }
+  | {
+      readonly kind: 'openingHandPairs';
+      readonly candidateHands: number;
+    };
 
 export interface BeforeOpeningDealRule {
   readonly ruleId: string;
   readonly phase: 'beforeOpeningDeal';
+  readonly when?: readonly OpeningDealCondition[];
   readonly effect: OpeningDealEffect;
 }
+
+export type StateConsumeKind = 'postCallBoost' | 'disruptOthers' | 'rinshanBoost';
 
 export type NormalDrawEffect = {
   readonly kind: 'candidateSwap';
@@ -41,13 +72,50 @@ export type NormalDrawEffect = {
   readonly probability: number;
   readonly extraCandidates: number;
   readonly consumeCharge?: boolean;
+  readonly consumeState?: StateConsumeKind;
 };
 
 export interface BeforeNormalDrawRule {
   readonly ruleId: string;
   readonly phase: 'beforeNormalDraw';
+  readonly subject?: NormalDrawSubject;
   readonly when: readonly NormalDrawCondition[];
   readonly effect: NormalDrawEffect;
+}
+
+export interface BeforeRinshanDrawRule {
+  readonly ruleId: string;
+  readonly phase: 'beforeRinshanDraw';
+  readonly when: readonly NormalDrawCondition[];
+  readonly effect: NormalDrawEffect;
+}
+
+export type AbilityTriggerEvent =
+  | 'onSelfWin'
+  | 'onOtherWin'
+  | 'onDirectDealIn'
+  | 'onMeldConfirmed'
+  | 'onFirstRiichiConfirmed'
+  | 'onDiscardPublicDoraOrRed';
+
+export type AbilityTriggerAction =
+  | 'setAwakened'
+  | 'clearAwakened'
+  | 'setCounterAttack'
+  | 'clearCounterAttack'
+  | 'breakTaboo'
+  | 'grantPostCallBoost'
+  | 'grantRinshanBoost'
+  | 'grantDisruptOthers'
+  | 'setFirstRiichiBoost';
+
+export interface EventTriggerRule {
+  readonly ruleId: string;
+  readonly phase: 'eventTrigger';
+  readonly event: AbilityTriggerEvent;
+  readonly meldKinds?: readonly ('chi' | 'pon' | 'daiminkan' | 'kakan' | 'ankan')[];
+  readonly action: AbilityTriggerAction;
+  readonly value?: number;
 }
 
 export interface DeclareActionRule {
@@ -60,7 +128,12 @@ export interface DeclareActionRule {
   readonly forbidInRiichi: boolean;
 }
 
-export type AbilityRule = BeforeOpeningDealRule | BeforeNormalDrawRule | DeclareActionRule;
+export type AbilityRule =
+  | BeforeOpeningDealRule
+  | BeforeNormalDrawRule
+  | BeforeRinshanDrawRule
+  | DeclareActionRule
+  | EventTriggerRule;
 
 export interface AbilityRecipe {
   readonly schemaVersion: 1;
@@ -73,6 +146,8 @@ export interface CpuPolicy {
   readonly declaredSuitStyle: 'honitsu' | null;
   readonly suitDeclarationMinCount: number;
   readonly suitDeclarationDiscardFallback: number;
+  readonly avoidPublicDoraDiscard?: boolean;
+  readonly preferCallsForAbility?: boolean;
 }
 
 export interface AbilityProfile {
@@ -112,7 +187,9 @@ export interface CompiledAbilityPlan {
   readonly cpuPolicy: CpuPolicy;
   readonly beforeOpeningDealRules: readonly BeforeOpeningDealRule[];
   readonly beforeNormalDrawRules: readonly BeforeNormalDrawRule[];
+  readonly beforeRinshanDrawRules: readonly BeforeRinshanDrawRule[];
   readonly declareActionRules: readonly DeclareActionRule[];
+  readonly eventTriggerRules: readonly EventTriggerRule[];
   readonly maxCharges: number | null;
 }
 
@@ -130,6 +207,15 @@ export interface SeatAbilityState {
   readonly declaredSuit: Exclude<Suit, 'z'> | null;
   readonly remainingCharges: number | null;
   readonly declaredThisRound: boolean;
+  // E2 match-lifetime state
+  readonly awakenedRemainingHands: number;
+  readonly tabooBroken: boolean;
+  readonly counterAttackActive: boolean;
+  // E2 round-lifetime state
+  readonly postCallBoostCharges: number;
+  readonly rinshanBoostActive: boolean;
+  readonly disruptOthersNextDraws: number;
+  readonly firstRiichiBoostActive: boolean;
 }
 
 export interface AbilityDrawLog {
@@ -144,11 +230,16 @@ export interface AbilityDrawLog {
 export interface NormalDrawContext {
   readonly isMenzen: boolean;
   readonly firstDoraIndicator: TileKind | undefined;
+  readonly publicDoraIndicators: readonly TileKind[];
   readonly declaredSuit: Exclude<Suit, 'z'> | null;
   readonly remainingCharges: number | null;
   readonly hand: readonly TileId[];
   readonly meldsCount: number;
+  readonly nonAnkanMeldCount: number;
   readonly firstRiichiDiscards: readonly TileId[] | null;
+  readonly handIndex: number;
+  readonly seatAbility: SeatAbilityState;
+  readonly ownerWinningWaits: readonly TileKind[];
 }
 
 export interface NormalDrawExecutionResult {

@@ -10,12 +10,16 @@ import {
 } from '../tiles';
 import type { Suit, TileId, TileKind } from '../types';
 import type {
+  AbilityTriggerEvent,
+  BeforeNormalDrawRule,
   CharacterId,
   CompiledAbilityPlan,
   NormalDrawCondition,
   NormalDrawContext,
   NormalDrawExecutionResult,
+  OpeningDealCondition,
   SeatAbilityState,
+  StateConsumeKind,
   TileSelector,
 } from './types';
 
@@ -25,6 +29,23 @@ export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityS
     declaredSuit: null,
     remainingCharges: null,
     declaredThisRound: false,
+    awakenedRemainingHands: 0,
+    tabooBroken: false,
+    counterAttackActive: false,
+    postCallBoostCharges: 0,
+    rinshanBoostActive: false,
+    disruptOthersNextDraws: 0,
+    firstRiichiBoostActive: false,
+  };
+}
+
+export function resetSeatAbilityForNewRound(prev: SeatAbilityState): SeatAbilityState {
+  return {
+    ...createInitialSeatAbility(prev.characterId),
+    awakenedRemainingHands:
+      prev.awakenedRemainingHands > 0 ? prev.awakenedRemainingHands - 1 : 0,
+    tabooBroken: prev.tabooBroken,
+    counterAttackActive: prev.counterAttackActive,
   };
 }
 
@@ -40,6 +61,28 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
       );
     case 'firstRiichiExists':
       return ctx.firstRiichiDiscards !== null;
+    case 'awakened':
+      return ctx.seatAbility.awakenedRemainingHands > 0;
+    case 'counterAttackActive':
+      return ctx.seatAbility.counterAttackActive;
+    case 'tabooIntact':
+      return !ctx.seatAbility.tabooBroken;
+    case 'earlyHands':
+      return ctx.handIndex < cond.maxHandsExclusive;
+    case 'postCallBoostActive':
+      return ctx.seatAbility.postCallBoostCharges > 0;
+    case 'disruptOthersActive':
+      return ctx.seatAbility.disruptOthersNextDraws > 0;
+    case 'firstRiichiBoostActive':
+      return ctx.seatAbility.firstRiichiBoostActive;
+    case 'meldCountAtLeast': {
+      const count = cond.includeAnkan ? ctx.meldsCount : ctx.nonAnkanMeldCount;
+      return count >= cond.count;
+    }
+    case 'ownerTenpai':
+      return ctx.ownerWinningWaits.length > 0;
+    case 'rinshanBoostActive':
+      return ctx.seatAbility.rinshanBoostActive;
   }
 }
 
@@ -72,8 +115,20 @@ export function resolveSelectorTargetKinds(
 
   switch (selector.kind) {
     case 'dora': {
-      if (ctx.firstDoraIndicator !== undefined) {
-        targets.add(doraFromIndicator(ctx.firstDoraIndicator));
+      if (selector.indicators === 'first') {
+        if (ctx.firstDoraIndicator !== undefined) {
+          targets.add(doraFromIndicator(ctx.firstDoraIndicator));
+        }
+      } else {
+        for (const ind of ctx.publicDoraIndicators) {
+          targets.add(doraFromIndicator(ind));
+        }
+      }
+      return targets;
+    }
+    case 'publicDoraAndRed': {
+      for (const ind of ctx.publicDoraIndicators) {
+        targets.add(doraFromIndicator(ind));
       }
       return targets;
     }
@@ -116,6 +171,27 @@ export function resolveSelectorTargetKinds(
       }
       return targets;
     }
+    case 'winningDraw': {
+      for (const w of ctx.ownerWinningWaits) {
+        targets.add(w);
+      }
+      return targets;
+    }
+    case 'effectiveOrWinningDraw': {
+      if (ctx.ownerWinningWaits.length > 0) {
+        for (const w of ctx.ownerWinningWaits) {
+          targets.add(w);
+        }
+        return targets;
+      }
+      return computeEffectiveTileKinds(ctx.hand, ctx.meldsCount);
+    }
+    case 'ownerWinningWaits': {
+      for (const w of ctx.ownerWinningWaits) {
+        targets.add(w);
+      }
+      return targets;
+    }
     case 'tilePredicate': {
       if (selector.suits) {
         const suitSet = new Set(selector.suits);
@@ -147,6 +223,12 @@ function buildSelectorMatcher(
       hasTargets,
       matches: (tileId) =>
         targetKinds.has(tileIdToKind(tileId)) || (includeRedFive && isRedFive(tileId)),
+    };
+  }
+  if (selector.kind === 'publicDoraAndRed') {
+    return {
+      hasTargets: true,
+      matches: (tileId) => targetKinds.has(tileIdToKind(tileId)) || isRedFive(tileId),
     };
   }
   return {
@@ -247,6 +329,25 @@ export function applyCandidateSwap(params: {
   };
 }
 
+function applyConsumeState(
+  ability: SeatAbilityState,
+  consumeState: StateConsumeKind | undefined
+): SeatAbilityState {
+  if (!consumeState) return ability;
+  switch (consumeState) {
+    case 'postCallBoost':
+      return ability.postCallBoostCharges > 0
+        ? { ...ability, postCallBoostCharges: ability.postCallBoostCharges - 1 }
+        : ability;
+    case 'disruptOthers':
+      return ability.disruptOthersNextDraws > 0
+        ? { ...ability, disruptOthersNextDraws: ability.disruptOthersNextDraws - 1 }
+        : ability;
+    case 'rinshanBoost':
+      return ability.rinshanBoostActive ? { ...ability, rinshanBoostActive: false } : ability;
+  }
+}
+
 export function executeBeforeNormalDraw(params: {
   readonly plan: CompiledAbilityPlan;
   readonly abilityEnabled: boolean;
@@ -254,9 +355,13 @@ export function executeBeforeNormalDraw(params: {
   readonly context: NormalDrawContext;
   readonly wall: readonly TileId[];
   readonly prng: PrngState;
+  readonly subjectFilter?: 'owner' | 'others' | 'leader';
 }): NormalDrawExecutionResult {
-  const { plan, abilityEnabled, seatAbility, context, wall, prng } = params;
-  if (!abilityEnabled || plan.beforeNormalDrawRules.length === 0) {
+  const { plan, abilityEnabled, seatAbility, context, wall, prng, subjectFilter = 'owner' } = params;
+  const matchingRules = plan.beforeNormalDrawRules.filter(
+    (r) => (r.subject ?? 'owner') === subjectFilter
+  );
+  if (!abilityEnabled || matchingRules.length === 0) {
     return {
       nextWall: [...wall],
       nextPrng: prng,
@@ -274,11 +379,12 @@ export function executeBeforeNormalDraw(params: {
   let anyHit = false;
   let anySwapped = false;
 
-  for (const rule of plan.beforeNormalDrawRules) {
+  for (const rule of matchingRules) {
     const ruleContext: NormalDrawContext = {
       ...context,
       declaredSuit: curAbility.declaredSuit,
       remainingCharges: curAbility.remainingCharges,
+      seatAbility: curAbility,
     };
     const conditionsMet = rule.when.every((cond) => evaluateCondition(cond, ruleContext));
     if (!conditionsMet) continue;
@@ -307,6 +413,7 @@ export function executeBeforeNormalDraw(params: {
         remainingCharges: curAbility.remainingCharges - 1,
       };
     }
+    curAbility = applyConsumeState(curAbility, rule.effect.consumeState);
   }
 
   return {
@@ -319,6 +426,90 @@ export function executeBeforeNormalDraw(params: {
   };
 }
 
+export function executeBeforeRinshanDraw(params: {
+  readonly plan: CompiledAbilityPlan;
+  readonly abilityEnabled: boolean;
+  readonly seatAbility: SeatAbilityState;
+  readonly context: NormalDrawContext;
+  readonly rinshanPool: readonly TileId[];
+  readonly prng: PrngState;
+}): NormalDrawExecutionResult {
+  const { plan, abilityEnabled, seatAbility, context, rinshanPool, prng } = params;
+  if (!abilityEnabled || plan.beforeRinshanDrawRules.length === 0) {
+    return {
+      nextWall: [...rinshanPool],
+      nextPrng: prng,
+      targeted: false,
+      hit: false,
+      swapped: false,
+      nextAbilityState: seatAbility,
+    };
+  }
+
+  let curPool = [...rinshanPool];
+  let curPrng = prng;
+  let curAbility = seatAbility;
+  let anyTargeted = false;
+  let anyHit = false;
+  let anySwapped = false;
+
+  for (const rule of plan.beforeRinshanDrawRules) {
+    const ruleContext: NormalDrawContext = {
+      ...context,
+      declaredSuit: curAbility.declaredSuit,
+      remainingCharges: curAbility.remainingCharges,
+      seatAbility: curAbility,
+    };
+    const conditionsMet = rule.when.every((cond) => evaluateCondition(cond, ruleContext));
+    if (!conditionsMet) continue;
+
+    const matcher = buildSelectorMatcher(rule.effect.selector, ruleContext);
+    const res = applyCandidateSwap({
+      wall: curPool,
+      matcher,
+      probability: rule.effect.probability,
+      extraCandidates: rule.effect.extraCandidates,
+      prng: curPrng,
+    });
+    curPool = res.nextWall;
+    curPrng = res.nextPrng;
+    if (res.targeted) anyTargeted = true;
+    if (res.hit) anyHit = true;
+    if (res.swapped) anySwapped = true;
+    curAbility = applyConsumeState(curAbility, rule.effect.consumeState);
+  }
+
+  return {
+    nextWall: curPool,
+    nextPrng: curPrng,
+    targeted: anyTargeted,
+    hit: anyHit,
+    swapped: anySwapped,
+    nextAbilityState: curAbility,
+  };
+}
+
+function countPairsInHand(hand: readonly TileId[]): number {
+  const counts = countKinds(hand.map(tileIdToKind));
+  let pairs = 0;
+  for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+    if ((counts[k] ?? 0) >= 2) pairs += 1;
+  }
+  return pairs;
+}
+
+function evaluateOpeningCondition(
+  cond: OpeningDealCondition,
+  ability: SeatAbilityState
+): boolean {
+  switch (cond) {
+    case 'counterAttackActive':
+      return ability.counterAttackActive;
+    case 'tabooIntact':
+      return !ability.tabooBroken;
+  }
+}
+
 export function executeBeforeOpeningDeal(params: {
   readonly plans: readonly [
     CompiledAbilityPlan,
@@ -327,6 +518,12 @@ export function executeBeforeOpeningDeal(params: {
     CompiledAbilityPlan,
   ];
   readonly abilityEnabled: boolean;
+  readonly seatAbilities?: readonly [
+    SeatAbilityState,
+    SeatAbilityState,
+    SeatAbilityState,
+    SeatAbilityState,
+  ];
   readonly hands: readonly [TileId[], TileId[], TileId[], TileId[]];
   readonly wall: readonly TileId[];
   readonly prng: PrngState;
@@ -335,7 +532,7 @@ export function executeBeforeOpeningDeal(params: {
   readonly nextWall: TileId[];
   readonly nextPrng: PrngState;
 } {
-  const { plans, abilityEnabled, hands, wall, prng } = params;
+  const { plans, abilityEnabled, seatAbilities, hands, wall, prng } = params;
   const nextHands: [TileId[], TileId[], TileId[], TileId[]] = [
     [...hands[0]],
     [...hands[1]],
@@ -351,14 +548,19 @@ export function executeBeforeOpeningDeal(params: {
 
   for (let s = 0; s < 4; s += 1) {
     const plan = plans[s]!;
+    const ability = seatAbilities?.[s];
     for (const rule of plan.beforeOpeningDealRules) {
-      if (rule.effect.kind !== 'openingHandQuality') continue;
+      if (rule.when && ability) {
+        const ok = rule.when.every((cond) => evaluateOpeningCondition(cond, ability));
+        if (!ok) continue;
+      }
       const currentHand = nextHands[s]!;
       const pool = [...currentHand, ...curWall];
       if (pool.length < currentHand.length) continue;
 
       let bestHand = currentHand;
       let bestShanten = calculateShanten(currentHand.map(tileIdToKind), 0);
+      let bestPairs = countPairsInHand(currentHand);
       let bestPoolAfter = curWall;
 
       for (let c = 1; c < rule.effect.candidateHands; c += 1) {
@@ -366,8 +568,16 @@ export function executeBeforeOpeningDeal(params: {
         curPrng = nextRng;
         const candidateHand = shuffledPool.slice(0, currentHand.length);
         const candidateShanten = calculateShanten(candidateHand.map(tileIdToKind), 0);
-        if (candidateShanten < bestShanten) {
+        const candidatePairs = countPairsInHand(candidateHand);
+        const isBetter =
+          rule.effect.kind === 'openingHandPairs'
+            ? candidatePairs > bestPairs ||
+              (candidatePairs === bestPairs && candidateShanten < bestShanten)
+            : candidateShanten < bestShanten;
+
+        if (isBetter) {
           bestShanten = candidateShanten;
+          bestPairs = candidatePairs;
           bestHand = candidateHand;
           bestPoolAfter = shuffledPool.slice(currentHand.length);
         }
@@ -383,6 +593,56 @@ export function executeBeforeOpeningDeal(params: {
     nextWall: curWall,
     nextPrng: curPrng,
   };
+}
+
+export function applyAbilityEventTrigger(params: {
+  readonly plan: CompiledAbilityPlan;
+  readonly abilityEnabled: boolean;
+  readonly seatAbility: SeatAbilityState;
+  readonly event: AbilityTriggerEvent;
+  readonly meldKind?: 'chi' | 'pon' | 'daiminkan' | 'kakan' | 'ankan';
+}): SeatAbilityState {
+  const { plan, abilityEnabled, seatAbility, event, meldKind } = params;
+  if (!abilityEnabled || plan.eventTriggerRules.length === 0) {
+    return seatAbility;
+  }
+  let next = seatAbility;
+  for (const rule of plan.eventTriggerRules) {
+    if (rule.event !== event) continue;
+    if (event === 'onMeldConfirmed' && rule.meldKinds) {
+      if (!meldKind || !rule.meldKinds.includes(meldKind)) continue;
+    }
+    switch (rule.action) {
+      case 'setAwakened':
+        next = { ...next, awakenedRemainingHands: rule.value ?? 2 };
+        break;
+      case 'clearAwakened':
+        next = { ...next, awakenedRemainingHands: 0 };
+        break;
+      case 'setCounterAttack':
+        next = { ...next, counterAttackActive: true };
+        break;
+      case 'clearCounterAttack':
+        next = { ...next, counterAttackActive: false };
+        break;
+      case 'breakTaboo':
+        next = { ...next, tabooBroken: true };
+        break;
+      case 'grantPostCallBoost':
+        next = { ...next, postCallBoostCharges: rule.value ?? 1 };
+        break;
+      case 'grantRinshanBoost':
+        next = { ...next, rinshanBoostActive: true };
+        break;
+      case 'grantDisruptOthers':
+        next = { ...next, disruptOthersNextDraws: rule.value ?? 3 };
+        break;
+      case 'setFirstRiichiBoost':
+        next = { ...next, firstRiichiBoostActive: true };
+        break;
+    }
+  }
+  return next;
 }
 
 export function canDeclareSuitWithPlan(params: {

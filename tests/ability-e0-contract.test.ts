@@ -189,11 +189,16 @@ describe('E0 능력 레시피 스키마·카탈로그·동일성 계약', () => 
       context: {
         isMenzen: true,
         firstDoraIndicator: 0,
+        publicDoraIndicators: [0],
         declaredSuit: 'm',
         remainingCharges: 7,
         hand: [],
         meldsCount: 0,
+        nonAnkanMeldCount: 0,
         firstRiichiDiscards: null,
+        handIndex: 0,
+        seatAbility: initialAbility,
+        ownerWinningWaits: [],
       },
       wall: [40, 44, 48], // 모두 통수
       prng: createPrng(123),

@@ -27,7 +27,7 @@
 |---|---|---|---:|---|---|
 | E0 기반 | 기존 P6 | 수집가·염색가·쌍둥이·파수꾼 보존 및 이관 | 기존 4 | 완료 | [#14](https://github.com/SaehwanPark/project-tsumo/issues/14) |
 | E1 기본 등록 | E0 | C08 하지메, C16 야스코, C19 유우, C25 세라, C26 이즈미, C27 히로코, C29 요시코, C30 히토미, C38 토모키, C39 사토미, C42 쿄타로 | 11 | 완료 | [#15](https://github.com/SaehwanPark/project-tsumo/issues/15) |
-| E2 사건·상태 | E1 | C02 노도카, C03 유키, C09 쥰, C20 쿠로, C22 아코, C34 스미레, C36 세이코, C40 야에, C43 케이 | 9 | 계획 | [#16](https://github.com/SaehwanPark/project-tsumo/issues/16) |
+| E2 사건·상태 | E1 | C02 노도카, C03 유키, C09 쥰, C20 쿠로, C22 아코, C34 스미레, C36 세이코, C40 야에, C43 케이 | 9 | 완료 | [#16](https://github.com/SaehwanPark/project-tsumo/issues/16) |
 | E3 관측·반응 | E2 | C04 히사, C05 마코, C06 토오카, C10 미호코, C12 미하루, C14 모모코 | 6 | 계획 | [#17](https://github.com/SaehwanPark/project-tsumo/issues/17) |
 | E4 배패·기록 | E3 | C11 카나, C13 유미, C15 카오리, C21 아라타, C23 류카, C33 테루, C35 타카미, C41 하루에 | 8 | 계획 | [#18](https://github.com/SaehwanPark/project-tsumo/issues/18) |
 | E5 특수 쯔모 | E4 | C01 사키, C07 코로모, C24 토키 | 3 | 계획 | [#19](https://github.com/SaehwanPark/project-tsumo/issues/19) |

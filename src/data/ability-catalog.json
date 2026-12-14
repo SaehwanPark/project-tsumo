@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.10.0-e1",
+  "catalogVersion": "0.11.0-e2",
   "characters": [
     {
       "id": "none",
@@ -375,6 +375,226 @@
           }
         }
       ]
+    },
+    {
+      "id": "c02_nodoka",
+      "refId": "C02",
+      "name": "하라무라 노도카",
+      "summary": "자기 화료 시 2국 동안 각성하여 유효패 쯔모가 강화되며, 직격 방총 시 해제됩니다.",
+      "sourceNote": "원전 보고: 아치가편 자기 화료 후 2국(진행 국) 각성, 직격 방총 해제.",
+      "playableInSelector": true,
+      "defaultProfileId": "c02-default",
+      "profiles": [
+        {
+          "profileId": "c02-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-nodoka-awakening"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c03_yuki",
+      "refId": "C03",
+      "name": "카타오카 유키",
+      "summary": "대국 초반 3국(실제 진행 국 기준) 동안 유효패 쯔모가 강해집니다.",
+      "sourceNote": "원전 보고: 초반 3국 강화. 연짱·본장과 분리된 실제 진행 국(handIndex < 3) 기준 적용.",
+      "playableInSelector": true,
+      "defaultProfileId": "c03-default",
+      "profiles": [
+        {
+          "profileId": "c03-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-yuki-early-rush"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c09_jun",
+      "refId": "C09",
+      "name": "이노우에 쥰",
+      "summary": "치·퐁·대명깡이 성립하면 자기 다음 쯔모를 강화하고, 타가의 다음 3번 쯔모에 불요패를 섞습니다.",
+      "sourceNote": "원전 보고: 부로 성립 시 자기 진행+타가 교란. 프로젝트 수치: 자기 1회(80%, 후보 2), 타가 3회(65%, 후보 2).",
+      "playableInSelector": true,
+      "defaultProfileId": "c09-default",
+      "profiles": [
+        {
+          "profileId": "c09-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-jun-call-disrupt"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "preferCallsForAbility": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c20_kuro",
+      "refId": "C20",
+      "name": "마츠미 쿠로",
+      "summary": "공개 도라·적5를 강하게 끌어오지만, 현재 공개된 도라나 적5를 버리면 대국 종료까지 능력이 사라집니다.",
+      "sourceNote": "원전 보고: 아치가편 도라 수집 + 버림 금기. 버림 시점의 공개 도라·적5만 판정(소급 처벌 없음).",
+      "playableInSelector": true,
+      "defaultProfileId": "c20-default",
+      "profiles": [
+        {
+          "profileId": "c20-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-kuro-dora-taboo"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "avoidPublicDoraDiscard": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c22_ako",
+      "refId": "C22",
+      "name": "아타라시 아코",
+      "summary": "치·퐁·대명깡 후 일반 쯔모와 가깡 후 영상패에서 유효패·화료패를 끌어옵니다.",
+      "sourceNote": "원전 보고: 아치가편 울기 후 유효/화료패, 가깡 후 영상패 재발동 포함.",
+      "playableInSelector": true,
+      "defaultProfileId": "c22-default",
+      "profiles": [
+        {
+          "profileId": "c22-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-ako-call-and-rinshan"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "preferCallsForAbility": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c34_sumire",
+      "refId": "C34",
+      "name": "히로세 스미레",
+      "summary": "자기 텐파이 시 점수 1위 상대의 일반 쯔모에 자기 화료패를 조준해 유도합니다.",
+      "sourceNote": "원전 보고: 아치가편 선두 조준 저격. 동점 시 최저 좌석 번호 우선, 상대 버림을 강제하지 않음.",
+      "playableInSelector": true,
+      "defaultProfileId": "c34-default",
+      "profiles": [
+        {
+          "profileId": "c34-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-sumire-leader-snipe"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c36_seiko",
+      "refId": "C36",
+      "name": "마타노 세이코",
+      "summary": "또이츠가 많은 배패를 받기 쉽고, 비안깡 부로 3개 이상일 때 유효·화료패 쯔모가 강화됩니다.",
+      "sourceNote": "원전 보고: 아치가편 또이츠 배패 + 3부로 이후 유효패. 부로 수는 손패 상태로 파생 판정.",
+      "playableInSelector": true,
+      "defaultProfileId": "c36-default",
+      "profiles": [
+        {
+          "profileId": "c36-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-seiko-three-melds"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "preferCallsForAbility": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c40_yae",
+      "refId": "C40",
+      "name": "코바시리 야에",
+      "summary": "유효패 쯔모가 강하며, 자신이 첫 리치에 성공하면 타가의 유효패 쯔모도 함께 빨라집니다.",
+      "sourceNote": "원전 보고: 아치가편 자기 유효패 + 선제 리치 시 타가 전원 유효패 보정.",
+      "playableInSelector": true,
+      "defaultProfileId": "c40-default",
+      "profiles": [
+        {
+          "profileId": "c40-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-yae-first-riichi"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c43_kei",
+      "refId": "C43",
+      "name": "아라카와 케이",
+      "summary": "유효패 쯔모가 강하며, 타가가 화료하면 다음 자기 화료 전까지 좋은 배패를 받습니다.",
+      "sourceNote": "원전 보고: 아치가편 타가 화료 후 자기 화료까지 배패 보정 유지(유국은 발동/해제 안 함).",
+      "playableInSelector": true,
+      "defaultProfileId": "c43-default",
+      "profiles": [
+        {
+          "profileId": "c43-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e2-kei-counterattack"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
     }
   ],
   "recipes": [
@@ -533,6 +753,294 @@
             "selector": { "kind": "uselessDraw" },
             "probability": 0.1,
             "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-nodoka-awakening",
+      "rules": [
+        {
+          "ruleId": "nodoka-awaken-on-win",
+          "phase": "eventTrigger",
+          "event": "onSelfWin",
+          "action": "setAwakened",
+          "value": 2
+        },
+        {
+          "ruleId": "nodoka-clear-on-deal-in",
+          "phase": "eventTrigger",
+          "event": "onDirectDealIn",
+          "action": "clearAwakened"
+        },
+        {
+          "ruleId": "nodoka-awakened-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "awakened" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.8,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-yuki-early-rush",
+      "rules": [
+        {
+          "ruleId": "yuki-early-hands-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "earlyHands", "maxHandsExclusive": 3 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-jun-call-disrupt",
+      "rules": [
+        {
+          "ruleId": "jun-grant-self-on-call",
+          "phase": "eventTrigger",
+          "event": "onMeldConfirmed",
+          "meldKinds": ["chi", "pon", "daiminkan"],
+          "action": "grantPostCallBoost",
+          "value": 1
+        },
+        {
+          "ruleId": "jun-grant-disrupt-on-call",
+          "phase": "eventTrigger",
+          "event": "onMeldConfirmed",
+          "meldKinds": ["chi", "pon", "daiminkan"],
+          "action": "grantDisruptOthers",
+          "value": 3
+        },
+        {
+          "ruleId": "jun-self-post-call-draw",
+          "phase": "beforeNormalDraw",
+          "subject": "owner",
+          "when": [{ "kind": "postCallBoostActive" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.8,
+            "extraCandidates": 2,
+            "consumeState": "postCallBoost"
+          }
+        },
+        {
+          "ruleId": "jun-disrupt-others-draw",
+          "phase": "beforeNormalDraw",
+          "subject": "others",
+          "when": [{ "kind": "disruptOthersActive" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "uselessDraw" },
+            "probability": 0.65,
+            "extraCandidates": 2,
+            "consumeState": "disruptOthers"
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-kuro-dora-taboo",
+      "rules": [
+        {
+          "ruleId": "kuro-break-taboo-on-discard",
+          "phase": "eventTrigger",
+          "event": "onDiscardPublicDoraOrRed",
+          "action": "breakTaboo"
+        },
+        {
+          "ruleId": "kuro-collect-public-dora",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "tabooIntact" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "publicDoraAndRed" },
+            "probability": 0.85,
+            "extraCandidates": 3
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-ako-call-and-rinshan",
+      "rules": [
+        {
+          "ruleId": "ako-opening-quality",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 3
+          }
+        },
+        {
+          "ruleId": "ako-grant-post-call",
+          "phase": "eventTrigger",
+          "event": "onMeldConfirmed",
+          "meldKinds": ["chi", "pon", "daiminkan", "kakan"],
+          "action": "grantPostCallBoost",
+          "value": 1
+        },
+        {
+          "ruleId": "ako-grant-rinshan-kakan",
+          "phase": "eventTrigger",
+          "event": "onMeldConfirmed",
+          "meldKinds": ["kakan"],
+          "action": "grantRinshanBoost"
+        },
+        {
+          "ruleId": "ako-post-call-normal-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "postCallBoostActive" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveOrWinningDraw" },
+            "probability": 0.85,
+            "extraCandidates": 2,
+            "consumeState": "postCallBoost"
+          }
+        },
+        {
+          "ruleId": "ako-rinshan-kakan-draw",
+          "phase": "beforeRinshanDraw",
+          "when": [{ "kind": "rinshanBoostActive" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveOrWinningDraw" },
+            "probability": 0.85,
+            "extraCandidates": 3,
+            "consumeState": "rinshanBoost"
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-sumire-leader-snipe",
+      "rules": [
+        {
+          "ruleId": "sumire-snipe-leader",
+          "phase": "beforeNormalDraw",
+          "subject": "leader",
+          "when": [{ "kind": "ownerTenpai" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "ownerWinningWaits" },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-seiko-three-melds",
+      "rules": [
+        {
+          "ruleId": "seiko-opening-pairs",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandPairs",
+            "candidateHands": 4
+          }
+        },
+        {
+          "ruleId": "seiko-three-melds-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "meldCountAtLeast", "count": 3, "includeAnkan": false }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveOrWinningDraw" },
+            "probability": 0.8,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-yae-first-riichi",
+      "rules": [
+        {
+          "ruleId": "yae-self-effective",
+          "phase": "beforeNormalDraw",
+          "subject": "owner",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.6,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "yae-first-riichi-trigger",
+          "phase": "eventTrigger",
+          "event": "onFirstRiichiConfirmed",
+          "action": "setFirstRiichiBoost"
+        },
+        {
+          "ruleId": "yae-others-effective-after-riichi",
+          "phase": "beforeNormalDraw",
+          "subject": "others",
+          "when": [{ "kind": "firstRiichiBoostActive" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.6,
+            "extraCandidates": 1
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e2-kei-counterattack",
+      "rules": [
+        {
+          "ruleId": "kei-self-effective",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.6,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "kei-activate-on-other-win",
+          "phase": "eventTrigger",
+          "event": "onOtherWin",
+          "action": "setCounterAttack"
+        },
+        {
+          "ruleId": "kei-clear-on-self-win",
+          "phase": "eventTrigger",
+          "event": "onSelfWin",
+          "action": "clearCounterAttack"
+        },
+        {
+          "ruleId": "kei-counterattack-opening",
+          "phase": "beforeOpeningDeal",
+          "when": ["counterAttackActive"],
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 5
           }
         }
       ]
