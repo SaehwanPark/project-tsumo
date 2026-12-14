@@ -5,12 +5,14 @@ import {
   getWaits,
   isRedFive,
   isTerminalOrHonor,
+  kindToSuit,
   nextRandom,
   tileIdToKind,
   TOTAL_TILE_KINDS,
   type PlayerAction,
   type PrngState,
   type SeatObservation,
+  type Suit,
   type TileId,
   type TileKind,
 } from '../engine';
@@ -197,7 +199,36 @@ export function chooseCpuAction(
   if (ron) return { action: ron, nextPrng: prng };
 
   const visibleCounts = estimateVisibleCounts(obs);
-  const style = options.style ?? 'balanced';
+  const mySeatInfo = obs.seats[obs.mySeat];
+  const style: CpuStyle =
+    options.style ??
+    (obs.abilityEnabled && mySeatInfo.characterId === 'collector'
+      ? 'menzen'
+      : obs.abilityEnabled &&
+          mySeatInfo.characterId === 'painter' &&
+          mySeatInfo.declaredSuit !== null
+        ? 'honitsu'
+        : 'balanced');
+
+  // Painter CPU suit declaration
+  const declareActions = actions.filter(
+    (a): a is Extract<PlayerAction, { type: 'declare_suit' }> => a.type === 'declare_suit'
+  );
+  if (declareActions.length > 0 && obs.abilityEnabled) {
+    const suitCounts: Record<Exclude<Suit, 'z'>, number> = { m: 0, p: 0, s: 0 };
+    for (const id of obs.myHand) {
+      const s = kindToSuit(tileIdToKind(id));
+      if (s !== 'z') suitCounts[s] += 1;
+    }
+    const suits: Array<Exclude<Suit, 'z'>> = ['m', 'p', 's'];
+    const bestSuit = suits.sort(
+      (a, b) => suitCounts[b] - suitCounts[a]
+    )[0]!;
+    if (suitCounts[bestSuit] >= 4 || mySeatInfo.discards.length >= 2) {
+      const match = declareActions.find((a) => a.suit === bestSuit);
+      if (match) return { action: match, nextPrng: prng };
+    }
+  }
 
   // Call response phase
   if (obs.phaseType === 'call_response' || obs.phaseType === 'kan_response') {
