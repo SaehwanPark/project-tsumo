@@ -125,6 +125,8 @@ const CONDITION_KINDS = [
   'riichiIppatsuHighValue',
   'exactWaitPatternSet',
   'hasActiveGoal',
+  'notSealedThisRound',
+  'isHaiteiDraw',
 ] as const;
 const SELECTOR_KINDS = [
   'dora',
@@ -139,9 +141,17 @@ const SELECTOR_KINDS = [
   'ownerWinningWaits',
   'goalDraw',
   'activeGoalDraw',
+  'kanMaterialDraw',
   'tilePredicate',
 ] as const;
-const GOAL_KINDS = ['ittsu_or_kokushi', 'yakuman_seed', 'sanshoku', 'ryuka_high_hand'] as const;
+const GOAL_KINDS = [
+  'ittsu_or_kokushi',
+  'yakuman_seed',
+  'sanshoku',
+  'ryuka_high_hand',
+  'kan_triplets',
+  'koromo_honors_pairs',
+] as const;
 const MODE_KINDS = ['east', 'hanchan'] as const;
 const SUIT_KINDS = ['m', 'p', 's', 'z'] as const;
 const SUBJECT_KINDS = ['owner', 'others', 'leader'] as const;
@@ -155,6 +165,7 @@ const TRIGGER_EVENT_KINDS = [
   'onFirstRiichiConfirmed',
   'onDiscardPublicDoraOrRed',
   'onFirstDiscard',
+  'onOpponentKanConfirmed',
 ] as const;
 const TRIGGER_ACTION_KINDS = [
   'setAwakened',
@@ -168,6 +179,7 @@ const TRIGGER_ACTION_KINDS = [
   'setFirstRiichiBoost',
   'recordTakamiSeed',
   'updateTeruChain',
+  'sealThisRound',
 ] as const;
 const MELD_KINDS = ['chi', 'pon', 'daiminkan', 'kakan', 'ankan'] as const;
 const OBSERVATION_GRANT_KINDS = [
@@ -175,6 +187,7 @@ const OBSERVATION_GRANT_KINDS = [
   'dangerTileKinds',
   'opponentHandSuits',
   'targetGoal',
+  'futureDraws',
 ] as const;
 
 function parseCondition(raw: unknown, path: string, errors: string[]): NormalDrawCondition | null {
@@ -243,9 +256,13 @@ function parseCondition(raw: unknown, path: string, errors: string[]): NormalDra
     if (patternSetId === null) return null;
     return { kind: 'exactWaitPatternSet', patternSetId };
   }
-  if (kind === 'hasActiveGoal') {
+  if (
+    kind === 'hasActiveGoal' ||
+    kind === 'notSealedThisRound' ||
+    kind === 'isHaiteiDraw'
+  ) {
     checkAllowedKeys(raw, ['kind'], path, errors);
-    return { kind: 'hasActiveGoal' };
+    return { kind };
   }
   errors.push(`${path}.kind: 지원하지 않는 조건 '${String(kind)}'`);
   return null;
@@ -274,7 +291,8 @@ function parseSelector(raw: unknown, path: string, errors: string[]): TileSelect
     kind === 'winningDraw' ||
     kind === 'effectiveOrWinningDraw' ||
     kind === 'ownerWinningWaits' ||
-    kind === 'activeGoalDraw'
+    kind === 'activeGoalDraw' ||
+    kind === 'kanMaterialDraw'
   ) {
     checkAllowedKeys(raw, ['kind'], path, errors);
     return { kind };
@@ -792,6 +810,7 @@ function parseCpuPolicy(raw: unknown, path: string, errors: string[]): CpuPolicy
       'preferCallsForAbility',
       'awakenedStyle',
       'avoidDangerWhenObserved',
+      'preferAnkanAndKakan',
     ],
     path,
     errors
@@ -838,6 +857,11 @@ function parseCpuPolicy(raw: unknown, path: string, errors: string[]): CpuPolicy
     const parsed = readBoolean(raw, 'avoidDangerWhenObserved', path, errors);
     if (parsed !== null) avoidDangerWhenObserved = parsed;
   }
+  let preferAnkanAndKakan: boolean | undefined;
+  if (raw.preferAnkanAndKakan !== undefined) {
+    const parsed = readBoolean(raw, 'preferAnkanAndKakan', path, errors);
+    if (parsed !== null) preferAnkanAndKakan = parsed;
+  }
   if (suitDeclarationMinCount === null || suitDeclarationDiscardFallback === null) {
     return null;
   }
@@ -850,6 +874,7 @@ function parseCpuPolicy(raw: unknown, path: string, errors: string[]): CpuPolicy
     ...(preferCallsForAbility !== undefined ? { preferCallsForAbility } : {}),
     ...(awakenedStyle !== undefined ? { awakenedStyle } : {}),
     ...(avoidDangerWhenObserved !== undefined ? { avoidDangerWhenObserved } : {}),
+    ...(preferAnkanAndKakan !== undefined ? { preferAnkanAndKakan } : {}),
   };
 }
 
@@ -1327,6 +1352,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
               preferCallsForAbility: { type: 'boolean' },
               awakenedStyle: { enum: ['honitsu'] },
               avoidDangerWhenObserved: { type: 'boolean' },
+              preferAnkanAndKakan: { type: 'boolean' },
             },
           },
         },

@@ -86,6 +86,12 @@ function formatPublicAbility(seat: SeatObservation['seats'][number]): string {
   if (seat.takamiSeedCount > 0) {
     tags.push(`씨앗 ${seat.takamiSeedCount}종`);
   }
+  if (seat.sealedThisRound) {
+    tags.push('봉인됨');
+  }
+  if (seat.haiteiReserved) {
+    tags.push('해저 예약');
+  }
   return tags.length > 0 ? `${name} · ${tags.join(' · ')}` : name;
 }
 
@@ -982,6 +988,11 @@ export function App(): ReactElement {
               {currentWaits.length > 0 && (
                 <span className="badge badge-positive">
                   대기: {currentWaits.map(tileKindToLabel).join(' · ')}
+                </span>
+              )}
+              {obs.abilityObservation?.futureDraws && obs.abilityObservation.futureDraws.kinds.length > 0 && (
+                <span className="badge badge-ability" title="부로·깡·간섭이 없으면 들어올 다음 쯔모 예측">
+                  예지(조건부): {obs.abilityObservation.futureDraws.kinds.map(tileKindToLabel).join(' → ')}
                 </span>
               )}
               {obs.abilityObservation?.targetGoal && (

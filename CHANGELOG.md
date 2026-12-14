@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.14.0 (2026-12-14)
+- 능력 확장 E5: 영상패·해저·예지 캐릭터 3명(C01 사키·C07 코로모·C24 토키) 도입, 타가 깡 봉인(`sealThisRound`), 코로모 해저 실물 패 보존(`haiteiReservedTileId`·`protectedTileIds`), 토키 조건부 예지(`futureDraws` 1~3순, 12,000/32,000점 차 확장), CPU 합법 깡 활용 및 E5 계약 검증(`tests/ability-e5.test.ts`) 추가
+
 ## 0.13.0 (2026-12-14)
 - 능력 확장 E4: 배패·완성 목표·국간 기록 캐릭터 8명(C11 카나·C13 유미·C15 카오리·C21 아라타·C23 류카·C33 테루·C35 타카미·C41 하루에) 도입, `waitPatternSets`(아라타 7종 통패 대기)·`openingHandGoal`·`abandon_goal`·`targetGoal` 관측·`updateTeruChain`(기본점 비교 연쇄)·`takamiHarvest`(첫 버림패 종류 기록·오라스 1회 수확) 추가 및 E4 계약 검증(`tests/ability-e4.test.ts`) 완료
 

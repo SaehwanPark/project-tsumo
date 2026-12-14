@@ -249,6 +249,8 @@ export interface PublicSeatObservation {
   readonly targetingLeader: boolean;
   readonly teruChainCount: number;
   readonly takamiSeedCount: number;
+  readonly sealedThisRound: boolean;
+  readonly haiteiReserved: boolean;
 }
 
 export interface SeatObservation {
@@ -290,6 +292,10 @@ export interface SeatObservation {
       readonly name: string;
       readonly targetKinds: readonly TileKind[];
       readonly missingKinds: readonly TileKind[];
+    };
+    readonly futureDraws?: {
+      readonly kinds: readonly TileKind[];
+      readonly isConditional: true;
     };
   };
   readonly roundResult: RoundResult | null;

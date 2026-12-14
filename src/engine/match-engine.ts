@@ -948,6 +948,12 @@ function buildNormalDrawContextForSeat(
       }
     }
   }
+  const protectedTileIds = new Set<TileId>();
+  for (const s of state.seats) {
+    if (s.ability.haiteiReservedTileId !== null) {
+      protectedTileIds.add(s.ability.haiteiReservedTileId);
+    }
+  }
   return {
     isMenzen: isMenzen(handSource),
     firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
@@ -968,6 +974,8 @@ function buildNormalDrawContextForSeat(
     ownerMaxIppatsuHan: getSeatMaxIppatsuHan(state, ownerSeat, ownerWinningWaits),
     structuralWaits: getSeatWaits(owner),
     waitPatternSets: getStateCatalog(state).waitPatternSets,
+    isHaiteiDraw: liveWall.length === 1,
+    protectedTileIds,
   };
 }
 
@@ -1223,6 +1231,70 @@ function drawNextTileAndEnterDiscard(
 
         if (curOtherAbility !== otherSeat.ability) {
           otherAbilityUpdates.set(otherIdx, curOtherAbility);
+        }
+      }
+
+      // Koromo physical haitei reservation (keeps tile in wall[wall.length - 1] without duplication)
+      if (newWall.length >= 2) {
+        const haiteiSeat = ((seat + newWall.length - 1) % 4) as SeatIndex;
+        const protectedSet = new Set<TileId>();
+        for (const sIdx of [0, 1, 2, 3] as const) {
+          const ab = otherAbilityUpdates.get(sIdx) ?? (sIdx === seat ? seatAbilityUpdate : null) ?? state.seats[sIdx].ability;
+          if (ab.haiteiReservedTileId !== null) protectedSet.add(ab.haiteiReservedTileId);
+        }
+        for (const sIdx of [0, 1, 2, 3] as const) {
+          const st = state.seats[sIdx];
+          const sPlan = requireCharacterPlan(st.ability.characterId, catalog);
+          const hasHaiteiRule = sPlan.beforeNormalDrawRules.some((r) =>
+            r.when.some((w) => w.kind === 'isHaiteiDraw')
+          );
+          if (!hasHaiteiRule) continue;
+
+          let curAb =
+            otherAbilityUpdates.get(sIdx) ??
+            (sIdx === seat ? seatAbilityUpdate : null) ??
+            st.ability;
+          const waits = getSeatWinningWaits(state, sIdx);
+          const waitSet = new Set(waits);
+
+          if (curAb.haiteiReservedTileId !== null) {
+            const stillInWall = newWall.includes(curAb.haiteiReservedTileId);
+            const stillValidWait = waitSet.has(tileIdToKind(curAb.haiteiReservedTileId));
+            if (!stillInWall || !stillValidWait || haiteiSeat !== sIdx) {
+              protectedSet.delete(curAb.haiteiReservedTileId);
+              curAb = { ...curAb, haiteiReservedTileId: null };
+              if (sIdx === seat) seatAbilityUpdate = curAb;
+              else otherAbilityUpdates.set(sIdx, curAb);
+            }
+          }
+
+          if (curAb.haiteiReservedTileId === null && haiteiSeat === sIdx && waits.length > 0) {
+            const lastIdx = newWall.length - 1;
+            const lastTile = newWall[lastIdx]!;
+            if (waitSet.has(tileIdToKind(lastTile))) {
+              curAb = { ...curAb, haiteiReservedTileId: lastTile };
+              protectedSet.add(lastTile);
+            } else {
+              const candIdx = newWall.findIndex(
+                (id, idx) =>
+                  idx > 0 &&
+                  idx < lastIdx &&
+                  !protectedSet.has(id) &&
+                  waitSet.has(tileIdToKind(id))
+              );
+              if (candIdx !== -1 && !protectedSet.has(lastTile)) {
+                const reservedTile = newWall[candIdx]!;
+                const swappedWall = [...newWall];
+                swappedWall[candIdx] = lastTile;
+                swappedWall[lastIdx] = reservedTile;
+                newWall = swappedWall;
+                curAb = { ...curAb, haiteiReservedTileId: reservedTile };
+                protectedSet.add(reservedTile);
+              }
+            }
+            if (sIdx === seat) seatAbilityUpdate = curAb;
+            else otherAbilityUpdates.set(sIdx, curAb);
+          }
         }
       }
     }
@@ -1707,6 +1779,16 @@ function executeCallMeld(
       ) as [SeatState, SeatState, SeatState, SeatState],
     };
   }
+  if (confirmedMeldKind === 'daiminkan') {
+    working = {
+      ...working,
+      seats: working.seats.map((st, idx) =>
+        idx !== callerSeat
+          ? { ...st, ability: triggerSeatAbilityEvent(working, idx as SeatIndex, 'onOpponentKanConfirmed') }
+          : st
+      ) as [SeatState, SeatState, SeatState, SeatState],
+    };
+  }
 
   events.push({
     type: callAction.type,
@@ -1991,7 +2073,7 @@ function stepDiscardPhase(
       seats: working.seats.map((st, idx) =>
         idx === seat
           ? { ...st, ability: triggerSeatAbilityEvent(working, seat, 'onMeldConfirmed', { meldKind: 'ankan' }) }
-          : st
+          : { ...st, ability: triggerSeatAbilityEvent(working, idx as SeatIndex, 'onOpponentKanConfirmed') }
       ) as [SeatState, SeatState, SeatState, SeatState],
     };
     const nextState = drawNextTileAndEnterDiscard(confirmedWorking, seat, true);
@@ -2081,7 +2163,7 @@ function stepDiscardPhase(
       seats: working.seats.map((st, idx) =>
         idx === seat
           ? { ...st, ability: triggerSeatAbilityEvent(working, seat, 'onMeldConfirmed', { meldKind: 'kakan' }) }
-          : st
+          : { ...st, ability: triggerSeatAbilityEvent(working, idx as SeatIndex, 'onOpponentKanConfirmed') }
       ) as [SeatState, SeatState, SeatState, SeatState],
     };
     const nextState = drawNextTileAndEnterDiscard(confirmedWorking, seat, true);
@@ -2426,7 +2508,10 @@ function stepKanResponsePhase(
               meldKind: kanKind,
             }),
           }
-        : st
+        : {
+            ...st,
+            ability: triggerSeatAbilityEvent(afterFuriten, idx as SeatIndex, 'onOpponentKanConfirmed'),
+          }
     ) as [SeatState, SeatState, SeatState, SeatState],
   };
   const drawn = drawNextTileAndEnterDiscard(afterKanConfirm, kanSeat, true);
@@ -2578,6 +2663,8 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
       targetingLeader,
       teruChainCount: s.ability.teruChainCount,
       takamiSeedCount: s.ability.takamiSeeds.length,
+      sealedThisRound: s.ability.sealedThisRound,
+      haiteiReserved: s.ability.haiteiReservedTileId !== null,
     };
   }) as [
     PublicSeatObservation,
@@ -2625,6 +2712,10 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
         name: string;
         targetKinds: readonly TileKind[];
         missingKinds: TileKind[];
+      };
+      futureDraws?: {
+        kinds: TileKind[];
+        isConditional: true;
       };
     } = {};
 
@@ -2687,6 +2778,32 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
         targetKinds: mySeatState.ability.activeGoal.targetKinds,
         missingKinds,
       };
+    }
+
+    if (
+      grantedObs.has('futureDraws') &&
+      (state.phase.type === 'discard' ||
+        state.phase.type === 'call_response' ||
+        state.phase.type === 'kan_response')
+    ) {
+      const maxOppScore = Math.max(
+        ...state.seats.filter((s) => s.seat !== seat).map((s) => s.score)
+      );
+      const leaderGap = Math.max(0, maxOppScore - mySeatState.score);
+      const depth = leaderGap >= 32000 ? 3 : leaderGap >= 12000 ? 2 : 1;
+      const refSeat =
+        state.phase.type === 'discard' ? state.phase.turnSeat : state.phase.fromSeat;
+      const nextDrawer = nextSeat(refSeat);
+      const offset = (seat - nextDrawer + 4) % 4;
+      const kinds: TileKind[] = [];
+      for (let i = 0; i < depth; i += 1) {
+        const idx = offset + i * 4;
+        const id = state.wall[idx];
+        if (id !== undefined) {
+          kinds.push(tileIdToKind(id));
+        }
+      }
+      obsData.futureDraws = { kinds, isConditional: true };
     }
 
     abilityObservation = obsData;

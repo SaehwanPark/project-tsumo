@@ -18,7 +18,9 @@ export type OpeningGoalKind =
   | 'ittsu_or_kokushi'
   | 'yakuman_seed'
   | 'sanshoku'
-  | 'ryuka_high_hand';
+  | 'ryuka_high_hand'
+  | 'kan_triplets'
+  | 'koromo_honors_pairs';
 
 export type OpeningDealCondition =
   | 'counterAttackActive'
@@ -49,7 +51,9 @@ export type NormalDrawCondition =
   | { readonly kind: 'liveWallWinningCountAtMost'; readonly maxCount: number }
   | { readonly kind: 'riichiIppatsuHighValue'; readonly minHan: number }
   | { readonly kind: 'exactWaitPatternSet'; readonly patternSetId: string }
-  | { readonly kind: 'hasActiveGoal' };
+  | { readonly kind: 'hasActiveGoal' }
+  | { readonly kind: 'notSealedThisRound' }
+  | { readonly kind: 'isHaiteiDraw' };
 
 export type TileSelector =
   | { readonly kind: 'dora'; readonly indicators: 'first' | 'allPublic' }
@@ -64,6 +68,7 @@ export type TileSelector =
   | { readonly kind: 'ownerWinningWaits' }
   | { readonly kind: 'goalDraw'; readonly goal: OpeningGoalKind }
   | { readonly kind: 'activeGoalDraw' }
+  | { readonly kind: 'kanMaterialDraw' }
   | {
       readonly kind: 'tilePredicate';
       readonly suits?: readonly Suit[];
@@ -136,7 +141,8 @@ export type AbilityTriggerEvent =
   | 'onMeldConfirmed'
   | 'onFirstRiichiConfirmed'
   | 'onDiscardPublicDoraOrRed'
-  | 'onFirstDiscard';
+  | 'onFirstDiscard'
+  | 'onOpponentKanConfirmed';
 
 export type AbilityTriggerAction =
   | 'setAwakened'
@@ -149,7 +155,8 @@ export type AbilityTriggerAction =
   | 'grantDisruptOthers'
   | 'setFirstRiichiBoost'
   | 'recordTakamiSeed'
-  | 'updateTeruChain';
+  | 'updateTeruChain'
+  | 'sealThisRound';
 
 export interface EventTriggerRule {
   readonly ruleId: string;
@@ -185,7 +192,8 @@ export type ObservationGrantKind =
   | 'tenpaiSeats'
   | 'dangerTileKinds'
   | 'opponentHandSuits'
-  | 'targetGoal';
+  | 'targetGoal'
+  | 'futureDraws';
 
 export interface ObservationRule {
   readonly ruleId: string;
@@ -218,6 +226,7 @@ export interface CpuPolicy {
   readonly preferCallsForAbility?: boolean;
   readonly awakenedStyle?: 'honitsu';
   readonly avoidDangerWhenObserved?: boolean;
+  readonly preferAnkanAndKakan?: boolean;
 }
 
 export interface AbilityProfile {
@@ -302,6 +311,8 @@ export interface SeatAbilityState {
   readonly rinshanBoostActive: boolean;
   readonly disruptOthersNextDraws: number;
   readonly firstRiichiBoostActive: boolean;
+  readonly sealedThisRound: boolean;
+  readonly haiteiReservedTileId: TileId | null;
   // E4 round/match goal & record state
   readonly activeGoal: ActiveAbilityGoal | null;
   readonly teruChainCount: number;
@@ -340,6 +351,8 @@ export interface NormalDrawContext {
   readonly ownerMaxIppatsuHan?: number;
   readonly structuralWaits?: readonly TileKind[];
   readonly waitPatternSets?: Readonly<Record<string, readonly WaitPatternDefinition[]>>;
+  readonly isHaiteiDraw?: boolean;
+  readonly protectedTileIds?: ReadonlySet<TileId>;
 }
 
 export interface NormalDrawExecutionResult {
