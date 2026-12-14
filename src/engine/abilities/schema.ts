@@ -6,9 +6,11 @@ import type {
   AbilityTriggerAction,
   AbilityTriggerEvent,
   BeforeCallResponseRule,
+  BeforeDiscardLegalRule,
   BeforeNormalDrawRule,
   BeforeOpeningDealRule,
   BeforeRinshanDrawRule,
+  BeforeSettlementRule,
   CharacterDefinition,
   CompiledAbilityCatalog,
   CompiledAbilityPlan,
@@ -24,6 +26,7 @@ import type {
   OpeningDealEffect,
   OpeningGoalKind,
   StateConsumeKind,
+  SuppressDrawEffectRule,
   TileSelector,
   WaitPatternDefinition,
 } from './types';
@@ -127,6 +130,7 @@ const CONDITION_KINDS = [
   'hasActiveGoal',
   'notSealedThisRound',
   'isHaiteiDraw',
+  'scoreAtMost',
 ] as const;
 const SELECTOR_KINDS = [
   'dora',
@@ -256,6 +260,12 @@ function parseCondition(raw: unknown, path: string, errors: string[]): NormalDra
     if (patternSetId === null) return null;
     return { kind: 'exactWaitPatternSet', patternSetId };
   }
+  if (kind === 'scoreAtMost') {
+    checkAllowedKeys(raw, ['kind', 'maxScore'], path, errors);
+    const maxScore = readInt(raw, 'maxScore', -100000, 200000, path, errors);
+    if (maxScore === null) return null;
+    return { kind: 'scoreAtMost', maxScore };
+  }
   if (
     kind === 'hasActiveGoal' ||
     kind === 'notSealedThisRound' ||
@@ -380,6 +390,27 @@ function parseOpeningDealEffect(
   if (raw.kind === 'takamiHarvest') {
     checkAllowedKeys(raw, ['kind'], path, errors);
     return { kind: 'takamiHarvest' };
+  }
+  if (raw.kind === 'disruptOpponentOpeningHands') {
+    checkAllowedKeys(
+      raw,
+      ['kind', 'minTargetShanten', 'candidateHands', 'respectedImmunityFlag'],
+      path,
+      errors
+    );
+    const minTargetShanten = readInt(raw, 'minTargetShanten', 1, 6, path, errors);
+    const candidateHands = readInt(raw, 'candidateHands', 2, 16, path, errors);
+    if (raw.respectedImmunityFlag !== 'immuneToOpeningDisrupt') {
+      errors.push(`${path}.respectedImmunityFlag: 'immuneToOpeningDisrupt'여야 합니다.`);
+      return null;
+    }
+    if (minTargetShanten === null || candidateHands === null) return null;
+    return {
+      kind: 'disruptOpponentOpeningHands',
+      minTargetShanten,
+      candidateHands,
+      respectedImmunityFlag: 'immuneToOpeningDisrupt',
+    };
   }
   if (raw.kind === 'openingHandGoal') {
     checkAllowedKeys(raw, ['kind', 'goal', 'candidateHands', 'probability'], path, errors);
@@ -515,6 +546,9 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
           } else if (isRecord(w) && w.kind === 'scoreAtMost') {
             const maxScore = readInt(w, 'maxScore', -100000, 200000, `${path}.when[${idx}]`, errors);
             if (maxScore !== null) when!.push({ kind: 'scoreAtMost', maxScore });
+          } else if (isRecord(w) && w.kind === 'rankAtLeast') {
+            const minRank = readInt(w, 'minRank', 1, 4, `${path}.when[${idx}]`, errors);
+            if (minRank !== null) when!.push({ kind: 'rankAtLeast', minRank });
           } else if (isRecord(w) && w.kind === 'lateHands') {
             const minHandsInclusive = readInt(w, 'minHandsInclusive', 0, 32, `${path}.when[${idx}]`, errors);
             if (minHandsInclusive !== null) when!.push({ kind: 'lateHands', minHandsInclusive });
@@ -611,6 +645,70 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
         applyFuritenOnBlockedRon,
         respectedImmunityFlag: 'immuneToResponseBlock',
       },
+    };
+  }
+
+  if (phase === 'suppressDrawEffect') {
+    checkAllowedKeys(raw, ['ruleId', 'phase', 'when', 'probability'], path, errors);
+    if (!Array.isArray(raw.when)) {
+      errors.push(`${path}.when: 배열이어야 합니다.`);
+      return null;
+    }
+    const when: NormalDrawCondition[] = [];
+    raw.when.forEach((item, idx) => {
+      const cond = parseCondition(item, `${path}.when[${idx}]`, errors);
+      if (cond !== null) when.push(cond);
+    });
+    const probability = readProbability(raw, 'probability', path, errors);
+    if (ruleId === null || probability === null) return null;
+    return { ruleId, phase: 'suppressDrawEffect', when, probability };
+  }
+
+  if (phase === 'beforeDiscardLegal') {
+    checkAllowedKeys(raw, ['ruleId', 'phase', 'when', 'effect'], path, errors);
+    if (!Array.isArray(raw.when)) {
+      errors.push(`${path}.when: 배열이어야 합니다.`);
+      return null;
+    }
+    const when: NormalDrawCondition[] = [];
+    raw.when.forEach((item, idx) => {
+      const cond = parseCondition(item, `${path}.when[${idx}]`, errors);
+      if (cond !== null) when.push(cond);
+    });
+    if (!isRecord(raw.effect) || raw.effect.kind !== 'forbidDangerousDiscardsIfSafeExists') {
+      errors.push(`${path}.effect: forbidDangerousDiscardsIfSafeExists여야 합니다.`);
+      return null;
+    }
+    checkAllowedKeys(raw.effect, ['kind'], `${path}.effect`, errors);
+    if (ruleId === null) return null;
+    return {
+      ruleId,
+      phase: 'beforeDiscardLegal',
+      when,
+      effect: { kind: 'forbidDangerousDiscardsIfSafeExists' },
+    };
+  }
+
+  if (phase === 'beforeSettlement') {
+    checkAllowedKeys(raw, ['ruleId', 'phase', 'effect'], path, errors);
+    if (!isRecord(raw.effect) || raw.effect.kind !== 'ronPaymentFloorProtection') {
+      errors.push(`${path}.effect: ronPaymentFloorProtection이어야 합니다.`);
+      return null;
+    }
+    checkAllowedKeys(raw.effect, ['kind', 'minRemainingScore'], `${path}.effect`, errors);
+    const minRemainingScore = readInt(
+      raw.effect,
+      'minRemainingScore',
+      0,
+      25000,
+      `${path}.effect`,
+      errors
+    );
+    if (ruleId === null || minRemainingScore === null) return null;
+    return {
+      ruleId,
+      phase: 'beforeSettlement',
+      effect: { kind: 'ronPaymentFloorProtection', minRemainingScore },
     };
   }
 
@@ -948,6 +1046,7 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
       'sourceNote',
       'playableInSelector',
       'immuneToResponseBlock',
+      'immuneToOpeningDisrupt',
       'defaultProfileId',
       'profiles',
     ],
@@ -972,6 +1071,11 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
   if (raw.immuneToResponseBlock !== undefined) {
     const parsed = readBoolean(raw, 'immuneToResponseBlock', path, errors);
     if (parsed !== null) immuneToResponseBlock = parsed;
+  }
+  let immuneToOpeningDisrupt: boolean | undefined;
+  if (raw.immuneToOpeningDisrupt !== undefined) {
+    const parsed = readBoolean(raw, 'immuneToOpeningDisrupt', path, errors);
+    if (parsed !== null) immuneToOpeningDisrupt = parsed;
   }
   const defaultProfileId = readNonEmptyString(raw, 'defaultProfileId', path, errors);
 
@@ -1014,6 +1118,7 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
     ...(sourceNote !== undefined ? { sourceNote } : {}),
     playableInSelector,
     ...(immuneToResponseBlock !== undefined ? { immuneToResponseBlock } : {}),
+    ...(immuneToOpeningDisrupt !== undefined ? { immuneToOpeningDisrupt } : {}),
     defaultProfileId,
     profiles,
   };
@@ -1160,6 +1265,9 @@ export function parseAndCompileCatalog(
       const beforeNormalDrawRules: BeforeNormalDrawRule[] = [];
       const beforeRinshanDrawRules: BeforeRinshanDrawRule[] = [];
       const beforeCallResponseRules: BeforeCallResponseRule[] = [];
+      const beforeDiscardLegalRules: BeforeDiscardLegalRule[] = [];
+      const beforeSettlementRules: BeforeSettlementRule[] = [];
+      const suppressDrawEffectRules: SuppressDrawEffectRule[] = [];
       const observationRules: ObservationRule[] = [];
       const declareActionRules: DeclareActionRule[] = [];
       const eventTriggerRules: EventTriggerRule[] = [];
@@ -1181,6 +1289,12 @@ export function parseAndCompileCatalog(
             beforeRinshanDrawRules.push(rule);
           } else if (rule.phase === 'beforeCallResponse') {
             beforeCallResponseRules.push(rule);
+          } else if (rule.phase === 'beforeDiscardLegal') {
+            beforeDiscardLegalRules.push(rule);
+          } else if (rule.phase === 'beforeSettlement') {
+            beforeSettlementRules.push(rule);
+          } else if (rule.phase === 'suppressDrawEffect') {
+            suppressDrawEffectRules.push(rule);
           } else if (rule.phase === 'observation') {
             observationRules.push(rule);
           } else if (rule.phase === 'declareAction') {
@@ -1218,11 +1332,15 @@ export function parseAndCompileCatalog(
           summary: charDef.summary,
           playableInSelector: charDef.playableInSelector,
           immuneToResponseBlock: charDef.immuneToResponseBlock === true,
+          immuneToOpeningDisrupt: charDef.immuneToOpeningDisrupt === true,
           cpuPolicy: profile.cpuPolicy,
           beforeOpeningDealRules,
           beforeNormalDrawRules,
           beforeRinshanDrawRules,
           beforeCallResponseRules,
+          beforeDiscardLegalRules,
+          beforeSettlementRules,
+          suppressDrawEffectRules,
           observationRules,
           declareActionRules,
           eventTriggerRules,
@@ -1309,6 +1427,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           sourceNote: { type: 'string', minLength: 1 },
           playableInSelector: { type: 'boolean' },
           immuneToResponseBlock: { type: 'boolean' },
+          immuneToOpeningDisrupt: { type: 'boolean' },
           defaultProfileId: { type: 'string', minLength: 1 },
           profiles: {
             type: 'array',
@@ -1372,6 +1491,9 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                 { $ref: '#/$defs/beforeNormalDrawRule' },
                 { $ref: '#/$defs/beforeRinshanDrawRule' },
                 { $ref: '#/$defs/beforeCallResponseRule' },
+                { $ref: '#/$defs/beforeDiscardLegalRule' },
+                { $ref: '#/$defs/beforeSettlementRule' },
+                { $ref: '#/$defs/suppressDrawEffectRule' },
                 { $ref: '#/$defs/observationRule' },
                 { $ref: '#/$defs/declareActionRule' },
                 { $ref: '#/$defs/eventTriggerRule' },
@@ -1404,11 +1526,12 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                   type: 'object',
                   required: ['kind'],
                   properties: {
-                    kind: { enum: ['lateHands', 'lateHandsByMode', 'scoreAtMost'] },
+                    kind: { enum: ['lateHands', 'lateHandsByMode', 'scoreAtMost', 'rankAtLeast'] },
                     minHandsInclusive: { type: 'integer', minimum: 0, maximum: 32 },
                     eastMin: { type: 'integer', minimum: 0, maximum: 32 },
                     hanchanMin: { type: 'integer', minimum: 0, maximum: 32 },
                     maxScore: { type: 'integer', minimum: -100000, maximum: 200000 },
+                    minRank: { type: 'integer', minimum: 1, maximum: 4 },
                   },
                 },
               ],
@@ -1426,11 +1549,14 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                   'openingHandSuitFocus',
                   'openingHandGoal',
                   'takamiHarvest',
+                  'disruptOpponentOpeningHands',
                 ],
               },
               suit: { enum: [...SUIT_KINDS] },
               goal: { enum: [...GOAL_KINDS] },
               candidateHands: { type: 'integer', minimum: 2, maximum: 16 },
+              minTargetShanten: { type: 'integer', minimum: 1, maximum: 6 },
+              respectedImmunityFlag: { const: 'immuneToOpeningDisrupt' },
               probability: { type: 'number', minimum: 0, maximum: 1 },
               scaleWithTeruChain: { type: 'boolean' },
             },
@@ -1527,6 +1653,53 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
               respectedImmunityFlag: { const: 'immuneToResponseBlock' },
             },
           },
+        },
+      },
+      beforeDiscardLegalRule: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ruleId', 'phase', 'when', 'effect'],
+        properties: {
+          ruleId: { type: 'string', minLength: 1 },
+          phase: { const: 'beforeDiscardLegal' },
+          when: { $ref: '#/$defs/beforeNormalDrawRule/properties/when' },
+          effect: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind'],
+            properties: {
+              kind: { const: 'forbidDangerousDiscardsIfSafeExists' },
+            },
+          },
+        },
+      },
+      beforeSettlementRule: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ruleId', 'phase', 'effect'],
+        properties: {
+          ruleId: { type: 'string', minLength: 1 },
+          phase: { const: 'beforeSettlement' },
+          effect: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind', 'minRemainingScore'],
+            properties: {
+              kind: { const: 'ronPaymentFloorProtection' },
+              minRemainingScore: { type: 'integer', minimum: 0, maximum: 25000 },
+            },
+          },
+        },
+      },
+      suppressDrawEffectRule: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ruleId', 'phase', 'when', 'probability'],
+        properties: {
+          ruleId: { type: 'string', minLength: 1 },
+          phase: { const: 'suppressDrawEffect' },
+          when: { $ref: '#/$defs/beforeNormalDrawRule/properties/when' },
+          probability: { type: 'number', minimum: 0, maximum: 1 },
         },
       },
       observationRule: {

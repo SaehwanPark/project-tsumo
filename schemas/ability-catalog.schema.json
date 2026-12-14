@@ -98,6 +98,9 @@
         "immuneToResponseBlock": {
           "type": "boolean"
         },
+        "immuneToOpeningDisrupt": {
+          "type": "boolean"
+        },
         "defaultProfileId": {
           "type": "string",
           "minLength": 1
@@ -238,6 +241,15 @@
                 "$ref": "#/$defs/beforeCallResponseRule"
               },
               {
+                "$ref": "#/$defs/beforeDiscardLegalRule"
+              },
+              {
+                "$ref": "#/$defs/beforeSettlementRule"
+              },
+              {
+                "$ref": "#/$defs/suppressDrawEffectRule"
+              },
+              {
                 "$ref": "#/$defs/observationRule"
               },
               {
@@ -290,7 +302,8 @@
                     "enum": [
                       "lateHands",
                       "lateHandsByMode",
-                      "scoreAtMost"
+                      "scoreAtMost",
+                      "rankAtLeast"
                     ]
                   },
                   "minHandsInclusive": {
@@ -312,6 +325,11 @@
                     "type": "integer",
                     "minimum": -100000,
                     "maximum": 200000
+                  },
+                  "minRank": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
                   }
                 }
               }
@@ -331,7 +349,8 @@
                 "openingHandPairs",
                 "openingHandSuitFocus",
                 "openingHandGoal",
-                "takamiHarvest"
+                "takamiHarvest",
+                "disruptOpponentOpeningHands"
               ]
             },
             "suit": {
@@ -356,6 +375,14 @@
               "type": "integer",
               "minimum": 2,
               "maximum": 16
+            },
+            "minTargetShanten": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "respectedImmunityFlag": {
+              "const": "immuneToOpeningDisrupt"
             },
             "probability": {
               "type": "number",
@@ -424,7 +451,8 @@
                   "exactWaitPatternSet",
                   "hasActiveGoal",
                   "notSealedThisRound",
-                  "isHaiteiDraw"
+                  "isHaiteiDraw",
+                  "scoreAtMost"
                 ]
               },
               "maxHandsExclusive": {
@@ -642,6 +670,103 @@
               "const": "immuneToResponseBlock"
             }
           }
+        }
+      }
+    },
+    "beforeDiscardLegalRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "when",
+        "effect"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "beforeDiscardLegal"
+        },
+        "when": {
+          "$ref": "#/$defs/beforeNormalDrawRule/properties/when"
+        },
+        "effect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "forbidDangerousDiscardsIfSafeExists"
+            }
+          }
+        }
+      }
+    },
+    "beforeSettlementRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "effect"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "beforeSettlement"
+        },
+        "effect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "minRemainingScore"
+          ],
+          "properties": {
+            "kind": {
+              "const": "ronPaymentFloorProtection"
+            },
+            "minRemainingScore": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 25000
+            }
+          }
+        }
+      }
+    },
+    "suppressDrawEffectRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "when",
+        "probability"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "suppressDrawEffect"
+        },
+        "when": {
+          "$ref": "#/$defs/beforeNormalDrawRule/properties/when"
+        },
+        "probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
