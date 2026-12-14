@@ -17,6 +17,7 @@ import type {
   NormalDrawCondition,
   NormalDrawContext,
   NormalDrawExecutionResult,
+  ObservationGrantKind,
   OpeningDealCondition,
   SeatAbilityState,
   StateConsumeKind,
@@ -69,6 +70,10 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
       return !ctx.seatAbility.tabooBroken;
     case 'earlyHands':
       return ctx.handIndex < cond.maxHandsExclusive;
+    case 'lateHands':
+      return ctx.handIndex >= cond.minHandsInclusive;
+    case 'lateHandsByMode':
+      return ctx.handIndex >= ((ctx.mode ?? 'east') === 'east' ? cond.eastMin : cond.hanchanMin);
     case 'postCallBoostActive':
       return ctx.seatAbility.postCallBoostCharges > 0;
     case 'disruptOthersActive':
@@ -83,6 +88,19 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
       return ctx.ownerWinningWaits.length > 0;
     case 'rinshanBoostActive':
       return ctx.seatAbility.rinshanBoostActive;
+    case 'liveWallWinningCountAtMost':
+      return (
+        ctx.ownerWinningWaits.length > 0 &&
+        (ctx.liveWallWinningCount ?? 0) >= 1 &&
+        (ctx.liveWallWinningCount ?? 0) <= cond.maxCount
+      );
+    case 'riichiIppatsuHighValue':
+      return (
+        ctx.ownerWinningWaits.length > 0 &&
+        ctx.isRiichi === true &&
+        ctx.isIppatsu === true &&
+        (ctx.ownerMaxIppatsuHan ?? 0) >= cond.minHan
+      );
   }
 }
 
@@ -498,16 +516,24 @@ function countPairsInHand(hand: readonly TileId[]): number {
   return pairs;
 }
 
+function countSuitInHand(hand: readonly TileId[], suit: Suit): number {
+  let count = 0;
+  for (const id of hand) {
+    if (kindToSuit(tileIdToKind(id)) === suit) count += 1;
+  }
+  return count;
+}
+
 function evaluateOpeningCondition(
   cond: OpeningDealCondition,
-  ability: SeatAbilityState
+  ability: SeatAbilityState,
+  handIndex: number,
+  mode: 'east' | 'hanchan'
 ): boolean {
-  switch (cond) {
-    case 'counterAttackActive':
-      return ability.counterAttackActive;
-    case 'tabooIntact':
-      return !ability.tabooBroken;
-  }
+  if (cond === 'counterAttackActive') return ability.counterAttackActive;
+  if (cond === 'tabooIntact') return !ability.tabooBroken;
+  if (cond.kind === 'lateHands') return handIndex >= cond.minHandsInclusive;
+  return handIndex >= (mode === 'east' ? cond.eastMin : cond.hanchanMin);
 }
 
 export function executeBeforeOpeningDeal(params: {
@@ -518,6 +544,8 @@ export function executeBeforeOpeningDeal(params: {
     CompiledAbilityPlan,
   ];
   readonly abilityEnabled: boolean;
+  readonly handIndex?: number;
+  readonly mode?: 'east' | 'hanchan';
   readonly seatAbilities?: readonly [
     SeatAbilityState,
     SeatAbilityState,
@@ -532,7 +560,16 @@ export function executeBeforeOpeningDeal(params: {
   readonly nextWall: TileId[];
   readonly nextPrng: PrngState;
 } {
-  const { plans, abilityEnabled, seatAbilities, hands, wall, prng } = params;
+  const {
+    plans,
+    abilityEnabled,
+    handIndex = 0,
+    mode = 'east',
+    seatAbilities,
+    hands,
+    wall,
+    prng,
+  } = params;
   const nextHands: [TileId[], TileId[], TileId[], TileId[]] = [
     [...hands[0]],
     [...hands[1]],
@@ -551,7 +588,9 @@ export function executeBeforeOpeningDeal(params: {
     const ability = seatAbilities?.[s];
     for (const rule of plan.beforeOpeningDealRules) {
       if (rule.when && ability) {
-        const ok = rule.when.every((cond) => evaluateOpeningCondition(cond, ability));
+        const ok = rule.when.every((cond) =>
+          evaluateOpeningCondition(cond, ability, handIndex, mode)
+        );
         if (!ok) continue;
       }
       const currentHand = nextHands[s]!;
@@ -561,6 +600,10 @@ export function executeBeforeOpeningDeal(params: {
       let bestHand = currentHand;
       let bestShanten = calculateShanten(currentHand.map(tileIdToKind), 0);
       let bestPairs = countPairsInHand(currentHand);
+      let bestSuitCount =
+        rule.effect.kind === 'openingHandSuitFocus'
+          ? countSuitInHand(currentHand, rule.effect.suit)
+          : 0;
       let bestPoolAfter = curWall;
 
       for (let c = 1; c < rule.effect.candidateHands; c += 1) {
@@ -569,15 +612,24 @@ export function executeBeforeOpeningDeal(params: {
         const candidateHand = shuffledPool.slice(0, currentHand.length);
         const candidateShanten = calculateShanten(candidateHand.map(tileIdToKind), 0);
         const candidatePairs = countPairsInHand(candidateHand);
+        const candidateSuitCount =
+          rule.effect.kind === 'openingHandSuitFocus'
+            ? countSuitInHand(candidateHand, rule.effect.suit)
+            : 0;
+
         const isBetter =
           rule.effect.kind === 'openingHandPairs'
             ? candidatePairs > bestPairs ||
               (candidatePairs === bestPairs && candidateShanten < bestShanten)
-            : candidateShanten < bestShanten;
+            : rule.effect.kind === 'openingHandSuitFocus'
+              ? candidateSuitCount > bestSuitCount ||
+                (candidateSuitCount === bestSuitCount && candidateShanten < bestShanten)
+              : candidateShanten < bestShanten;
 
         if (isBetter) {
           bestShanten = candidateShanten;
           bestPairs = candidatePairs;
+          bestSuitCount = candidateSuitCount;
           bestHand = candidateHand;
           bestPoolAfter = shuffledPool.slice(currentHand.length);
         }
@@ -593,6 +645,51 @@ export function executeBeforeOpeningDeal(params: {
     nextWall: curWall,
     nextPrng: curPrng,
   };
+}
+
+export function evaluateCallResponseBlock(params: {
+  readonly discarderPlan: CompiledAbilityPlan;
+  readonly responderPlan: CompiledAbilityPlan;
+  readonly abilityEnabled: boolean;
+  readonly context: NormalDrawContext;
+}): { readonly blocked: boolean; readonly applyFuritenOnBlockedRon: boolean } {
+  const { discarderPlan, responderPlan, abilityEnabled, context } = params;
+  if (!abilityEnabled || discarderPlan.beforeCallResponseRules.length === 0) {
+    return { blocked: false, applyFuritenOnBlockedRon: false };
+  }
+  for (const rule of discarderPlan.beforeCallResponseRules) {
+    const met = rule.when.every((cond) => evaluateCondition(cond, context));
+    if (!met) continue;
+    if (
+      rule.effect.respectedImmunityFlag === 'immuneToResponseBlock' &&
+      responderPlan.immuneToResponseBlock
+    ) {
+      continue;
+    }
+    return {
+      blocked: true,
+      applyFuritenOnBlockedRon: rule.effect.applyFuritenOnBlockedRon,
+    };
+  }
+  return { blocked: false, applyFuritenOnBlockedRon: false };
+}
+
+export function getGrantedObservationKinds(params: {
+  readonly plan: CompiledAbilityPlan;
+  readonly abilityEnabled: boolean;
+  readonly context: NormalDrawContext;
+}): Set<ObservationGrantKind> {
+  const granted = new Set<ObservationGrantKind>();
+  const { plan, abilityEnabled, context } = params;
+  if (!abilityEnabled || plan.observationRules.length === 0) {
+    return granted;
+  }
+  for (const rule of plan.observationRules) {
+    if (rule.when.every((cond) => evaluateCondition(cond, context))) {
+      granted.add(rule.grant);
+    }
+  }
+  return granted;
 }
 
 export function applyAbilityEventTrigger(params: {

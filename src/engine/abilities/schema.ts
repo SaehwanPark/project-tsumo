@@ -5,6 +5,7 @@ import type {
   AbilityRule,
   AbilityTriggerAction,
   AbilityTriggerEvent,
+  BeforeCallResponseRule,
   BeforeNormalDrawRule,
   BeforeOpeningDealRule,
   BeforeRinshanDrawRule,
@@ -17,6 +18,8 @@ import type {
   NormalDrawCondition,
   NormalDrawEffect,
   NormalDrawSubject,
+  ObservationGrantKind,
+  ObservationRule,
   OpeningDealCondition,
   OpeningDealEffect,
   StateConsumeKind,
@@ -108,12 +111,16 @@ const CONDITION_KINDS = [
   'counterAttackActive',
   'tabooIntact',
   'earlyHands',
+  'lateHands',
+  'lateHandsByMode',
   'postCallBoostActive',
   'disruptOthersActive',
   'firstRiichiBoostActive',
   'meldCountAtLeast',
   'ownerTenpai',
   'rinshanBoostActive',
+  'liveWallWinningCountAtMost',
+  'riichiIppatsuHighValue',
 ] as const;
 const SELECTOR_KINDS = [
   'dora',
@@ -153,6 +160,7 @@ const TRIGGER_ACTION_KINDS = [
   'setFirstRiichiBoost',
 ] as const;
 const MELD_KINDS = ['chi', 'pon', 'daiminkan', 'kakan', 'ankan'] as const;
+const OBSERVATION_GRANT_KINDS = ['tenpaiSeats', 'dangerTileKinds', 'opponentHandSuits'] as const;
 
 function parseCondition(raw: unknown, path: string, errors: string[]): NormalDrawCondition | null {
   if (!isRecord(raw)) {
@@ -182,12 +190,37 @@ function parseCondition(raw: unknown, path: string, errors: string[]): NormalDra
     if (maxHandsExclusive === null) return null;
     return { kind: 'earlyHands', maxHandsExclusive };
   }
+  if (kind === 'lateHands') {
+    checkAllowedKeys(raw, ['kind', 'minHandsInclusive'], path, errors);
+    const minHandsInclusive = readInt(raw, 'minHandsInclusive', 0, 32, path, errors);
+    if (minHandsInclusive === null) return null;
+    return { kind: 'lateHands', minHandsInclusive };
+  }
+  if (kind === 'lateHandsByMode') {
+    checkAllowedKeys(raw, ['kind', 'eastMin', 'hanchanMin'], path, errors);
+    const eastMin = readInt(raw, 'eastMin', 0, 32, path, errors);
+    const hanchanMin = readInt(raw, 'hanchanMin', 0, 32, path, errors);
+    if (eastMin === null || hanchanMin === null) return null;
+    return { kind: 'lateHandsByMode', eastMin, hanchanMin };
+  }
   if (kind === 'meldCountAtLeast') {
     checkAllowedKeys(raw, ['kind', 'count', 'includeAnkan'], path, errors);
     const count = readInt(raw, 'count', 1, 4, path, errors);
     const includeAnkan = readBoolean(raw, 'includeAnkan', path, errors);
     if (count === null || includeAnkan === null) return null;
     return { kind: 'meldCountAtLeast', count, includeAnkan };
+  }
+  if (kind === 'liveWallWinningCountAtMost') {
+    checkAllowedKeys(raw, ['kind', 'maxCount'], path, errors);
+    const maxCount = readInt(raw, 'maxCount', 1, 16, path, errors);
+    if (maxCount === null) return null;
+    return { kind: 'liveWallWinningCountAtMost', maxCount };
+  }
+  if (kind === 'riichiIppatsuHighValue') {
+    checkAllowedKeys(raw, ['kind', 'minHan'], path, errors);
+    const minHan = readInt(raw, 'minHan', 1, 13, path, errors);
+    if (minHan === null) return null;
+    return { kind: 'riichiIppatsuHighValue', minHan };
   }
   errors.push(`${path}.kind: 지원하지 않는 조건 '${String(kind)}'`);
   return null;
@@ -291,6 +324,17 @@ function parseOpeningDealEffect(
     errors.push(`${path}: 객체여야 합니다.`);
     return null;
   }
+  if (raw.kind === 'openingHandSuitFocus') {
+    checkAllowedKeys(raw, ['kind', 'suit', 'candidateHands'], path, errors);
+    const suit = raw.suit;
+    if (suit !== 'm' && suit !== 'p' && suit !== 's' && suit !== 'z') {
+      errors.push(`${path}.suit: 'm'|'p'|'s'|'z'여야 합니다.`);
+      return null;
+    }
+    const candidateHands = readInt(raw, 'candidateHands', 2, 16, path, errors);
+    if (candidateHands === null) return null;
+    return { kind: 'openingHandSuitFocus', suit, candidateHands };
+  }
   if (raw.kind !== 'openingHandQuality' && raw.kind !== 'openingHandPairs') {
     errors.push(`${path}.kind: 지원하지 않는 배패 효과 '${String(raw.kind)}'`);
     return null;
@@ -373,10 +417,19 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
       } else {
         when = [];
         raw.when.forEach((w, idx) => {
-          if (w !== 'counterAttackActive' && w !== 'tabooIntact') {
-            errors.push(`${path}.when[${idx}]: 지원하지 않는 배패 조건 '${String(w)}'`);
-          } else {
+          if (w === 'counterAttackActive' || w === 'tabooIntact') {
             when!.push(w);
+          } else if (isRecord(w) && w.kind === 'lateHands') {
+            const minHandsInclusive = readInt(w, 'minHandsInclusive', 0, 32, `${path}.when[${idx}]`, errors);
+            if (minHandsInclusive !== null) when!.push({ kind: 'lateHands', minHandsInclusive });
+          } else if (isRecord(w) && w.kind === 'lateHandsByMode') {
+            const eastMin = readInt(w, 'eastMin', 0, 32, `${path}.when[${idx}]`, errors);
+            const hanchanMin = readInt(w, 'hanchanMin', 0, 32, `${path}.when[${idx}]`, errors);
+            if (eastMin !== null && hanchanMin !== null) {
+              when!.push({ kind: 'lateHandsByMode', eastMin, hanchanMin });
+            }
+          } else {
+            errors.push(`${path}.when[${idx}]: 지원하지 않는 배패 조건 '${String(w)}'`);
           }
         });
       }
@@ -418,6 +471,78 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
       ...(subject !== undefined ? { subject } : {}),
       when,
       effect,
+    };
+  }
+
+  if (phase === 'beforeCallResponse') {
+    checkAllowedKeys(raw, ['ruleId', 'phase', 'when', 'effect'], path, errors);
+    if (!Array.isArray(raw.when)) {
+      errors.push(`${path}.when: 배열이어야 합니다.`);
+      return null;
+    }
+    const when: NormalDrawCondition[] = [];
+    raw.when.forEach((item, idx) => {
+      const cond = parseCondition(item, `${path}.when[${idx}]`, errors);
+      if (cond !== null) when.push(cond);
+    });
+    if (!isRecord(raw.effect) || raw.effect.kind !== 'blockCallResponses') {
+      errors.push(`${path}.effect: blockCallResponses여야 합니다.`);
+      return null;
+    }
+    checkAllowedKeys(
+      raw.effect,
+      ['kind', 'applyFuritenOnBlockedRon', 'respectedImmunityFlag'],
+      `${path}.effect`,
+      errors
+    );
+    const applyFuritenOnBlockedRon = readBoolean(
+      raw.effect,
+      'applyFuritenOnBlockedRon',
+      `${path}.effect`,
+      errors
+    );
+    if (raw.effect.respectedImmunityFlag !== 'immuneToResponseBlock') {
+      errors.push(`${path}.effect.respectedImmunityFlag: 'immuneToResponseBlock'여야 합니다.`);
+      return null;
+    }
+    if (ruleId === null || applyFuritenOnBlockedRon === null) return null;
+    return {
+      ruleId,
+      phase: 'beforeCallResponse',
+      when,
+      effect: {
+        kind: 'blockCallResponses',
+        applyFuritenOnBlockedRon,
+        respectedImmunityFlag: 'immuneToResponseBlock',
+      },
+    };
+  }
+
+  if (phase === 'observation') {
+    checkAllowedKeys(raw, ['ruleId', 'phase', 'when', 'grant'], path, errors);
+    if (!Array.isArray(raw.when)) {
+      errors.push(`${path}.when: 배열이어야 합니다.`);
+      return null;
+    }
+    const when: NormalDrawCondition[] = [];
+    raw.when.forEach((item, idx) => {
+      const cond = parseCondition(item, `${path}.when[${idx}]`, errors);
+      if (cond !== null) when.push(cond);
+    });
+    const grant = raw.grant;
+    if (
+      typeof grant !== 'string' ||
+      !(OBSERVATION_GRANT_KINDS as readonly string[]).includes(grant)
+    ) {
+      errors.push(`${path}.grant: 지원하지 않는 관측 권한 '${String(grant)}'`);
+      return null;
+    }
+    if (ruleId === null) return null;
+    return {
+      ruleId,
+      phase: 'observation',
+      when,
+      grant: grant as ObservationGrantKind,
     };
   }
 
@@ -587,6 +712,8 @@ function parseCpuPolicy(raw: unknown, path: string, errors: string[]): CpuPolicy
       'suitDeclarationDiscardFallback',
       'avoidPublicDoraDiscard',
       'preferCallsForAbility',
+      'awakenedStyle',
+      'avoidDangerWhenObserved',
     ],
     path,
     errors
@@ -620,6 +747,19 @@ function parseCpuPolicy(raw: unknown, path: string, errors: string[]): CpuPolicy
     const parsed = readBoolean(raw, 'preferCallsForAbility', path, errors);
     if (parsed !== null) preferCallsForAbility = parsed;
   }
+  let awakenedStyle: 'honitsu' | undefined;
+  if (raw.awakenedStyle !== undefined) {
+    if (raw.awakenedStyle !== 'honitsu') {
+      errors.push(`${path}.awakenedStyle: 'honitsu'여야 합니다.`);
+    } else {
+      awakenedStyle = 'honitsu';
+    }
+  }
+  let avoidDangerWhenObserved: boolean | undefined;
+  if (raw.avoidDangerWhenObserved !== undefined) {
+    const parsed = readBoolean(raw, 'avoidDangerWhenObserved', path, errors);
+    if (parsed !== null) avoidDangerWhenObserved = parsed;
+  }
   if (suitDeclarationMinCount === null || suitDeclarationDiscardFallback === null) {
     return null;
   }
@@ -630,6 +770,8 @@ function parseCpuPolicy(raw: unknown, path: string, errors: string[]): CpuPolicy
     suitDeclarationDiscardFallback,
     ...(avoidPublicDoraDiscard !== undefined ? { avoidPublicDoraDiscard } : {}),
     ...(preferCallsForAbility !== undefined ? { preferCallsForAbility } : {}),
+    ...(awakenedStyle !== undefined ? { awakenedStyle } : {}),
+    ...(avoidDangerWhenObserved !== undefined ? { avoidDangerWhenObserved } : {}),
   };
 }
 
@@ -695,7 +837,17 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
   }
   checkAllowedKeys(
     raw,
-    ['id', 'refId', 'name', 'summary', 'sourceNote', 'playableInSelector', 'defaultProfileId', 'profiles'],
+    [
+      'id',
+      'refId',
+      'name',
+      'summary',
+      'sourceNote',
+      'playableInSelector',
+      'immuneToResponseBlock',
+      'defaultProfileId',
+      'profiles',
+    ],
     path,
     errors
   );
@@ -713,6 +865,11 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
     if (parsedSourceNote !== null) sourceNote = parsedSourceNote;
   }
   const playableInSelector = readBoolean(raw, 'playableInSelector', path, errors);
+  let immuneToResponseBlock: boolean | undefined;
+  if (raw.immuneToResponseBlock !== undefined) {
+    const parsed = readBoolean(raw, 'immuneToResponseBlock', path, errors);
+    if (parsed !== null) immuneToResponseBlock = parsed;
+  }
   const defaultProfileId = readNonEmptyString(raw, 'defaultProfileId', path, errors);
 
   const profiles: AbilityProfile[] = [];
@@ -753,6 +910,7 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
     summary,
     ...(sourceNote !== undefined ? { sourceNote } : {}),
     playableInSelector,
+    ...(immuneToResponseBlock !== undefined ? { immuneToResponseBlock } : {}),
     defaultProfileId,
     profiles,
   };
@@ -853,6 +1011,8 @@ export function parseAndCompileCatalog(
       const beforeOpeningDealRules: BeforeOpeningDealRule[] = [];
       const beforeNormalDrawRules: BeforeNormalDrawRule[] = [];
       const beforeRinshanDrawRules: BeforeRinshanDrawRule[] = [];
+      const beforeCallResponseRules: BeforeCallResponseRule[] = [];
+      const observationRules: ObservationRule[] = [];
       const declareActionRules: DeclareActionRule[] = [];
       const eventTriggerRules: EventTriggerRule[] = [];
 
@@ -871,6 +1031,10 @@ export function parseAndCompileCatalog(
             beforeNormalDrawRules.push(rule);
           } else if (rule.phase === 'beforeRinshanDraw') {
             beforeRinshanDrawRules.push(rule);
+          } else if (rule.phase === 'beforeCallResponse') {
+            beforeCallResponseRules.push(rule);
+          } else if (rule.phase === 'observation') {
+            observationRules.push(rule);
           } else if (rule.phase === 'declareAction') {
             declareActionRules.push(rule);
           } else {
@@ -905,10 +1069,13 @@ export function parseAndCompileCatalog(
           name: charDef.name,
           summary: charDef.summary,
           playableInSelector: charDef.playableInSelector,
+          immuneToResponseBlock: charDef.immuneToResponseBlock === true,
           cpuPolicy: profile.cpuPolicy,
           beforeOpeningDealRules,
           beforeNormalDrawRules,
           beforeRinshanDrawRules,
+          beforeCallResponseRules,
+          observationRules,
           declareActionRules,
           eventTriggerRules,
           maxCharges: declareSuitRule ? declareSuitRule.charges : null,
@@ -972,6 +1139,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           summary: { type: 'string', minLength: 1 },
           sourceNote: { type: 'string', minLength: 1 },
           playableInSelector: { type: 'boolean' },
+          immuneToResponseBlock: { type: 'boolean' },
           defaultProfileId: { type: 'string', minLength: 1 },
           profiles: {
             type: 'array',
@@ -1013,6 +1181,8 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
               suitDeclarationDiscardFallback: { type: 'integer', minimum: 0, maximum: 20 },
               avoidPublicDoraDiscard: { type: 'boolean' },
               preferCallsForAbility: { type: 'boolean' },
+              awakenedStyle: { enum: ['honitsu'] },
+              avoidDangerWhenObserved: { type: 'boolean' },
             },
           },
         },
@@ -1031,6 +1201,8 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                 { $ref: '#/$defs/beforeOpeningDealRule' },
                 { $ref: '#/$defs/beforeNormalDrawRule' },
                 { $ref: '#/$defs/beforeRinshanDrawRule' },
+                { $ref: '#/$defs/beforeCallResponseRule' },
+                { $ref: '#/$defs/observationRule' },
                 { $ref: '#/$defs/declareActionRule' },
                 { $ref: '#/$defs/eventTriggerRule' },
               ],
@@ -1047,14 +1219,29 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           phase: { const: 'beforeOpeningDeal' },
           when: {
             type: 'array',
-            items: { enum: [...OPENING_CONDITION_KINDS] },
+            items: {
+              oneOf: [
+                { enum: ['counterAttackActive', 'tabooIntact'] },
+                {
+                  type: 'object',
+                  required: ['kind'],
+                  properties: {
+                    kind: { enum: ['lateHands', 'lateHandsByMode'] },
+                    minHandsInclusive: { type: 'integer', minimum: 0, maximum: 32 },
+                    eastMin: { type: 'integer', minimum: 0, maximum: 32 },
+                    hanchanMin: { type: 'integer', minimum: 0, maximum: 32 },
+                  },
+                },
+              ],
+            },
           },
           effect: {
             type: 'object',
             additionalProperties: false,
             required: ['kind', 'candidateHands'],
             properties: {
-              kind: { enum: ['openingHandQuality', 'openingHandPairs'] },
+              kind: { enum: ['openingHandQuality', 'openingHandPairs', 'openingHandSuitFocus'] },
+              suit: { enum: [...SUIT_KINDS] },
               candidateHands: { type: 'integer', minimum: 2, maximum: 16 },
             },
           },
@@ -1077,8 +1264,13 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
               properties: {
                 kind: { enum: [...CONDITION_KINDS] },
                 maxHandsExclusive: { type: 'integer', minimum: 1, maximum: 32 },
+                minHandsInclusive: { type: 'integer', minimum: 0, maximum: 32 },
+                eastMin: { type: 'integer', minimum: 0, maximum: 32 },
+                hanchanMin: { type: 'integer', minimum: 0, maximum: 32 },
                 count: { type: 'integer', minimum: 1, maximum: 4 },
                 includeAnkan: { type: 'boolean' },
+                maxCount: { type: 'integer', minimum: 1, maximum: 16 },
+                minHan: { type: 'integer', minimum: 1, maximum: 13 },
               },
             },
           },
@@ -1123,6 +1315,37 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           phase: { const: 'beforeRinshanDraw' },
           when: { $ref: '#/$defs/beforeNormalDrawRule/properties/when' },
           effect: { $ref: '#/$defs/beforeNormalDrawRule/properties/effect' },
+        },
+      },
+      beforeCallResponseRule: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ruleId', 'phase', 'when', 'effect'],
+        properties: {
+          ruleId: { type: 'string', minLength: 1 },
+          phase: { const: 'beforeCallResponse' },
+          when: { $ref: '#/$defs/beforeNormalDrawRule/properties/when' },
+          effect: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind', 'applyFuritenOnBlockedRon', 'respectedImmunityFlag'],
+            properties: {
+              kind: { const: 'blockCallResponses' },
+              applyFuritenOnBlockedRon: { type: 'boolean' },
+              respectedImmunityFlag: { const: 'immuneToResponseBlock' },
+            },
+          },
+        },
+      },
+      observationRule: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ruleId', 'phase', 'when', 'grant'],
+        properties: {
+          ruleId: { type: 'string', minLength: 1 },
+          phase: { const: 'observation' },
+          when: { $ref: '#/$defs/beforeNormalDrawRule/properties/when' },
+          grant: { enum: [...OBSERVATION_GRANT_KINDS] },
         },
       },
       eventTriggerRule: {

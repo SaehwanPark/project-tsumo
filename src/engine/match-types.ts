@@ -273,6 +273,17 @@ export interface SeatObservation {
   readonly fromSeat: SeatIndex | null;
   readonly legalActions: readonly PlayerAction[];
   readonly furiten: FuritenStatus;
+  readonly abilityObservation?: {
+    readonly tenpaiSeats?: readonly SeatIndex[];
+    readonly dangerTileKindsBySeat?: ReadonlyArray<{
+      readonly seat: SeatIndex;
+      readonly dangerousKinds: readonly TileKind[];
+    }>;
+    readonly opponentHandSuits?: ReadonlyArray<{
+      readonly seat: SeatIndex;
+      readonly counts: { readonly m: number; readonly p: number; readonly s: number; readonly z: number };
+    }>;
+  };
   readonly roundResult: RoundResult | null;
   readonly matchResult: MatchResult | null;
 }

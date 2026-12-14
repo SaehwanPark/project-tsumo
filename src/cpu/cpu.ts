@@ -205,8 +205,9 @@ export function chooseCpuAction(
   const style: CpuStyle =
     options.style ??
     (obs.abilityEnabled &&
-    mySeatInfo.declaredSuit !== null &&
-    cpuPolicy?.declaredSuitStyle === 'honitsu'
+    ((mySeatInfo.declaredSuit !== null && cpuPolicy?.declaredSuitStyle === 'honitsu') ||
+      (cpuPolicy?.awakenedStyle === 'honitsu' &&
+        obs.abilityObservation?.dangerTileKindsBySeat !== undefined))
       ? 'honitsu'
       : obs.abilityEnabled && cpuPolicy?.preferredStyle === 'menzen'
         ? 'menzen'
@@ -290,6 +291,27 @@ export function chooseCpuAction(
       );
       if (nonDoraDiscards.length > 0) {
         filteredDiscards = nonDoraDiscards;
+      }
+    }
+
+    if (
+      obs.abilityEnabled &&
+      cpuPolicy?.avoidDangerWhenObserved === true &&
+      obs.abilityObservation?.dangerTileKindsBySeat
+    ) {
+      const dangerousSet = new Set<TileKind>();
+      for (const entry of obs.abilityObservation.dangerTileKindsBySeat) {
+        for (const k of entry.dangerousKinds) {
+          dangerousSet.add(k);
+        }
+      }
+      if (dangerousSet.size > 0) {
+        const safeDiscards = filteredDiscards.filter(
+          (a) => !dangerousSet.has(tileIdToKind(a.tileId))
+        );
+        if (safeDiscards.length > 0) {
+          filteredDiscards = safeDiscards;
+        }
       }
     }
 

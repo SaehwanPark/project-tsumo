@@ -3,17 +3,20 @@ import {
   applyDeclareSuitWithPlan,
   canDeclareSuitWithPlan,
   createInitialSeatAbility,
+  evaluateCallResponseBlock,
   executeBeforeNormalDraw,
   executeBeforeOpeningDeal,
   executeBeforeRinshanDraw,
   getCharacterPlan,
   getDefaultCatalog,
+  getGrantedObservationKinds,
   parseAndCompileCatalog,
   requireCharacterPlan,
   resetSeatAbilityForNewRound,
   type AbilityTriggerEvent,
   type CharacterId,
   type CompiledAbilityCatalog,
+  type NormalDrawContext,
   type SeatAbilityState,
 } from './abilities';
 import { decomposeWinningHand } from './hand-decompose';
@@ -42,6 +45,7 @@ import {
   doraFromIndicator,
   isRedFive,
   isTerminalOrHonor,
+  kindToSuit,
   sortTileIds,
   tileIdToKind,
   tileIdToLabel,
@@ -164,6 +168,8 @@ function setupRound(
   const dealResult = executeBeforeOpeningDeal({
     plans,
     abilityEnabled: base.config.abilityEnabled === true,
+    handIndex: base.handIndex,
+    mode: base.config.mode,
     seatAbilities,
     hands,
     wall: initialWall,
@@ -880,6 +886,67 @@ function getSeatWinningWaits(state: MatchState, seat: SeatIndex): TileKind[] {
   });
 }
 
+function getSeatMaxIppatsuHan(state: MatchState, seat: SeatIndex, waits: readonly TileKind[]): number {
+  if (waits.length === 0) return 0;
+  const seatState = state.seats[seat];
+  if (!seatState.isRiichi || !seatState.isIppatsu) return 0;
+  let maxHan = 0;
+  const ctx = buildWinContext(state, seat, { isTsumo: true });
+  for (const k of waits) {
+    const sampleId = k * 4;
+    const res = evaluateWinningHand(seatState.hand, seatState.melds, sampleId, ctx);
+    if (res && res.han > maxHan) {
+      maxHan = res.han;
+    }
+  }
+  return maxHan;
+}
+
+function buildNormalDrawContextForSeat(
+  state: MatchState,
+  ownerSeat: SeatIndex,
+  handSeat: SeatIndex,
+  liveWall: readonly TileId[]
+): NormalDrawContext {
+  const owner = state.seats[ownerSeat];
+  const handSource = state.seats[handSeat];
+  const publicDoraIndicators = getDoraIndicators(state);
+  const firstDoraId = state.deadWall[0];
+  const firstRiichiDiscards =
+    state.firstRiichiSeat !== null
+      ? state.seats[state.firstRiichiSeat].discards.map((d) => d.tileId)
+      : null;
+  const ownerWinningWaits = getSeatWinningWaits(state, ownerSeat);
+  let liveWallWinningCount = 0;
+  if (ownerWinningWaits.length > 0 && liveWall.length > 0) {
+    const waitSet = new Set(ownerWinningWaits);
+    for (const id of liveWall) {
+      if (waitSet.has(tileIdToKind(id))) {
+        liveWallWinningCount += 1;
+      }
+    }
+  }
+  return {
+    isMenzen: isMenzen(handSource),
+    firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
+    publicDoraIndicators,
+    declaredSuit: owner.ability.declaredSuit,
+    remainingCharges: owner.ability.remainingCharges,
+    hand: handSource.hand,
+    meldsCount: handSource.melds.length,
+    nonAnkanMeldCount: handSource.melds.filter((m) => m.kind !== 'ankan').length,
+    firstRiichiDiscards,
+    handIndex: state.handIndex,
+    mode: state.config.mode,
+    seatAbility: owner.ability,
+    ownerWinningWaits,
+    liveWallWinningCount,
+    isRiichi: owner.isRiichi,
+    isIppatsu: owner.isIppatsu,
+    ownerMaxIppatsuHan: getSeatMaxIppatsuHan(state, ownerSeat, ownerWinningWaits),
+  };
+}
+
 function getLeaderOpponentSeat(state: MatchState, ownerSeat: SeatIndex): SeatIndex {
   let bestSeat: SeatIndex = ownerSeat === 0 ? 1 : 0;
   let bestScore = state.seats[bestSeat].score;
@@ -980,12 +1047,6 @@ function drawNextTileAndEnterDiscard(
   const otherAbilityUpdates = new Map<SeatIndex, SeatAbilityState>();
   const abilityEnabled = state.config.abilityEnabled === true;
   const catalog = abilityEnabled ? getStateCatalog(state) : null;
-  const publicDoraIndicators = getDoraIndicators(state);
-  const firstDoraId = state.deadWall[0];
-  const firstRiichiDiscards =
-    state.firstRiichiSeat !== null
-      ? state.seats[state.firstRiichiSeat].discards.map((d) => d.tileId)
-      : null;
 
   if (fromDeadWall) {
     const targetSeat = state.seats[seat];
@@ -998,20 +1059,7 @@ function drawNextTileAndEnterDiscard(
           plan,
           abilityEnabled,
           seatAbility: targetSeat.ability,
-          context: {
-            isMenzen: isMenzen(targetSeat),
-            firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
-            publicDoraIndicators,
-            declaredSuit: targetSeat.ability.declaredSuit,
-            remainingCharges: targetSeat.ability.remainingCharges,
-            hand: targetSeat.hand,
-            meldsCount: targetSeat.melds.length,
-            nonAnkanMeldCount: targetSeat.melds.filter((m) => m.kind !== 'ankan').length,
-            firstRiichiDiscards,
-            handIndex: state.handIndex,
-            seatAbility: targetSeat.ability,
-            ownerWinningWaits: getSeatWinningWaits(state, seat),
-          },
+          context: buildNormalDrawContextForSeat(state, seat, seat, newWall),
           rinshanPool,
           prng: nextAbilityRng,
         });
@@ -1052,20 +1100,7 @@ function drawNextTileAndEnterDiscard(
         plan,
         abilityEnabled,
         seatAbility: targetSeat.ability,
-        context: {
-          isMenzen: isMenzen(targetSeat),
-          firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
-          publicDoraIndicators,
-          declaredSuit: targetSeat.ability.declaredSuit,
-          remainingCharges: targetSeat.ability.remainingCharges,
-          hand: targetSeat.hand,
-          meldsCount: targetSeat.melds.length,
-          nonAnkanMeldCount: targetSeat.melds.filter((m) => m.kind !== 'ankan').length,
-          firstRiichiDiscards,
-          handIndex: state.handIndex,
-          seatAbility: targetSeat.ability,
-          ownerWinningWaits: getSeatWinningWaits(state, seat),
-        },
+        context: buildNormalDrawContextForSeat(state, seat, seat, newWall),
         wall: newWall,
         prng: nextAbilityRng,
         subjectFilter: 'owner',
@@ -1102,21 +1137,7 @@ function drawNextTileAndEnterDiscard(
         );
         if (!hasOtherRules) continue;
 
-        const ownerWinningWaits = getSeatWinningWaits(state, otherIdx);
-        const baseOtherCtx = {
-          isMenzen: isMenzen(targetSeat),
-          firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
-          publicDoraIndicators,
-          declaredSuit: otherSeat.ability.declaredSuit,
-          remainingCharges: otherSeat.ability.remainingCharges,
-          hand: targetSeat.hand,
-          meldsCount: targetSeat.melds.length,
-          nonAnkanMeldCount: targetSeat.melds.filter((m) => m.kind !== 'ankan').length,
-          firstRiichiDiscards,
-          handIndex: state.handIndex,
-          seatAbility: otherSeat.ability,
-          ownerWinningWaits,
-        };
+        const baseOtherCtx = buildNormalDrawContextForSeat(state, otherIdx, seat, newWall);
 
         let curOtherAbility = otherSeat.ability;
         const othersRes = executeBeforeNormalDraw({
@@ -2051,12 +2072,17 @@ function stepDiscardPhase(
       seats: updatedSeats,
     };
 
-    // Determine who can respond to this discard
+    // Determine who can respond to this discard (respecting E3 response block & immunity)
+    let workingAfterBlock = working;
     const pendingSeats: SeatIndex[] = [];
+    const catalogForDiscard = getStateCatalog(working);
+    const discarderPlan = requireCharacterPlan(working.seats[seat].ability.characterId, catalogForDiscard);
+    const discarderCtx = buildNormalDrawContextForSeat(working, seat, seat, working.wall);
+
     for (let offset = 1; offset <= 3; offset += 1) {
       const other = ((seat + offset) % 4) as SeatIndex;
       const probe: MatchState = {
-        ...working,
+        ...workingAfterBlock,
         phase: {
           type: 'call_response',
           fromSeat: seat,
@@ -2066,9 +2092,34 @@ function stepDiscardPhase(
           responses: {},
         },
       };
-      if (getCallResponseLegalActions(probe, other).length > 0) {
-        pendingSeats.push(other);
+      const legalResp = getCallResponseLegalActions(probe, other);
+      if (legalResp.length === 0) continue;
+
+      const responderPlan = requireCharacterPlan(
+        workingAfterBlock.seats[other].ability.characterId,
+        catalogForDiscard
+      );
+      const blockRes = evaluateCallResponseBlock({
+        discarderPlan,
+        responderPlan,
+        abilityEnabled: workingAfterBlock.config.abilityEnabled === true,
+        context: discarderCtx,
+      });
+
+      if (blockRes.blocked) {
+        const hadLegalRon = legalResp.some((a) => a.type === 'ron');
+        if (blockRes.applyFuritenOnBlockedRon && hadLegalRon) {
+          workingAfterBlock = markTempAndRiichiFuritenForPass(
+            workingAfterBlock,
+            [other],
+            action.tileId,
+            false
+          );
+        }
+        continue;
       }
+
+      pendingSeats.push(other);
     }
 
     events.push({
@@ -2081,7 +2132,7 @@ function stepDiscardPhase(
     if (pendingSeats.length === 0) {
       return {
         ok: true,
-        state: advanceAfterNoCall(working, seat, action.riichi, seat, action, events),
+        state: advanceAfterNoCall(workingAfterBlock, seat, action.riichi, seat, action, events),
         events,
       };
     }
@@ -2089,7 +2140,7 @@ function stepDiscardPhase(
     return {
       ok: true,
       state: {
-        ...working,
+        ...workingAfterBlock,
         phase: {
           type: 'call_response',
           fromSeat: seat,
@@ -2098,7 +2149,7 @@ function stepDiscardPhase(
           pendingSeats,
           responses: {},
         },
-        actionLog: [...working.actionLog, { seat, action }],
+        actionLog: [...workingAfterBlock.actionLog, { seat, action }],
       },
       events,
     };
@@ -2475,6 +2526,76 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
 
   const turnSeat = state.phase.type === 'discard' ? state.phase.turnSeat : null;
 
+  const myPlan = requireCharacterPlan(mySeatState.ability.characterId, catalog);
+  const grantedObs = getGrantedObservationKinds({
+    plan: myPlan,
+    abilityEnabled,
+    context: buildNormalDrawContextForSeat(state, seat, seat, state.wall),
+  });
+
+  let abilityObservation: SeatObservation['abilityObservation'];
+  if (grantedObs.size > 0) {
+    const obsData: {
+      tenpaiSeats?: SeatIndex[];
+      dangerTileKindsBySeat?: Array<{ seat: SeatIndex; dangerousKinds: TileKind[] }>;
+      opponentHandSuits?: Array<{
+        seat: SeatIndex;
+        counts: { m: number; p: number; s: number; z: number };
+      }>;
+    } = {};
+
+    if (grantedObs.has('tenpaiSeats')) {
+      const tenpaiSeats: SeatIndex[] = [];
+      for (const s of [0, 1, 2, 3] as const) {
+        if (s === seat) continue;
+        if (getSeatWaits(state.seats[s]).length > 0) {
+          tenpaiSeats.push(s);
+        }
+      }
+      obsData.tenpaiSeats = tenpaiSeats;
+    }
+
+    if (grantedObs.has('dangerTileKinds')) {
+      const dangerTileKindsBySeat: Array<{ seat: SeatIndex; dangerousKinds: TileKind[] }> = [];
+      for (const s of [0, 1, 2, 3] as const) {
+        if (s === seat) continue;
+        const opp = state.seats[s];
+        const waits = getSeatWaits(opp);
+        if (waits.length === 0) continue;
+        // Exact legal ron evaluation (checks yaku and furiten!)
+        const oppFuriten = getFuritenStatus(opp);
+        if (oppFuriten.isFuriten) continue;
+        const ctx = buildWinContext(state, s, { isTsumo: false });
+        const dangerousKinds = waits.filter((k) => {
+          const sampleId = k * 4;
+          return evaluateWinningHand(opp.hand, opp.melds, sampleId, ctx) !== null;
+        });
+        if (dangerousKinds.length > 0) {
+          dangerTileKindsBySeat.push({ seat: s, dangerousKinds });
+        }
+      }
+      obsData.dangerTileKindsBySeat = dangerTileKindsBySeat;
+    }
+
+    if (grantedObs.has('opponentHandSuits')) {
+      const opponentHandSuits: Array<{
+        seat: SeatIndex;
+        counts: { m: number; p: number; s: number; z: number };
+      }> = [];
+      for (const s of [0, 1, 2, 3] as const) {
+        if (s === seat) continue;
+        const counts = { m: 0, p: 0, s: 0, z: 0 };
+        for (const id of state.seats[s].hand) {
+          counts[kindToSuit(tileIdToKind(id))] += 1;
+        }
+        opponentHandSuits.push({ seat: s, counts });
+      }
+      obsData.opponentHandSuits = opponentHandSuits;
+    }
+
+    abilityObservation = obsData;
+  }
+
   return {
     mySeat: seat,
     myHand: mySeatState.hand,
@@ -2495,6 +2616,7 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
     fromSeat,
     legalActions: getLegalActions(state, seat),
     furiten: getFuritenStatus(mySeatState),
+    ...(abilityObservation !== undefined ? { abilityObservation } : {}),
     roundResult: state.phase.type === 'round_result' ? state.phase.result : null,
     matchResult: state.phase.type === 'match_result' ? state.phase.result : null,
   };
