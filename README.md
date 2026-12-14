@@ -20,6 +20,7 @@ npm run balance        # 헤드리스 일반전/능력전 밸런스 비교 실�
 - [게임 기획과 일반전](docs/game-design.md) · 규칙과 한국어 화면
 - [P0 확정 규칙 및 판정 예시](docs/rules-spec.md) · 미정 항목 확정안과 정산 예시
 - [능력전과 캐릭터](docs/abilities.md) · 같은 배패에서 갈리는 선택
+- [43명 능력 확장 설계](docs/ability-expansion/README.md) · 캐릭터 참조, 외부 레시피 엔진, 단계별 구현 이슈와 검증
 - [엔진 설계와 검증](docs/engineering.md) · CPU, 패보, 확률과 밸런스
 - [밸런스 비교 리포트](docs/balance-report.md) · 헤드리스 48대국 비교 결과
 - [개발 순서와 완료 기준](docs/roadmap.md)
