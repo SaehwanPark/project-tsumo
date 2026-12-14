@@ -1,3 +1,10 @@
+import {
+  applyAbilityNormalDraw,
+  CHARACTERS,
+  createInitialSeatAbility,
+  getAbilityTargetKinds,
+  type CharacterId,
+} from './abilities';
 import { decomposeWinningHand } from './hand-decompose';
 import type {
   DiscardEntry,
@@ -57,7 +64,12 @@ function makeAllTileIds(): TileId[] {
   return ids;
 }
 
-function createInitialSeatState(seat: SeatIndex, score: number, hand: TileId[]): SeatState {
+function createInitialSeatState(
+  seat: SeatIndex,
+  score: number,
+  hand: TileId[],
+  characterId: CharacterId
+): SeatState {
   return {
     seat,
     score,
@@ -72,6 +84,7 @@ function createInitialSeatState(seat: SeatIndex, score: number, hand: TileId[]):
     furitenRiichi: false,
     pao: { daisangen: null, daisuushii: null },
     firstTurnPassed: false,
+    ability: createInitialSeatAbility(characterId),
   };
 }
 
@@ -88,6 +101,7 @@ function setupRound(
     | 'initialDealerSeat'
     | 'shuffleRng'
     | 'abilityRng'
+    | 'abilityLogs'
     | 'actionLog'
     | 'roundHistory'
   >,
@@ -113,11 +127,12 @@ function setupRound(
   const dealerHand = [...(hands[base.dealerSeat] ?? []), firstDraw];
   hands[base.dealerSeat] = dealerHand;
 
+  const chars = base.config.characters ?? ['none', 'none', 'none', 'none'];
   const seats: [SeatState, SeatState, SeatState, SeatState] = [
-    createInitialSeatState(0, scores[0], hands[0]),
-    createInitialSeatState(1, scores[1], hands[1]),
-    createInitialSeatState(2, scores[2], hands[2]),
-    createInitialSeatState(3, scores[3], hands[3]),
+    createInitialSeatState(0, scores[0], hands[0], chars[0]),
+    createInitialSeatState(1, scores[1], hands[1], chars[1]),
+    createInitialSeatState(2, scores[2], hands[2], chars[2]),
+    createInitialSeatState(3, scores[3], hands[3], chars[3]),
   ];
 
   return {
@@ -137,6 +152,7 @@ function setupRound(
     turnCount: 0,
     kanCount: 0,
     anyCallsMade: false,
+    firstRiichiSeat: null,
     shuffleRng: nextShuffleRng,
     currentRoundActionStart: base.actionLog.length,
   };
@@ -158,6 +174,7 @@ export function createMatch(config: MatchConfig): MatchState {
       initialDealerSeat: 0,
       shuffleRng,
       abilityRng,
+      abilityLogs: [],
       actionLog: [],
       roundHistory: [],
     },
@@ -343,6 +360,19 @@ function getDiscardLegalActions(state: MatchState, seat: SeatIndex): PlayerActio
   // Kyuushu
   if (canKyuushu(state, seatState, drawnId)) {
     actions.push({ type: 'kyuushu' });
+  }
+
+  // Painter suit declaration (before any of first 3 discards, not in riichi, once per round)
+  if (
+    state.config.abilityEnabled === true &&
+    seatState.ability.characterId === 'painter' &&
+    !seatState.ability.declaredThisRound &&
+    !seatState.isRiichi &&
+    seatState.discards.length < 3
+  ) {
+    actions.push({ type: 'declare_suit', suit: 'm' });
+    actions.push({ type: 'declare_suit', suit: 'p' });
+    actions.push({ type: 'declare_suit', suit: 's' });
   }
 
   // Ankan & Kakan
@@ -583,6 +613,8 @@ function actionsEqual(a: PlayerAction, b: PlayerAction): boolean {
   switch (a.type) {
     case 'discard':
       return b.type === 'discard' && a.tileId === b.tileId && a.riichi === b.riichi;
+    case 'declare_suit':
+      return b.type === 'declare_suit' && a.suit === b.suit;
     case 'ankan':
       return b.type === 'ankan' && a.kind === b.kind;
     case 'kakan':
@@ -762,7 +794,10 @@ function drawNextTileAndEnterDiscard(
 ): MatchState {
   let newWall = [...state.wall];
   let newDeadWall = [...state.deadWall];
+  let nextAbilityRng = state.abilityRng;
+  let nextAbilityLogs = state.abilityLogs;
   let drawnTileId: TileId | undefined;
+  let seatAbilityUpdate: SeatState['ability'] | null = null;
 
   if (fromDeadWall) {
     drawnTileId = newDeadWall[10];
@@ -772,6 +807,62 @@ function drawNextTileAndEnterDiscard(
     }
     newDeadWall = [...newDeadWall.slice(0, 10), ...newDeadWall.slice(11), repl];
   } else {
+    const targetSeat = state.seats[seat];
+    const abilityEnabled = state.config.abilityEnabled === true;
+    const charId = targetSeat.ability.characterId;
+
+    if (abilityEnabled && charId !== 'none') {
+      const firstDoraId = state.deadWall[0];
+      const firstRiichiDiscards =
+        state.firstRiichiSeat !== null
+          ? state.seats[state.firstRiichiSeat].discards.map((d) => d.tileId)
+          : null;
+      const targetKinds = getAbilityTargetKinds({
+        characterId: charId,
+        isMenzen: isMenzen(targetSeat),
+        firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
+        declaredSuit: targetSeat.ability.declaredSuit,
+        remainingCharges: targetSeat.ability.remainingCharges,
+        hand: targetSeat.hand,
+        firstRiichiDiscards,
+      });
+
+      const res = applyAbilityNormalDraw({
+        wall: newWall,
+        characterId: charId,
+        abilityEnabled,
+        targetKinds,
+        prng: nextAbilityRng,
+      });
+      newWall = res.nextWall;
+      nextAbilityRng = res.nextPrng;
+
+      if (res.targeted) {
+        nextAbilityLogs = [
+          ...nextAbilityLogs,
+          {
+            seat,
+            characterId: charId,
+            roundIndex: state.roundHistory.length,
+            targeted: res.targeted,
+            hit: res.hit,
+            swapped: res.swapped,
+          },
+        ];
+      }
+
+      if (
+        charId === 'painter' &&
+        targetSeat.ability.remainingCharges !== null &&
+        targetSeat.ability.remainingCharges > 0
+      ) {
+        seatAbilityUpdate = {
+          ...targetSeat.ability,
+          remainingCharges: targetSeat.ability.remainingCharges - 1,
+        };
+      }
+    }
+
     drawnTileId = newWall[0];
     newWall = newWall.slice(1);
     if (drawnTileId === undefined) {
@@ -779,9 +870,14 @@ function drawNextTileAndEnterDiscard(
     }
   }
 
-  const targetSeat = state.seats[seat];
   const updatedSeats = state.seats.map((s, idx) =>
-    idx === seat ? { ...s, hand: sortTileIds([...s.hand, drawnTileId]) } : s
+    idx === seat
+      ? {
+          ...s,
+          hand: sortTileIds([...s.hand, drawnTileId]),
+          ability: seatAbilityUpdate ?? s.ability,
+        }
+      : s
   ) as [SeatState, SeatState, SeatState, SeatState];
 
   void pendingKandoraAfter;
@@ -791,6 +887,8 @@ function drawNextTileAndEnterDiscard(
     wall: newWall,
     deadWall: newDeadWall,
     seats: updatedSeats,
+    abilityRng: nextAbilityRng,
+    abilityLogs: nextAbilityLogs,
     phase: {
       type: 'discard',
       turnSeat: seat,
@@ -928,6 +1026,7 @@ function advanceAfterNoCall(
     working = {
       ...working,
       kyoutaku: working.kyoutaku + 1,
+      firstRiichiSeat: working.firstRiichiSeat ?? fromSeat,
       seats: updatedSeats,
     };
     events.push({ type: 'riichi_accepted', seat: fromSeat, message: '리치가 성립했습니다.' });
@@ -1139,7 +1238,12 @@ function executeCallMeld(
           }
         : st
     ) as [SeatState, SeatState, SeatState, SeatState];
-    working = { ...working, kyoutaku: working.kyoutaku + 1, seats: updated };
+    working = {
+      ...working,
+      kyoutaku: working.kyoutaku + 1,
+      firstRiichiSeat: working.firstRiichiSeat ?? fromSeat,
+      seats: updated,
+    };
   }
 
   const caller = working.seats[callerSeat];
@@ -1360,6 +1464,37 @@ function stepDiscardPhase(
         action,
         events
       ),
+      events,
+    };
+  }
+
+  if (action.type === 'declare_suit') {
+    const updatedSeats = state.seats.map((st, idx) =>
+      idx === seat
+        ? {
+            ...st,
+            ability: {
+              ...st.ability,
+              declaredSuit: action.suit,
+              remainingCharges: CHARACTERS.painter.maxCharges,
+              declaredThisRound: true,
+            },
+          }
+        : st
+    ) as [SeatState, SeatState, SeatState, SeatState];
+    const suitLabel = action.suit === 'm' ? '만수' : action.suit === 'p' ? '통수' : '삭수';
+    events.push({
+      type: 'declare_suit',
+      seat,
+      message: `염색가: ${suitLabel} 선언`,
+    });
+    return {
+      ok: true,
+      state: {
+        ...state,
+        seats: updatedSeats,
+        actionLog: [...state.actionLog, { seat, action }],
+      },
       events,
     };
   }
@@ -1865,6 +2000,7 @@ function stepRoundResultPhase(
       initialDealerSeat: state.initialDealerSeat,
       shuffleRng: state.shuffleRng,
       abilityRng: state.abilityRng,
+      abilityLogs: state.abilityLogs,
       actionLog,
       roundHistory: state.roundHistory,
     },
@@ -1912,6 +2048,9 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
     isRiichi: s.isRiichi,
     isDoubleRiichi: s.isDoubleRiichi,
     isDealer: s.seat === state.dealerSeat,
+    characterId: s.ability.characterId,
+    declaredSuit: s.ability.declaredSuit,
+    remainingCharges: s.ability.remainingCharges,
   })) as [
     PublicSeatObservation,
     PublicSeatObservation,
@@ -1943,6 +2082,8 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
     myHand: mySeatState.hand,
     drawnTileId,
     mode: state.config.mode,
+    abilityEnabled: state.config.abilityEnabled === true,
+    firstRiichiSeat: state.firstRiichiSeat,
     roundWind: state.roundWind,
     roundNumber: state.roundNumber,
     honba: state.honba,

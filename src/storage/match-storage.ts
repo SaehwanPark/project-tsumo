@@ -1,4 +1,6 @@
-import type { MatchConfig, PlayerAction, PrngState, SeatIndex } from '../engine';
+import type { CharacterId, MatchConfig, PlayerAction, PrngState, SeatIndex } from '../engine';
+
+const VALID_CHARACTERS = new Set<CharacterId>(['none', 'collector', 'painter', 'twins', 'sentinel']);
 
 export interface SavedMatchRecord {
   readonly config: MatchConfig;
@@ -27,6 +29,21 @@ function parseSavedMatch(raw: unknown): SavedMatchRecord | null {
   if (typeof seed !== 'number' || (mode !== 'east' && mode !== 'hanchan')) {
     return null;
   }
+  const abilityEnabled = raw.config.abilityEnabled === true;
+  let characters: readonly [CharacterId, CharacterId, CharacterId, CharacterId] | undefined;
+  if (Array.isArray(raw.config.characters) && raw.config.characters.length === 4) {
+    const valid = raw.config.characters.every(
+      (c): c is CharacterId => typeof c === 'string' && VALID_CHARACTERS.has(c as CharacterId)
+    );
+    if (valid) {
+      characters = [
+        raw.config.characters[0] as CharacterId,
+        raw.config.characters[1] as CharacterId,
+        raw.config.characters[2] as CharacterId,
+        raw.config.characters[3] as CharacterId,
+      ];
+    }
+  }
   const prngState = raw.cpuPrng.state;
   if (typeof prngState !== 'number') {
     return null;
@@ -43,7 +60,12 @@ function parseSavedMatch(raw: unknown): SavedMatchRecord | null {
     });
   }
   return {
-    config: { seed, mode },
+    config: {
+      seed,
+      mode,
+      abilityEnabled,
+      ...(characters ? { characters } : {}),
+    },
     actionLog,
     cpuPrng: { state: prngState },
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '',

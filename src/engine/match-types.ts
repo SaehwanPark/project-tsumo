@@ -1,8 +1,10 @@
+import type { AbilityDrawLog, CharacterId, SeatAbilityState } from './abilities';
 import type { PrngState } from './rng';
 import type {
   HandScoreResult,
   Meld,
   SeatIndex,
+  Suit,
   TileId,
   TileKind,
   Wind,
@@ -36,10 +38,12 @@ export interface SeatState {
   readonly furitenRiichi: boolean;
   readonly pao: PaoState;
   readonly firstTurnPassed: boolean;
+  readonly ability: SeatAbilityState;
 }
 
 export type PlayerAction =
   | { readonly type: 'discard'; readonly tileId: TileId; readonly riichi: boolean }
+  | { readonly type: 'declare_suit'; readonly suit: Exclude<Suit, 'z'> }
   | { readonly type: 'tsumo' }
   | { readonly type: 'kyuushu' }
   | { readonly type: 'ankan'; readonly kind: TileKind }
@@ -165,6 +169,8 @@ export interface RoundRecord {
 export interface MatchConfig {
   readonly seed: number;
   readonly mode: MatchMode;
+  readonly abilityEnabled?: boolean;
+  readonly characters?: readonly [CharacterId, CharacterId, CharacterId, CharacterId];
 }
 
 export interface MatchState {
@@ -185,8 +191,10 @@ export interface MatchState {
   readonly turnCount: number;
   readonly kanCount: number;
   readonly anyCallsMade: boolean;
+  readonly firstRiichiSeat: SeatIndex | null;
   readonly shuffleRng: PrngState;
   readonly abilityRng: PrngState;
+  readonly abilityLogs: readonly AbilityDrawLog[];
   readonly actionLog: readonly RecordedAction[];
   readonly roundHistory: readonly RoundRecord[];
   readonly currentRoundActionStart: number;
@@ -225,6 +233,9 @@ export interface PublicSeatObservation {
   readonly isRiichi: boolean;
   readonly isDoubleRiichi: boolean;
   readonly isDealer: boolean;
+  readonly characterId: CharacterId;
+  readonly declaredSuit: Exclude<Suit, 'z'> | null;
+  readonly remainingCharges: number | null;
 }
 
 export interface SeatObservation {
@@ -232,6 +243,8 @@ export interface SeatObservation {
   readonly myHand: readonly TileId[];
   readonly drawnTileId: TileId | null;
   readonly mode: MatchMode;
+  readonly abilityEnabled: boolean;
+  readonly firstRiichiSeat: SeatIndex | null;
   readonly roundWind: Wind;
   readonly roundNumber: number;
   readonly honba: number;

@@ -4,6 +4,7 @@ import { TileView } from './components/TileView';
 import { chooseCpuAction } from './cpu/cpu';
 import {
   calculateShanten,
+  CHARACTERS,
   createMatch,
   createPrng,
   doraFromIndicator,
@@ -15,6 +16,7 @@ import {
   tileIdToLabel,
   tileKindToLabel,
   windToLabelKo,
+  type CharacterId,
   type MatchMode,
   type MatchState,
   type PlayerAction,
@@ -35,8 +37,30 @@ function formatRoundTitle(wind: MatchState['roundWind'], num: number): string {
   return `${windToLabelKo(wind)} ${num + 1}국`;
 }
 
+const ABILITY_CHARS: readonly CharacterId[] = ['collector', 'painter', 'twins', 'sentinel'];
+
+function formatSuitKo(suit: 'm' | 'p' | 's'): string {
+  return suit === 'm' ? '만수' : suit === 'p' ? '통수' : '삭수';
+}
+
+function formatPublicAbility(
+  charId: CharacterId,
+  declaredSuit: 'm' | 'p' | 's' | null,
+  remainingCharges: number | null
+): string {
+  const name = CHARACTERS[charId].name;
+  if (charId === 'painter' && declaredSuit !== null) {
+    return `${name} · ${formatSuitKo(declaredSuit)}(${remainingCharges ?? 0}회)`;
+  }
+  return name;
+}
+
 export function App(): ReactElement {
   const [mode, setMode] = useState<MatchMode>('east');
+  const [abilityEnabled, setAbilityEnabled] = useState(false);
+  const [characters, setCharacters] = useState<
+    readonly [CharacterId, CharacterId, CharacterId, CharacterId]
+  >(['collector', 'painter', 'twins', 'sentinel']);
   const [matchState, setMatchState] = useState<MatchState | null>(null);
   const [cpuPrng, setCpuPrng] = useState<PrngState>(() => createPrng(12345));
   const [savedRecord, setSavedRecord] = useState<SavedMatchRecord | null>(() =>
@@ -53,9 +77,19 @@ export function App(): ReactElement {
   const [riichiAutoToggle, setRiichiAutoToggle] = useState(false);
   const [autoSort, setAutoSort] = useState(true);
 
-  const startNewMatch = useCallback((selectedMode: MatchMode) => {
-    const seed = Math.floor(Date.now() % 1000000000) || 20261213;
-    const fresh = createMatch({ seed, mode: selectedMode });
+  const startNewMatch = useCallback(
+    (
+      selectedMode: MatchMode,
+      withAbility: boolean,
+      selectedChars: readonly [CharacterId, CharacterId, CharacterId, CharacterId]
+    ) => {
+      const seed = Math.floor(Date.now() % 1000000000) || 20261213;
+      const fresh = createMatch({
+        seed,
+        mode: selectedMode,
+        abilityEnabled: withAbility,
+        characters: withAbility ? selectedChars : ['none', 'none', 'none', 'none'],
+      });
     const freshCpuPrng = createPrng((seed ^ 0x517cc1b7) >>> 0);
     setMatchState(fresh);
     setCpuPrng(freshCpuPrng);
@@ -76,6 +110,10 @@ export function App(): ReactElement {
     const replayed = replayMatch(savedRecord.config, savedRecord.actionLog);
     if (replayed.ok) {
       setMode(savedRecord.config.mode);
+      setAbilityEnabled(savedRecord.config.abilityEnabled === true);
+      if (savedRecord.config.characters) {
+        setCharacters(savedRecord.config.characters);
+      }
       setMatchState(replayed.state);
       setCpuPrng(savedRecord.cpuPrng);
       setShowReplay(false);
@@ -296,6 +334,50 @@ export function App(): ReactElement {
           </p>
 
           <div className="option-group">
+            <span className="option-label">대전 방식</span>
+            <div className="mode-buttons">
+              <button
+                type="button"
+                className={`btn ${!abilityEnabled ? 'btn-primary' : ''}`}
+                onClick={() => setAbilityEnabled(false)}
+              >
+                일반전 (기본)
+              </button>
+              <button
+                type="button"
+                className={`btn ${abilityEnabled ? 'btn-primary' : ''}`}
+                onClick={() => setAbilityEnabled(true)}
+              >
+                능력전
+              </button>
+            </div>
+          </div>
+
+          {abilityEnabled && (
+            <div className="option-group">
+              <span className="option-label">내 캐릭터 선택 (중복 가능)</span>
+              <div className="mode-buttons" style={{ marginBottom: 10 }}>
+                {ABILITY_CHARS.map((cid) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    className={`btn ${characters[0] === cid ? 'btn-primary' : ''}`}
+                    onClick={() =>
+                      setCharacters([cid, characters[1], characters[2], characters[3]])
+                    }
+                  >
+                    {CHARACTERS[cid].name}
+                  </button>
+                ))}
+              </div>
+              <p className="start-subtitle" style={{ marginBottom: 8, fontSize: '0.86rem' }}>
+                <strong>{CHARACTERS[characters[0]].name}:</strong>{' '}
+                {CHARACTERS[characters[0]].summary}
+              </p>
+            </div>
+          )}
+
+          <div className="option-group">
             <span className="option-label">대국 길이</span>
             <div className="mode-buttons">
               <button
@@ -319,7 +401,7 @@ export function App(): ReactElement {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => startNewMatch(mode)}
+              onClick={() => startNewMatch(mode, abilityEnabled, characters)}
             >
               대국 시작
             </button>
@@ -348,6 +430,7 @@ export function App(): ReactElement {
       a.type === 'ankan' ||
       a.type === 'kakan' ||
       a.type === 'kyuushu' ||
+      a.type === 'declare_suit' ||
       a.type === 'pass'
   );
 
@@ -357,7 +440,9 @@ export function App(): ReactElement {
   return (
     <div className="app-shell">
       <header className="top-bar">
-        <span className="brand-title">프로젝트: 쯔모 · 일반전</span>
+        <span className="brand-title">
+          프로젝트: 쯔모 · {obs.abilityEnabled ? '능력전' : '일반전'}
+        </span>
         <div className="toolbar-controls">
           <button
             type="button"
@@ -431,6 +516,15 @@ export function App(): ReactElement {
                     <strong>{SEAT_NAMES[seatIdx]}</strong>
                     {seat.isDealer && <span className="badge badge-dealer">친</span>}
                     {seat.isRiichi && <span className="badge badge-riichi">리치</span>}
+                    {obs.abilityEnabled && seat.characterId !== 'none' && (
+                      <span className="badge badge-ability" title={CHARACTERS[seat.characterId].summary}>
+                        {formatPublicAbility(
+                          seat.characterId,
+                          seat.declaredSuit,
+                          seat.remainingCharges
+                        )}
+                      </span>
+                    )}
                   </div>
                   <strong>{seat.score.toLocaleString()}점</strong>
                 </div>
@@ -507,6 +601,18 @@ export function App(): ReactElement {
               <strong>나</strong>
               {obs.seats[0].isDealer && <span className="badge badge-dealer">친</span>}
               {obs.seats[0].isRiichi && <span className="badge badge-riichi">리치</span>}
+              {obs.abilityEnabled && obs.seats[0].characterId !== 'none' && (
+                <span
+                  className="badge badge-ability"
+                  title={CHARACTERS[obs.seats[0].characterId].summary}
+                >
+                  {formatPublicAbility(
+                    obs.seats[0].characterId,
+                    obs.seats[0].declaredSuit,
+                    obs.seats[0].remainingCharges
+                  )}
+                </span>
+              )}
               {currentWaits.length > 0 && (
                 <span className="badge">
                   대기: {currentWaits.map(tileKindToLabel).join(' · ')}
@@ -665,6 +771,9 @@ export function App(): ReactElement {
                 label = `가깡 (${tileIdToLabel(act.tileId)})`;
               } else if (act.type === 'kyuushu') {
                 label = '구종구패 유국';
+              } else if (act.type === 'declare_suit') {
+                label = `${formatSuitKo(act.suit)} 선언`;
+                cls = 'btn btn-primary';
               } else if (act.type === 'pass') {
                 label = '넘기기';
               }
@@ -851,11 +960,43 @@ export function App(): ReactElement {
                 ))}
               </tbody>
             </table>
+            {obs.abilityEnabled && matchState.abilityLogs.length > 0 && (
+              <div style={{ margin: '12px 0' }}>
+                <h3 style={{ marginBottom: 6 }}>능력 발동 복기</h3>
+                <table className="score-table">
+                  <thead>
+                    <tr>
+                      <th>좌석</th>
+                      <th>캐릭터</th>
+                      <th>대상 쯔모</th>
+                      <th>적중</th>
+                      <th>실제 교환</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {([0, 1, 2, 3] as const).map((sIdx) => {
+                      const logs = matchState.abilityLogs.filter((l) => l.seat === sIdx);
+                      const charId = obs.seats[sIdx].characterId;
+                      return (
+                        <tr key={sIdx}>
+                          <td>{SEAT_NAMES[sIdx]}</td>
+                          <td>{CHARACTERS[charId].name}</td>
+                          <td>{logs.length}회</td>
+                          <td>{logs.filter((l) => l.hit).length}회</td>
+                          <td>{logs.filter((l) => l.swapped).length}회</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="action-bar">
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => startNewMatch(mode)}
+                onClick={() => startNewMatch(mode, abilityEnabled, characters)}
               >
                 새 대국 시작
               </button>

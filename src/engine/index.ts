@@ -5,5 +5,6 @@ export * from './hand-decompose';
 export * from './yaku';
 export * from './scoring';
 export * from './rng';
+export * from './abilities';
 export * from './match-types';
 export * from './match-engine';
