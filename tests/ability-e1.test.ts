@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chooseCpuAction } from '../src/cpu/cpu';
 import {
   calculateShanten,
+  createInitialSeatAbility,
   createMatch,
   createPrng,
   executeBeforeOpeningDeal,
@@ -90,19 +91,7 @@ describe('E1 무능력·상시 보정 캐릭터 11명', () => {
       nonAnkanMeldCount: 0,
       firstRiichiDiscards: null,
       handIndex: 0,
-      seatAbility: {
-        characterId: 'c19_yuu',
-        declaredSuit: null,
-        remainingCharges: null,
-        declaredThisRound: false,
-        awakenedRemainingHands: 0,
-        tabooBroken: false,
-        counterAttackActive: false,
-        postCallBoostCharges: 0,
-        rinshanBoostActive: false,
-        disruptOthersNextDraws: 0,
-        firstRiichiBoostActive: false,
-      },
+      seatAbility: createInitialSeatAbility('c19_yuu'),
       ownerWinningWaits: [],
     });
     // 5통(kind 13)은 기본 종류 집합에 포함되지 않고 includeRedFive로만 적5통(52)을 매칭

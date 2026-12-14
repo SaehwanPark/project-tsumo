@@ -14,11 +14,21 @@ export type AbilityPhase =
 
 export type NormalDrawSubject = 'owner' | 'others' | 'leader';
 
+export type OpeningGoalKind =
+  | 'ittsu_or_kokushi'
+  | 'yakuman_seed'
+  | 'sanshoku'
+  | 'ryuka_high_hand';
+
 export type OpeningDealCondition =
   | 'counterAttackActive'
   | 'tabooIntact'
+  | 'evenRound'
+  | 'isOorasuNotHarvested'
+  | 'teruChainActive'
   | { readonly kind: 'lateHands'; readonly minHandsInclusive: number }
-  | { readonly kind: 'lateHandsByMode'; readonly eastMin: number; readonly hanchanMin: number };
+  | { readonly kind: 'lateHandsByMode'; readonly eastMin: number; readonly hanchanMin: number }
+  | { readonly kind: 'scoreAtMost'; readonly maxScore: number };
 
 export type NormalDrawCondition =
   | { readonly kind: 'menzen' }
@@ -37,7 +47,9 @@ export type NormalDrawCondition =
   | { readonly kind: 'ownerTenpai' }
   | { readonly kind: 'rinshanBoostActive' }
   | { readonly kind: 'liveWallWinningCountAtMost'; readonly maxCount: number }
-  | { readonly kind: 'riichiIppatsuHighValue'; readonly minHan: number };
+  | { readonly kind: 'riichiIppatsuHighValue'; readonly minHan: number }
+  | { readonly kind: 'exactWaitPatternSet'; readonly patternSetId: string }
+  | { readonly kind: 'hasActiveGoal' };
 
 export type TileSelector =
   | { readonly kind: 'dora'; readonly indicators: 'first' | 'allPublic' }
@@ -50,6 +62,8 @@ export type TileSelector =
   | { readonly kind: 'winningDraw' }
   | { readonly kind: 'effectiveOrWinningDraw' }
   | { readonly kind: 'ownerWinningWaits' }
+  | { readonly kind: 'goalDraw'; readonly goal: OpeningGoalKind }
+  | { readonly kind: 'activeGoalDraw' }
   | {
       readonly kind: 'tilePredicate';
       readonly suits?: readonly Suit[];
@@ -61,6 +75,7 @@ export type OpeningDealEffect =
   | {
       readonly kind: 'openingHandQuality';
       readonly candidateHands: number;
+      readonly scaleWithTeruChain?: boolean;
     }
   | {
       readonly kind: 'openingHandPairs';
@@ -70,6 +85,15 @@ export type OpeningDealEffect =
       readonly kind: 'openingHandSuitFocus';
       readonly suit: Suit;
       readonly candidateHands: number;
+    }
+  | {
+      readonly kind: 'openingHandGoal';
+      readonly goal: OpeningGoalKind;
+      readonly candidateHands: number;
+      readonly probability?: number;
+    }
+  | {
+      readonly kind: 'takamiHarvest';
     };
 
 export interface BeforeOpeningDealRule {
@@ -111,7 +135,8 @@ export type AbilityTriggerEvent =
   | 'onDirectDealIn'
   | 'onMeldConfirmed'
   | 'onFirstRiichiConfirmed'
-  | 'onDiscardPublicDoraOrRed';
+  | 'onDiscardPublicDoraOrRed'
+  | 'onFirstDiscard';
 
 export type AbilityTriggerAction =
   | 'setAwakened'
@@ -122,7 +147,9 @@ export type AbilityTriggerAction =
   | 'grantPostCallBoost'
   | 'grantRinshanBoost'
   | 'grantDisruptOthers'
-  | 'setFirstRiichiBoost';
+  | 'setFirstRiichiBoost'
+  | 'recordTakamiSeed'
+  | 'updateTeruChain';
 
 export interface EventTriggerRule {
   readonly ruleId: string;
@@ -154,7 +181,11 @@ export interface BeforeCallResponseRule {
   };
 }
 
-export type ObservationGrantKind = 'tenpaiSeats' | 'dangerTileKinds' | 'opponentHandSuits';
+export type ObservationGrantKind =
+  | 'tenpaiSeats'
+  | 'dangerTileKinds'
+  | 'opponentHandSuits'
+  | 'targetGoal';
 
 export interface ObservationRule {
   readonly ruleId: string;
@@ -210,9 +241,15 @@ export interface CharacterDefinition {
   readonly profiles: readonly AbilityProfile[];
 }
 
+export interface WaitPatternDefinition {
+  readonly name: string;
+  readonly kinds: readonly TileKind[];
+}
+
 export interface AbilityCatalog {
   readonly schemaVersion: 1;
   readonly catalogVersion: string;
+  readonly waitPatternSets?: Readonly<Record<string, readonly WaitPatternDefinition[]>>;
   readonly characters: readonly CharacterDefinition[];
   readonly recipes: readonly AbilityRecipe[];
 }
@@ -241,8 +278,14 @@ export interface CompiledAbilityCatalog {
   readonly catalogVersion: string;
   readonly catalogHash: string;
   readonly rawCatalog: AbilityCatalog;
+  readonly waitPatternSets: Readonly<Record<string, readonly WaitPatternDefinition[]>>;
   readonly characterList: readonly CharacterDefinition[];
   readonly byCharacterId: ReadonlyMap<CharacterId, CompiledAbilityPlan>;
+}
+
+export interface ActiveAbilityGoal {
+  readonly name: string;
+  readonly targetKinds: readonly TileKind[];
 }
 
 export interface SeatAbilityState {
@@ -259,6 +302,13 @@ export interface SeatAbilityState {
   readonly rinshanBoostActive: boolean;
   readonly disruptOthersNextDraws: number;
   readonly firstRiichiBoostActive: boolean;
+  // E4 round/match goal & record state
+  readonly activeGoal: ActiveAbilityGoal | null;
+  readonly teruChainCount: number;
+  readonly teruLastBasePoints: number | null;
+  readonly teruChainBroken: boolean;
+  readonly takamiSeeds: readonly TileKind[];
+  readonly takamiHarvested: boolean;
 }
 
 export interface AbilityDrawLog {
@@ -288,6 +338,8 @@ export interface NormalDrawContext {
   readonly isRiichi?: boolean;
   readonly isIppatsu?: boolean;
   readonly ownerMaxIppatsuHan?: number;
+  readonly structuralWaits?: readonly TileKind[];
+  readonly waitPatternSets?: Readonly<Record<string, readonly WaitPatternDefinition[]>>;
 }
 
 export interface NormalDrawExecutionResult {

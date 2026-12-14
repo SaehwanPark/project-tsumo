@@ -274,6 +274,16 @@ export function chooseCpuAction(
     }
   }
 
+  // Consider abandoning active goal if late wall and still far from tenpai
+  const abandonGoal = actions.find((a) => a.type === 'abandon_goal');
+  if (abandonGoal && obs.remainingWallCount < 18) {
+    const myCounts = countKinds(obs.myHand.map(tileIdToKind));
+    const curShanten = calculateShantenFromCounts(myCounts, obs.seats[obs.mySeat].melds.length);
+    if (curShanten >= 2) {
+      return { action: abandonGoal, nextPrng: prng };
+    }
+  }
+
   // Discard phase
   const discardActions = actions.filter(
     (a): a is Extract<PlayerAction, { type: 'discard' }> => a.type === 'discard'
@@ -319,11 +329,16 @@ export function chooseCpuAction(
     let bestCandidates: Array<Extract<PlayerAction, { type: 'discard' }>> = [];
 
     for (const a of filteredDiscards) {
-      const u = evaluateDiscardUtility(a.tileId, a.riichi, obs, visibleCounts, options);
-      if (u > bestUtility) {
-        bestUtility = u;
+    const u = evaluateDiscardUtility(a.tileId, a.riichi, obs, visibleCounts, options);
+    const goalPenalty =
+      obs.abilityObservation?.targetGoal?.targetKinds.includes(tileIdToKind(a.tileId))
+        ? -25
+        : 0;
+    const adjusted = u + goalPenalty;
+      if (adjusted > bestUtility) {
+        bestUtility = adjusted;
         bestCandidates = [a];
-      } else if (u === bestUtility) {
+      } else if (adjusted === bestUtility) {
         bestCandidates.push(a);
       }
     }

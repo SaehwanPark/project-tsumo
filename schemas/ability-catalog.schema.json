@@ -17,6 +17,35 @@
       "type": "string",
       "minLength": 1
     },
+    "waitPatternSets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kinds"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kinds": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 33
+              }
+            }
+          }
+        }
+      }
+    },
     "characters": {
       "type": "array",
       "items": {
@@ -242,7 +271,10 @@
               {
                 "enum": [
                   "counterAttackActive",
-                  "tabooIntact"
+                  "tabooIntact",
+                  "evenRound",
+                  "isOorasuNotHarvested",
+                  "teruChainActive"
                 ]
               },
               {
@@ -254,7 +286,8 @@
                   "kind": {
                     "enum": [
                       "lateHands",
-                      "lateHandsByMode"
+                      "lateHandsByMode",
+                      "scoreAtMost"
                     ]
                   },
                   "minHandsInclusive": {
@@ -271,6 +304,11 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 32
+                  },
+                  "maxScore": {
+                    "type": "integer",
+                    "minimum": -100000,
+                    "maximum": 200000
                   }
                 }
               }
@@ -281,15 +319,16 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "kind",
-            "candidateHands"
+            "kind"
           ],
           "properties": {
             "kind": {
               "enum": [
                 "openingHandQuality",
                 "openingHandPairs",
-                "openingHandSuitFocus"
+                "openingHandSuitFocus",
+                "openingHandGoal",
+                "takamiHarvest"
               ]
             },
             "suit": {
@@ -300,10 +339,26 @@
                 "z"
               ]
             },
+            "goal": {
+              "enum": [
+                "ittsu_or_kokushi",
+                "yakuman_seed",
+                "sanshoku",
+                "ryuka_high_hand"
+              ]
+            },
             "candidateHands": {
               "type": "integer",
               "minimum": 2,
               "maximum": 16
+            },
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "scaleWithTeruChain": {
+              "type": "boolean"
             }
           }
         }
@@ -360,7 +415,9 @@
                   "ownerTenpai",
                   "rinshanBoostActive",
                   "liveWallWinningCountAtMost",
-                  "riichiIppatsuHighValue"
+                  "riichiIppatsuHighValue",
+                  "exactWaitPatternSet",
+                  "hasActiveGoal"
                 ]
               },
               "maxHandsExclusive": {
@@ -400,6 +457,10 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 13
+              },
+              "patternSetId": {
+                "type": "string",
+                "minLength": 1
               }
             }
           }
@@ -435,6 +496,8 @@
                     "winningDraw",
                     "effectiveOrWinningDraw",
                     "ownerWinningWaits",
+                    "goalDraw",
+                    "activeGoalDraw",
                     "tilePredicate"
                   ]
                 },
@@ -448,6 +511,14 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 4
+                },
+                "goal": {
+                  "enum": [
+                    "ittsu_or_kokushi",
+                    "yakuman_seed",
+                    "sanshoku",
+                    "ryuka_high_hand"
+                  ]
                 },
                 "suits": {
                   "type": "array",
@@ -588,7 +659,8 @@
           "enum": [
             "tenpaiSeats",
             "dangerTileKinds",
-            "opponentHandSuits"
+            "opponentHandSuits",
+            "targetGoal"
           ]
         }
       }
@@ -617,7 +689,8 @@
             "onDirectDealIn",
             "onMeldConfirmed",
             "onFirstRiichiConfirmed",
-            "onDiscardPublicDoraOrRed"
+            "onDiscardPublicDoraOrRed",
+            "onFirstDiscard"
           ]
         },
         "meldKinds": {
@@ -642,7 +715,9 @@
             "grantPostCallBoost",
             "grantRinshanBoost",
             "grantDisruptOthers",
-            "setFirstRiichiBoost"
+            "setFirstRiichiBoost",
+            "recordTakamiSeed",
+            "updateTeruChain"
           ]
         },
         "value": {

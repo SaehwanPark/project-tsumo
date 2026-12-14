@@ -1,6 +1,17 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.12.0-e3",
+  "catalogVersion": "0.13.0-e4",
+  "waitPatternSets": {
+    "arata-pinzu-7": [
+      { "name": "그리크차치", "kinds": [12, 14, 15, 17] },
+      { "name": "빅포", "kinds": [12, 14, 15] },
+      { "name": "워시아웃", "kinds": [9, 10, 12, 15] },
+      { "name": "바켓", "kinds": [10, 12, 13, 15, 16] },
+      { "name": "더블우드", "kinds": [10, 16] },
+      { "name": "타임스토어", "kinds": [13, 15] },
+      { "name": "신시내티", "kinds": [15, 17] }
+    ]
+  },
   "characters": [
     {
       "id": "none",
@@ -743,6 +754,199 @@
           }
         }
       ]
+    },
+    {
+      "id": "c11_kana",
+      "refId": "C11",
+      "name": "이케다 카나",
+      "summary": "소지점이 10,000점 이하일 때 다음 국 배패가 강하게 개선됩니다.",
+      "sourceNote": "원전 보고: 아치가편 10,000점 이하 배패 보정 채택(소급 변경 없음).",
+      "playableInSelector": true,
+      "defaultProfileId": "c11-default",
+      "profiles": [
+        {
+          "profileId": "c11-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-kana-low-score-deal"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c13_yumi",
+      "refId": "C13",
+      "name": "카지키 유미",
+      "summary": "일기통관·국사무쌍 방향의 배패와 쯔모 성향을 가집니다.",
+      "sourceNote": "원전 보고: 일기통관·국사무쌍 성향 프로젝트 프로필(불법 창깡 미허용).",
+      "playableInSelector": true,
+      "defaultProfileId": "c13-default",
+      "profiles": [
+        {
+          "profileId": "c13-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-yumi-ittsu-kokushi"],
+          "cpuPolicy": {
+            "preferredStyle": "menzen",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c15_kaori",
+      "refId": "C15",
+      "name": "세노오 카오리",
+      "summary": "드물게 역만(국사무쌍) 재료 배패 기회가 주어지며 목표를 따르거나 포기할 수 있습니다.",
+      "sourceNote": "원전 보고: 1/16(6.25%) 역만 기회 보고 -> 프로젝트 채택 6.25% 확률 시드.",
+      "playableInSelector": true,
+      "defaultProfileId": "c15-default",
+      "profiles": [
+        {
+          "profileId": "c15-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-kaori-yakuman-chance"],
+          "cpuPolicy": {
+            "preferredStyle": "menzen",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c21_arata",
+      "refId": "C21",
+      "name": "사기모리 아라타",
+      "summary": "7종 통패 특수 대기(그리크차치·빅포 등)와 정확히 일치하면 화료패 쯔모가 크게 강화됩니다.",
+      "sourceNote": "원전 보고: 아치가편 7종 통패 대기 정확 일치 판정(일반 양면 미포함).",
+      "playableInSelector": true,
+      "defaultProfileId": "c21-default",
+      "profiles": [
+        {
+          "profileId": "c21-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-arata-pinzu-patterns"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c23_ryuka",
+      "refId": "C23",
+      "name": "시미즈다니 류카",
+      "summary": "짝수 국마다 고타점 목표 패형과 필요 패를 제시받으며, 목표를 따르거나 포기할 수 있습니다.",
+      "sourceNote": "원전 보고: 아치가편 짝수 국 목표 완성형 제시 및 포기 선택 지원.",
+      "playableInSelector": true,
+      "defaultProfileId": "c23-default",
+      "profiles": [
+        {
+          "profileId": "c23-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-ryuka-even-goal"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c33_teru",
+      "refId": "C33",
+      "name": "미야나가 테루",
+      "summary": "연속 화료 시 손 자체 기본점이 이전보다 높거나 같으면 다음 배패가 강화되고, 위험패를 관측합니다.",
+      "sourceNote": "원전 보고: 아치가편 연속 고타점 화료 연쇄(본장·공탁 제외 기본점 비교, 역만 후 주기 초기화) + 위험패 감지.",
+      "playableInSelector": true,
+      "defaultProfileId": "c33-default",
+      "profiles": [
+        {
+          "profileId": "c33-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-teru-chain-and-danger"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "avoidDangerWhenObserved": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c35_takami",
+      "refId": "C35",
+      "name": "시부야 타카미",
+      "summary": "각 국의 첫 버림패 종류를 씨앗으로 기록해 오라스 배패에 실제 패로 수확합니다.",
+      "sourceNote": "원전 보고: 아치가편 첫 버림패 종류 기록, 오라스 1회 수확 소비(과거 실물 패 ID 미복제).",
+      "playableInSelector": true,
+      "defaultProfileId": "c35-default",
+      "profiles": [
+        {
+          "profileId": "c35-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-takami-seed-harvest"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c41_harue",
+      "refId": "C41",
+      "name": "아카도 하루에",
+      "summary": "삼색동순을 노리기 좋은 배패와 쯔모 보정을 받습니다.",
+      "sourceNote": "원전 보고: 아치가편 삼색 성향 + 빠른 배패·쯔모.",
+      "playableInSelector": true,
+      "defaultProfileId": "c41-default",
+      "profiles": [
+        {
+          "profileId": "c41-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e4-harue-sanshoku"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
     }
   ],
   "recipes": [
@@ -1339,6 +1543,213 @@
             "kind": "blockCallResponses",
             "applyFuritenOnBlockedRon": true,
             "respectedImmunityFlag": "immuneToResponseBlock"
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-kana-low-score-deal",
+      "rules": [
+        {
+          "ruleId": "kana-low-score-opening",
+          "phase": "beforeOpeningDeal",
+          "when": [{ "kind": "scoreAtMost", "maxScore": 10000 }],
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 6
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-yumi-ittsu-kokushi",
+      "rules": [
+        {
+          "ruleId": "yumi-opening-goal",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandGoal",
+            "goal": "ittsu_or_kokushi",
+            "candidateHands": 5
+          }
+        },
+        {
+          "ruleId": "yumi-goal-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "goalDraw", "goal": "ittsu_or_kokushi" },
+            "probability": 0.55,
+            "extraCandidates": 1
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-kaori-yakuman-chance",
+      "rules": [
+        {
+          "ruleId": "kaori-rare-yakuman-seed",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandGoal",
+            "goal": "yakuman_seed",
+            "candidateHands": 8,
+            "probability": 0.0625
+          }
+        },
+        {
+          "ruleId": "kaori-observe-goal",
+          "phase": "observation",
+          "when": [{ "kind": "hasActiveGoal" }],
+          "grant": "targetGoal"
+        },
+        {
+          "ruleId": "kaori-active-goal-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "hasActiveGoal" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "activeGoalDraw" },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-arata-pinzu-patterns",
+      "rules": [
+        {
+          "ruleId": "arata-pinzu-opening",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandSuitFocus",
+            "suit": "p",
+            "candidateHands": 4
+          }
+        },
+        {
+          "ruleId": "arata-exact-pattern-win",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "exactWaitPatternSet", "patternSetId": "arata-pinzu-7" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "winningDraw" },
+            "probability": 0.85,
+            "extraCandidates": 3
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-ryuka-even-goal",
+      "rules": [
+        {
+          "ruleId": "ryuka-even-round-goal",
+          "phase": "beforeOpeningDeal",
+          "when": ["evenRound"],
+          "effect": {
+            "kind": "openingHandGoal",
+            "goal": "ryuka_high_hand",
+            "candidateHands": 5
+          }
+        },
+        {
+          "ruleId": "ryuka-observe-goal",
+          "phase": "observation",
+          "when": [{ "kind": "hasActiveGoal" }],
+          "grant": "targetGoal"
+        },
+        {
+          "ruleId": "ryuka-goal-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "hasActiveGoal" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "activeGoalDraw" },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-teru-chain-and-danger",
+      "rules": [
+        {
+          "ruleId": "teru-update-chain",
+          "phase": "eventTrigger",
+          "event": "onSelfWin",
+          "action": "updateTeruChain"
+        },
+        {
+          "ruleId": "teru-chain-opening",
+          "phase": "beforeOpeningDeal",
+          "when": ["teruChainActive"],
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 3,
+            "scaleWithTeruChain": true
+          }
+        },
+        {
+          "ruleId": "teru-observe-danger",
+          "phase": "observation",
+          "when": [],
+          "grant": "dangerTileKinds"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-takami-seed-harvest",
+      "rules": [
+        {
+          "ruleId": "takami-record-first-discard",
+          "phase": "eventTrigger",
+          "event": "onFirstDiscard",
+          "action": "recordTakamiSeed"
+        },
+        {
+          "ruleId": "takami-oorasu-harvest",
+          "phase": "beforeOpeningDeal",
+          "when": ["isOorasuNotHarvested"],
+          "effect": {
+            "kind": "takamiHarvest"
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e4-harue-sanshoku",
+      "rules": [
+        {
+          "ruleId": "harue-opening-sanshoku",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandGoal",
+            "goal": "sanshoku",
+            "candidateHands": 5
+          }
+        },
+        {
+          "ruleId": "harue-sanshoku-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "goalDraw", "goal": "sanshoku" },
+            "probability": 0.65,
+            "extraCandidates": 2
           }
         }
       ]
