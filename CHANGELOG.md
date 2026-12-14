@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.9.1 (2026-12-14)
+- 능력 확장 E0 기반 이관: 외부 능력 카탈로그(`src/data/ability-catalog.json`)·단일 출처 스키마 검증 및 JSON Schema(`schemas/ability-catalog.schema.json`)·단계별 레시피 실행기(`src/engine/abilities/`) 도입, 기존 네 능력(수집가·염색가·쌍둥이·파수꾼) 동일성 보존 이관, CPU 정책·저장 카탈로그 스냅샷·UI 카탈로그 연동 및 헤드리스 플레이 CLI(`src/engine/play-session.ts`, `scripts/play-cli.ts`) 추가 (#24)
+
 ## 0.9.0 (2026-12-14)
 - 부로 미리보기·반응형 화면 채움·입체 패산 및 부로 각도 개선: 치·퐁·깡 선택 시 3~4패 조합 카드 미리보기(`src/components/MeldView.tsx`), 뷰포트 크기에 맞춰 영역을 채우는 유동 레이아웃(`100dvh`·`clamp()`), 상하·좌우 입체 2단 패산 및 왕패 도라 매립, 우는 패 90° 회전·가깡 적층·안깡 뒷면 표현 개선 (#12)
 

@@ -1,9 +1,14 @@
 import {
-  applyAbilityNormalDraw,
-  CHARACTERS,
+  applyDeclareSuitWithPlan,
+  canDeclareSuitWithPlan,
   createInitialSeatAbility,
-  getAbilityTargetKinds,
+  executeBeforeNormalDraw,
+  getCharacterPlan,
+  getDefaultCatalog,
+  parseAndCompileCatalog,
+  requireCharacterPlan,
   type CharacterId,
+  type CompiledAbilityCatalog,
 } from './abilities';
 import { decomposeWinningHand } from './hand-decompose';
 import type {
@@ -92,6 +97,9 @@ function setupRound(
   base: Pick<
     MatchState,
     | 'engineVersion'
+    | 'catalogVersion'
+    | 'catalogHash'
+    | 'catalogSnapshot'
     | 'config'
     | 'roundWind'
     | 'roundNumber'
@@ -158,13 +166,63 @@ function setupRound(
   };
 }
 
+function resolveMatchCatalog(
+  config: MatchConfig
+): { readonly ok: true; readonly catalog: CompiledAbilityCatalog } | { readonly ok: false; readonly reason: string } {
+  const defaultCatalog = getDefaultCatalog();
+  let catalog: CompiledAbilityCatalog = defaultCatalog;
+
+  if (config.catalogSnapshot !== undefined) {
+    const parsed = parseAndCompileCatalog(config.catalogSnapshot);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        reason: `지원하지 않거나 손상된 능력 카탈로그입니다: ${parsed.errors[0] ?? '검증 실패'}`,
+      };
+    }
+    catalog = parsed.catalog;
+  }
+
+  const chars = config.characters ?? ['none', 'none', 'none', 'none'];
+  for (const charId of chars) {
+    if (!catalog.byCharacterId.has(charId)) {
+      return {
+        ok: false,
+        reason: `카탈로그(${catalog.catalogVersion})에 존재하지 않는 캐릭터 ID '${charId}'입니다.`,
+      };
+    }
+  }
+
+  return { ok: true, catalog };
+}
+
+function getStateCatalog(state: MatchState): CompiledAbilityCatalog {
+  const defaultCatalog = getDefaultCatalog();
+  if (state.catalogHash === defaultCatalog.catalogHash) {
+    return defaultCatalog;
+  }
+  const parsed = parseAndCompileCatalog(state.catalogSnapshot);
+  if (!parsed.ok) {
+    throw new Error(`대국 상태의 능력 카탈로그가 손상되었습니다: ${parsed.errors.join(', ')}`);
+  }
+  return parsed.catalog;
+}
+
 export function createMatch(config: MatchConfig): MatchState {
+  const resolved = resolveMatchCatalog(config);
+  if (!resolved.ok) {
+    throw new Error(resolved.reason);
+  }
+  const catalog = resolved.catalog;
   const shuffleRng = createPrng(config.seed);
   const abilityRng = createPrng((config.seed ^ 0x9e3779b9) >>> 0);
 
   return setupRound(
     {
       engineVersion: ENGINE_VERSION,
+      catalogVersion: catalog.catalogVersion,
+      catalogHash: catalog.catalogHash,
+      catalogSnapshot: catalog.rawCatalog,
       config,
       roundWind: 'east',
       roundNumber: 0,
@@ -362,13 +420,17 @@ function getDiscardLegalActions(state: MatchState, seat: SeatIndex): PlayerActio
     actions.push({ type: 'kyuushu' });
   }
 
-  // Painter suit declaration (before any of first 3 discards, not in riichi, once per round)
+  // Declare suit (e.g. painter: before first 3 discards, not in riichi, once per round)
+  const seatPlan = getCharacterPlan(seatState.ability.characterId, getStateCatalog(state));
   if (
-    state.config.abilityEnabled === true &&
-    seatState.ability.characterId === 'painter' &&
-    !seatState.ability.declaredThisRound &&
-    !seatState.isRiichi &&
-    seatState.discards.length < 3
+    seatPlan !== undefined &&
+    canDeclareSuitWithPlan({
+      plan: seatPlan,
+      abilityEnabled: state.config.abilityEnabled === true,
+      seatAbility: seatState.ability,
+      isRiichi: seatState.isRiichi,
+      discardCount: seatState.discards.length,
+    })
   ) {
     actions.push({ type: 'declare_suit', suit: 'm' });
     actions.push({ type: 'declare_suit', suit: 'p' });
@@ -812,26 +874,27 @@ function drawNextTileAndEnterDiscard(
     const charId = targetSeat.ability.characterId;
 
     if (abilityEnabled && charId !== 'none') {
+      const catalog = getStateCatalog(state);
+      const plan = requireCharacterPlan(charId, catalog);
       const firstDoraId = state.deadWall[0];
       const firstRiichiDiscards =
         state.firstRiichiSeat !== null
           ? state.seats[state.firstRiichiSeat].discards.map((d) => d.tileId)
           : null;
-      const targetKinds = getAbilityTargetKinds({
-        characterId: charId,
-        isMenzen: isMenzen(targetSeat),
-        firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
-        declaredSuit: targetSeat.ability.declaredSuit,
-        remainingCharges: targetSeat.ability.remainingCharges,
-        hand: targetSeat.hand,
-        firstRiichiDiscards,
-      });
 
-      const res = applyAbilityNormalDraw({
-        wall: newWall,
-        characterId: charId,
+      const res = executeBeforeNormalDraw({
+        plan,
         abilityEnabled,
-        targetKinds,
+        seatAbility: targetSeat.ability,
+        context: {
+          isMenzen: isMenzen(targetSeat),
+          firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
+          declaredSuit: targetSeat.ability.declaredSuit,
+          remainingCharges: targetSeat.ability.remainingCharges,
+          hand: targetSeat.hand,
+          firstRiichiDiscards,
+        },
+        wall: newWall,
         prng: nextAbilityRng,
       });
       newWall = res.nextWall;
@@ -851,15 +914,8 @@ function drawNextTileAndEnterDiscard(
         ];
       }
 
-      if (
-        charId === 'painter' &&
-        targetSeat.ability.remainingCharges !== null &&
-        targetSeat.ability.remainingCharges > 0
-      ) {
-        seatAbilityUpdate = {
-          ...targetSeat.ability,
-          remainingCharges: targetSeat.ability.remainingCharges - 1,
-        };
+      if (res.nextAbilityState !== targetSeat.ability) {
+        seatAbilityUpdate = res.nextAbilityState;
       }
     }
 
@@ -1469,16 +1525,16 @@ function stepDiscardPhase(
   }
 
   if (action.type === 'declare_suit') {
+    const seatPlan = requireCharacterPlan(state.seats[seat].ability.characterId, getStateCatalog(state));
     const updatedSeats = state.seats.map((st, idx) =>
       idx === seat
         ? {
             ...st,
-            ability: {
-              ...st.ability,
-              declaredSuit: action.suit,
-              remainingCharges: CHARACTERS.painter.maxCharges,
-              declaredThisRound: true,
-            },
+            ability: applyDeclareSuitWithPlan({
+              plan: seatPlan,
+              seatAbility: st.ability,
+              suit: action.suit,
+            }),
           }
         : st
     ) as [SeatState, SeatState, SeatState, SeatState];
@@ -1486,7 +1542,7 @@ function stepDiscardPhase(
     events.push({
       type: 'declare_suit',
       seat,
-      message: `염색가: ${suitLabel} 선언`,
+      message: `${seatPlan.name}: ${suitLabel} 선언`,
     });
     return {
       ok: true,
@@ -1991,6 +2047,9 @@ function stepRoundResultPhase(
   const nextState = setupRound(
     {
       engineVersion: state.engineVersion,
+      catalogVersion: state.catalogVersion,
+      catalogHash: state.catalogHash,
+      catalogSnapshot: state.catalogSnapshot,
       config: state.config,
       roundWind: nextRoundWind,
       roundNumber: nextRoundNumber,
@@ -2106,6 +2165,10 @@ export function replayMatch(
   config: MatchConfig,
   actions: ReadonlyArray<{ readonly seat: SeatIndex; readonly action: PlayerAction }>
 ): StepResult {
+  const resolved = resolveMatchCatalog(config);
+  if (!resolved.ok) {
+    return resolved;
+  }
   let state = createMatch(config);
   const allEvents: MatchEvent[] = [];
   for (const entry of actions) {

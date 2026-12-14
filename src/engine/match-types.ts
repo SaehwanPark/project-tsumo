@@ -1,4 +1,4 @@
-import type { AbilityDrawLog, CharacterId, SeatAbilityState } from './abilities';
+import type { AbilityCatalog, AbilityDrawLog, CharacterId, SeatAbilityState } from './abilities';
 import type { PrngState } from './rng';
 import type {
   HandScoreResult,
@@ -171,10 +171,14 @@ export interface MatchConfig {
   readonly mode: MatchMode;
   readonly abilityEnabled?: boolean;
   readonly characters?: readonly [CharacterId, CharacterId, CharacterId, CharacterId];
+  readonly catalogSnapshot?: AbilityCatalog;
 }
 
 export interface MatchState {
   readonly engineVersion: string;
+  readonly catalogVersion: string;
+  readonly catalogHash: string;
+  readonly catalogSnapshot: AbilityCatalog;
   readonly config: MatchConfig;
   readonly roundWind: Wind;
   readonly roundNumber: number; // 0..3

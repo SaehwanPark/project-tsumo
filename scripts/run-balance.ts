@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import { chooseCpuAction } from '../src/cpu/cpu';
 import {
-  CHARACTERS,
   createMatch,
   createPrng,
+  getCharacterPlan,
   observeMatch,
   stepMatch,
   type CharacterId,
@@ -215,7 +215,7 @@ function runExperiment(): void {
         charAggs.push(local[rot]!);
       }
     }
-    lines.push(formatAggRow(CHARACTERS[charId].name, mergeAggs(charAggs)));
+    lines.push(formatAggRow(getCharacterPlan(charId)?.name ?? charId, mergeAggs(charAggs)));
   }
   lines.push('');
 
@@ -260,7 +260,7 @@ function runExperiment(): void {
     }
   }
   for (const cid of fourOrder) {
-    lines.push(formatAggRow(CHARACTERS[cid].name, mergeAggs(byChar[cid]!)));
+    lines.push(formatAggRow(getCharacterPlan(cid)?.name ?? cid, mergeAggs(byChar[cid]!)));
   }
   lines.push('');
 
@@ -287,7 +287,7 @@ function runExperiment(): void {
       accumulateMatch(st, local);
       mirrorList.push(local[0]!, local[1]!, local[2]!, local[3]!);
     }
-    lines.push(formatAggRow(`${CHARACTERS[cid].name} × 4`, mergeAggs(mirrorList)));
+    lines.push(formatAggRow(`${getCharacterPlan(cid)?.name ?? cid} × 4`, mergeAggs(mirrorList)));
   }
 
   lines.push('');
