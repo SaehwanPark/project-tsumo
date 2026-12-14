@@ -60,15 +60,23 @@ async function run() {
     // 2. Speed up CPU
     await page.getByLabel('CPU 속도').selectOption('80');
 
-    // 3. Mouse discard (select last tile & click again to discard)
+    // 3. Verify hover preview & beginner guide bar
+    await initialHandButtons.last().hover();
+    await page.locator('[aria-label="버림패 도움말"]').waitFor();
+
+    // 4. One-click mouse discard (single click immediately discards)
     await initialHandButtons.last().click();
-    await page.getByRole('button', { name: /버리기$/ }).click();
 
     // Wait for CPU turns to cycle back to human (either discard or call_response or round_result)
     await page.waitForFunction(() => {
       const myDiscardCount = document.querySelectorAll('[aria-label="내 버림패"] .tile').length;
       return myDiscardCount >= 1;
     });
+
+    // 4b. Open and close beginner rule guide modal
+    await page.getByRole('button', { name: '역·규칙 도움말' }).click();
+    await page.getByRole('heading', { name: /초보자 마작 가이드/ }).waitFor();
+    await page.getByRole('button', { name: '닫기' }).click();
 
     // 4. Reload and verify Resume button appears & works
     await page.reload({ waitUntil: 'networkidle' });

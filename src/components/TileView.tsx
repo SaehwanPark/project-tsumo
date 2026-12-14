@@ -6,6 +6,7 @@ import {
   tileIdToKind,
   tileIdToLabel,
   tileKindToLabel,
+  type DangerLevel,
   type TileId,
   type TileKind,
 } from '../engine';
@@ -20,11 +21,15 @@ interface TileViewProps {
   readonly isTsumogiri?: boolean;
   readonly isRiichi?: boolean;
   readonly isDora?: boolean;
+  readonly recommended?: boolean;
+  readonly dangerLevel?: DangerLevel;
+  readonly showAssistLabel?: boolean;
   readonly size?: 'sm' | 'md' | 'lg';
   readonly interactive?: boolean;
   readonly disabled?: boolean;
   readonly onClick?: () => void;
   readonly onHover?: (kind: TileKind | null) => void;
+  readonly onHoverTileId?: (tileId: TileId | null) => void;
 }
 
 const HONOR_GLYPHS: readonly string[] = ['東', '南', '西', '北', '白', '發', '中'];
@@ -77,7 +82,7 @@ function renderTileFace(kind: TileKind, isRed: boolean): ReactElement {
     return <div className="tile-face tile-pin">{renderPinDots(num, isRed)}</div>;
   }
   if (suit === 's') {
-    const color = isRed ? '#c0392b' : num === 1 ? '#1b7a43' : '#1b7a43';
+    const color = isRed ? '#c0392b' : '#1b7a43';
     return (
       <div className="tile-face tile-sou" style={{ color }}>
         <span className="tile-sou-num">{num === 1 ? '鳥' : num}</span>
@@ -111,11 +116,15 @@ export function TileView({
   isTsumogiri = false,
   isRiichi = false,
   isDora = false,
+  recommended = false,
+  dangerLevel = 'neutral',
+  showAssistLabel = false,
   size = 'md',
   interactive = false,
   disabled = false,
   onClick,
   onHover,
+  onHoverTileId,
 }: TileViewProps): ReactElement {
   if (faceDown) {
     return <span className={`tile tile-${size} tile-back`} aria-hidden="true" />;
@@ -124,6 +133,7 @@ export function TileView({
   const resolvedKind = tileId !== undefined ? tileIdToKind(tileId) : (kindProp ?? 0);
   const red = tileId !== undefined ? isRedFive(tileId) : false;
   const label = tileId !== undefined ? tileIdToLabel(tileId) : tileKindToLabel(resolvedKind);
+  const shortAssist = tileKindToLabel(resolvedKind);
 
   const classes = [
     'tile',
@@ -134,6 +144,8 @@ export function TileView({
     isTsumogiri ? 'tile-tsumogiri' : '',
     isRiichi ? 'tile-riichi' : '',
     isDora ? 'tile-dora' : '',
+    recommended ? 'tile-recommended' : '',
+    dangerLevel !== 'neutral' ? `tile-danger-${dangerLevel}` : '',
     interactive ? 'tile-interactive' : '',
     disabled ? 'tile-disabled' : '',
   ]
@@ -141,6 +153,36 @@ export function TileView({
     .join(' ');
 
   const style: CSSProperties | undefined = isRiichi ? { transform: 'rotate(90deg)' } : undefined;
+
+  const overlays = (
+    <>
+      {recommended && (
+        <span className="tile-tag tile-tag-rec" aria-hidden="true" title="효율 추천">
+          ▲
+        </span>
+      )}
+      {isDora && size === 'lg' && (
+        <span className="tile-tag tile-tag-dora" aria-hidden="true">
+          도
+        </span>
+      )}
+      {dangerLevel === 'safe' && (
+        <span className="tile-tag tile-tag-safe" aria-hidden="true">
+          안
+        </span>
+      )}
+      {dangerLevel === 'danger' && (
+        <span className="tile-tag tile-tag-danger" aria-hidden="true">
+          위
+        </span>
+      )}
+      {showAssistLabel && size === 'lg' && (
+        <span className="tile-assist-label" aria-hidden="true">
+          {shortAssist}
+        </span>
+      )}
+    </>
+  );
 
   if (interactive) {
     return (
@@ -153,12 +195,25 @@ export function TileView({
         title={label}
         disabled={disabled}
         onClick={onClick}
-        onMouseEnter={() => onHover?.(resolvedKind)}
-        onMouseLeave={() => onHover?.(null)}
-        onFocus={() => onHover?.(resolvedKind)}
-        onBlur={() => onHover?.(null)}
+        onMouseEnter={() => {
+          onHover?.(resolvedKind);
+          if (tileId !== undefined) onHoverTileId?.(tileId);
+        }}
+        onMouseLeave={() => {
+          onHover?.(null);
+          onHoverTileId?.(null);
+        }}
+        onFocus={() => {
+          onHover?.(resolvedKind);
+          if (tileId !== undefined) onHoverTileId?.(tileId);
+        }}
+        onBlur={() => {
+          onHover?.(null);
+          onHoverTileId?.(null);
+        }}
       >
         {renderTileFace(resolvedKind, red)}
+        {overlays}
       </button>
     );
   }
@@ -173,6 +228,7 @@ export function TileView({
       onMouseLeave={() => onHover?.(null)}
     >
       {renderTileFace(resolvedKind, red)}
+      {overlays}
     </span>
   );
 }
