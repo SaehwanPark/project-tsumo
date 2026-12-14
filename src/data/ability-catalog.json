@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "0.9.1-e0",
+  "characters": [
+    {
+      "id": "none",
+      "name": "일반 (능력 없음)",
+      "summary": "보정 없이 순수한 패산 순서대로 쯔모합니다.",
+      "playableInSelector": false,
+      "defaultProfileId": "none-default",
+      "profiles": [
+        {
+          "profileId": "none-default",
+          "name": "기본",
+          "source": "original-p5",
+          "modes": ["east", "hanchan"],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "collector",
+      "name": "수집가",
+      "summary": "멘젠일 때 최초 표도라 표시패가 가리키는 도라 종류를 우대합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "collector-default",
+      "profiles": [
+        {
+          "profileId": "collector-default",
+          "name": "기본",
+          "source": "original-p5",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["collector-first-dora"],
+          "cpuPolicy": {
+            "preferredStyle": "menzen",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "painter",
+      "name": "염색가",
+      "summary": "국당 1회, 첫 3번의 타패 전 한 색을 공개 선언해 7회 동안 그 색 수패를 우대합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "painter-default",
+      "profiles": [
+        {
+          "profileId": "painter-default",
+          "name": "기본",
+          "source": "original-p5",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["painter-suit-focus"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": "honitsu",
+            "suitDeclarationMinCount": 4,
+            "suitDeclarationDiscardFallback": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "twins",
+      "name": "쌍둥이",
+      "summary": "쯔모 직전 손안(부로 제외)에 정확히 1장 있는 종류를 우대합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "twins-default",
+      "profiles": [
+        {
+          "profileId": "twins-default",
+          "name": "기본",
+          "source": "original-p5",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["twins-singleton-draw"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sentinel",
+      "name": "파수꾼",
+      "summary": "타가 리치가 성립하면 첫 리치자의 버림패와 같은 종류(현물)를 우대합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "sentinel-default",
+      "profiles": [
+        {
+          "profileId": "sentinel-default",
+          "name": "기본",
+          "source": "original-p5",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["sentinel-first-riichi-safe"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "schemaVersion": 1,
+      "recipeId": "collector-first-dora",
+      "rules": [
+        {
+          "ruleId": "collect-on-normal-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "menzen" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "dora", "indicators": "first" },
+            "probability": 0.65,
+            "extraCandidates": 1
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "painter-suit-focus",
+      "rules": [
+        {
+          "ruleId": "declare-suit-early",
+          "phase": "declareAction",
+          "actionKind": "declare_suit",
+          "maxDiscardsExclusive": 3,
+          "charges": 7,
+          "oncePerRound": true,
+          "forbidInRiichi": true
+        },
+        {
+          "ruleId": "focus-declared-suit",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "declaredSuitActive" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "declaredSuit" },
+            "probability": 0.9,
+            "extraCandidates": 2,
+            "consumeCharge": true
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "twins-singleton-draw",
+      "rules": [
+        {
+          "ruleId": "pair-singletons",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "handExactCount", "count": 1 },
+            "probability": 0.8,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "sentinel-first-riichi-safe",
+      "rules": [
+        {
+          "ruleId": "draw-first-riichi-safe",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "firstRiichiExists" }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "firstRiichiDiscards" },
+            "probability": 0.9,
+            "extraCandidates": 3
+          }
+        }
+      ]
+    }
+  ]
+}
