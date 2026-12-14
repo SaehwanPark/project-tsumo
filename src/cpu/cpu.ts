@@ -1,0 +1,226 @@
+import {
+  calculateShantenFromCounts,
+  countKinds,
+  doraFromIndicator,
+  getWaits,
+  isRedFive,
+  isTerminalOrHonor,
+  nextRandom,
+  tileIdToKind,
+  TOTAL_TILE_KINDS,
+  type PlayerAction,
+  type PrngState,
+  type SeatObservation,
+  type TileId,
+  type TileKind,
+} from '../engine';
+
+export type CpuLevel = 'basic' | 'standard';
+export type CpuStyle = 'balanced' | 'fast' | 'menzen' | 'honitsu' | 'defensive';
+
+export interface CpuOptions {
+  readonly level?: CpuLevel;
+  readonly style?: CpuStyle;
+}
+
+export function estimateVisibleCounts(obs: SeatObservation): number[] {
+  const counts = new Array<number>(TOTAL_TILE_KINDS).fill(0);
+  for (const id of obs.myHand) {
+    const k = tileIdToKind(id);
+    counts[k] = (counts[k] ?? 0) + 1;
+  }
+  for (const d of obs.doraIndicators) {
+    counts[d] = (counts[d] ?? 0) + 1;
+  }
+  for (const seat of obs.seats) {
+    for (const m of seat.melds) {
+      for (const id of m.tiles) {
+        const k = tileIdToKind(id);
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+    }
+    for (const disc of seat.discards) {
+      if (disc.calledBySeat === null) {
+        const k = tileIdToKind(disc.tileId);
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+    }
+  }
+  return counts;
+}
+
+function estimateUkeire(
+  closedCounts: number[],
+  meldCount: number,
+  visibleCounts: readonly number[],
+  currentShanten: number
+): number {
+  let score = 0;
+  for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+    const rem = Math.max(0, 4 - (visibleCounts[k] ?? 0));
+    if (rem === 0) continue;
+    closedCounts[k] = (closedCounts[k] ?? 0) + 1;
+    const nextShanten = calculateShantenFromCounts(closedCounts, meldCount);
+    closedCounts[k] = (closedCounts[k] ?? 0) - 1;
+    if (nextShanten < currentShanten) {
+      score += rem;
+    }
+  }
+  return score;
+}
+
+function getDangerScore(
+  kind: TileKind,
+  obs: SeatObservation
+): number {
+  let danger = 0;
+  for (const seat of obs.seats) {
+    if (seat.seat === obs.mySeat || !seat.isRiichi) continue;
+    const isGenbutsu = seat.discards.some((d) => tileIdToKind(d.tileId) === kind);
+    if (isGenbutsu) continue;
+    if (kind >= 27) danger += 12;
+    else {
+      const n = (kind % 9) + 1;
+      danger += n >= 3 && n <= 7 ? 35 : 22;
+    }
+  }
+  return danger;
+}
+
+function evaluateDiscardUtility(
+  tileId: TileId,
+  riichi: boolean,
+  obs: SeatObservation,
+  visibleCounts: readonly number[],
+  options: CpuOptions
+): number {
+  const level = options.level ?? 'standard';
+  const style = options.style ?? 'balanced';
+  const mySeat = obs.seats[obs.mySeat];
+  const meldCount = mySeat.melds.length;
+  const remaining = obs.myHand.filter((id) => id !== tileId);
+  const remainingCounts = countKinds(remaining.map(tileIdToKind));
+  const shanten = calculateShantenFromCounts(remainingCounts, meldCount);
+  const ukeire = estimateUkeire(remainingCounts, meldCount, visibleCounts, shanten);
+
+  let utility = -shanten * 1000 + ukeire * 18;
+  if (riichi && shanten === 0) {
+    const waits = getWaits(remaining.map(tileIdToKind), meldCount);
+    const waitCount = waits.reduce(
+      (sum, w) => sum + Math.max(0, 4 - (visibleCounts[w] ?? 0)),
+      0
+    );
+    utility += 180 + waitCount * 15;
+  }
+
+  // Prefer keeping dora & red 5
+  const kind = tileIdToKind(tileId);
+  const doraKinds = obs.doraIndicators.map(doraFromIndicator);
+  if (doraKinds.includes(kind)) utility -= 60;
+  if (isRedFive(tileId)) utility -= 45;
+
+  // Prefer discarding isolated terminals/honors slightly on ties
+  if (isTerminalOrHonor(kind)) {
+    utility += 6;
+  }
+
+  if (style === 'honitsu') {
+    const suitCounts = [0, 0, 0];
+    for (const id of remaining) {
+      const k = tileIdToKind(id);
+      if (k < 27) {
+        const s = Math.floor(k / 9);
+        suitCounts[s] = (suitCounts[s] ?? 0) + 1;
+      }
+    }
+    const maxSuit = Math.max(...suitCounts);
+    if (kind < 27 && Math.floor(kind / 9) === suitCounts.indexOf(maxSuit)) {
+      utility -= 40;
+    }
+  }
+
+  // Defense against riichi in standard level
+  if (level === 'standard' && !riichi && shanten >= 1) {
+    const anyRiichi = obs.seats.some((s) => s.seat !== obs.mySeat && s.isRiichi);
+    if (anyRiichi) {
+      const danger = getDangerScore(kind, obs);
+      const defenseWeight = style === 'defensive' ? 4.5 : shanten >= 2 ? 3.0 : 1.2;
+      utility -= danger * defenseWeight;
+    }
+  }
+
+  return utility;
+}
+
+export function chooseCpuAction(
+  obs: SeatObservation,
+  prng: PrngState,
+  options: CpuOptions = {}
+): { action: PlayerAction; nextPrng: PrngState } {
+  const actions = obs.legalActions;
+  if (actions.length === 0) {
+    throw new Error('CPU가 선택할 합법 행동이 없습니다.');
+  }
+
+  // Always win
+  const tsumo = actions.find((a) => a.type === 'tsumo');
+  if (tsumo) return { action: tsumo, nextPrng: prng };
+  const ron = actions.find((a) => a.type === 'ron');
+  if (ron) return { action: ron, nextPrng: prng };
+
+  const visibleCounts = estimateVisibleCounts(obs);
+  const style = options.style ?? 'balanced';
+
+  // Call response phase
+  if (obs.phaseType === 'call_response' || obs.phaseType === 'kan_response') {
+    const mySeat = obs.seats[obs.mySeat];
+    const currentCounts = countKinds(obs.myHand.map(tileIdToKind));
+    const currentShanten = calculateShantenFromCounts(currentCounts, mySeat.melds.length);
+
+    if (style !== 'menzen') {
+      // Check pon / chi that reduces shanten
+      for (const a of actions) {
+        if (a.type === 'pon' || a.type === 'chi') {
+          const removeSet = new Set<TileId>(a.tiles);
+          const after = obs.myHand.filter((id) => !removeSet.has(id)).map(tileIdToKind);
+          const nextShanten = calculateShantenFromCounts(
+            countKinds(after),
+            mySeat.melds.length + 1
+          );
+          if (nextShanten < currentShanten || (style === 'fast' && nextShanten <= currentShanten)) {
+            return { action: a, nextPrng: prng };
+          }
+        }
+      }
+    }
+    const pass = actions.find((a) => a.type === 'pass');
+    return { action: pass ?? actions[0]!, nextPrng: prng };
+  }
+
+  // Discard phase
+  const discardActions = actions.filter(
+    (a): a is Extract<PlayerAction, { type: 'discard' }> => a.type === 'discard'
+  );
+  if (discardActions.length > 0) {
+    let bestUtility = -Infinity;
+    let bestCandidates: Array<Extract<PlayerAction, { type: 'discard' }>> = [];
+
+    for (const a of discardActions) {
+      const u = evaluateDiscardUtility(a.tileId, a.riichi, obs, visibleCounts, options);
+      if (u > bestUtility) {
+        bestUtility = u;
+        bestCandidates = [a];
+      } else if (u === bestUtility) {
+        bestCandidates.push(a);
+      }
+    }
+
+    const [r, nextPrng] = nextRandom(prng);
+    const chosen = bestCandidates[Math.floor(r * bestCandidates.length)] ?? bestCandidates[0]!;
+    return { action: chosen, nextPrng };
+  }
+
+  const [r, nextPrng] = nextRandom(prng);
+  const fallback = actions[Math.floor(r * actions.length)] ?? actions[0]!;
+  return { action: fallback, nextPrng };
+}
