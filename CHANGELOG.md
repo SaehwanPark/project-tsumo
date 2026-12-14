@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.4.0 (2026-12-13)
+- P4 일반전 완성: 수비·점수 상황 인식 CPU(`src/cpu/cpu.ts`), 중단·재개 저장소(`src/storage/match-storage.ts`), 패보 복기(`src/components/ReplayModal.tsx`), 선택형 샨텐 도움말, 반장전 및 Playwright 실화면 검증(#7)
+
 ## 0.3.0 (2026-12-13)
 - P3 일반전 첫 플레이 구현 (`src/cpu/cpu.ts` 기본·표준 CPU, `src/App.tsx`·`src/components/TileView.tsx` 한국어 브라우저 마작 UI, 키보드·마우스 조작, 리치·부로·정산 화면) (#6)
 

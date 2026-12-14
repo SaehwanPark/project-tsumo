@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { ReplayModal } from './components/ReplayModal';
 import { TileView } from './components/TileView';
 import { chooseCpuAction } from './cpu/cpu';
 import {
+  calculateShanten,
   createMatch,
   createPrng,
   doraFromIndicator,
   getWaits,
   observeMatch,
+  replayMatch,
   stepMatch,
   tileIdToKind,
   tileIdToLabel,
@@ -16,10 +19,15 @@ import {
   type MatchState,
   type PlayerAction,
   type PrngState,
-  type SeatIndex,
   type TileId,
   type TileKind,
 } from './engine';
+import {
+  clearActiveMatch,
+  loadActiveMatch,
+  saveActiveMatch,
+  type SavedMatchRecord,
+} from './storage/match-storage';
 
 const SEAT_NAMES: readonly string[] = ['나', '하가 (CPU 1)', '대면 (CPU 2)', '상가 (CPU 3)'];
 
@@ -27,30 +35,15 @@ function formatRoundTitle(wind: MatchState['roundWind'], num: number): string {
   return `${windToLabelKo(wind)} ${num + 1}국`;
 }
 
-function sameAction(a: PlayerAction, b: PlayerAction): boolean {
-  if (a.type !== b.type) return false;
-  if (a.type === 'discard' && b.type === 'discard') {
-    return a.tileId === b.tileId && a.riichi === b.riichi;
-  }
-  if (a.type === 'chi' && b.type === 'chi') {
-    return a.tiles[0] === b.tiles[0] && a.tiles[1] === b.tiles[1];
-  }
-  if (a.type === 'pon' && b.type === 'pon') {
-    return a.tiles[0] === b.tiles[0] && a.tiles[1] === b.tiles[1];
-  }
-  if (a.type === 'ankan' && b.type === 'ankan') {
-    return a.kind === b.kind;
-  }
-  if (a.type === 'kakan' && b.type === 'kakan') {
-    return a.tileId === b.tileId;
-  }
-  return true;
-}
-
 export function App(): ReactElement {
   const [mode, setMode] = useState<MatchMode>('east');
   const [matchState, setMatchState] = useState<MatchState | null>(null);
   const [cpuPrng, setCpuPrng] = useState<PrngState>(() => createPrng(12345));
+  const [savedRecord, setSavedRecord] = useState<SavedMatchRecord | null>(() =>
+    loadActiveMatch()
+  );
+  const [showReplay, setShowReplay] = useState(false);
+  const [showShantenHelper, setShowShantenHelper] = useState(false);
   const [selectedTileId, setSelectedTileId] = useState<TileId | null>(null);
   const [riichiMode, setRiichiMode] = useState(false);
   const [hoveredKind, setHoveredKind] = useState<TileKind | null>(null);
@@ -62,11 +55,50 @@ export function App(): ReactElement {
 
   const startNewMatch = useCallback((selectedMode: MatchMode) => {
     const seed = Math.floor(Date.now() % 1000000000) || 20261213;
-    setMatchState(createMatch({ seed, mode: selectedMode }));
-    setCpuPrng(createPrng((seed ^ 0x517cc1b7) >>> 0));
+    const fresh = createMatch({ seed, mode: selectedMode });
+    const freshCpuPrng = createPrng((seed ^ 0x517cc1b7) >>> 0);
+    setMatchState(fresh);
+    setCpuPrng(freshCpuPrng);
+    setShowReplay(false);
     setSelectedTileId(null);
     setRiichiMode(false);
+    saveActiveMatch({
+      config: fresh.config,
+      actionLog: [],
+      cpuPrng: freshCpuPrng,
+      savedAt: new Date().toISOString(),
+    });
+    setSavedRecord(loadActiveMatch());
   }, []);
+
+  const resumeSavedMatch = useCallback(() => {
+    if (!savedRecord) return;
+    const replayed = replayMatch(savedRecord.config, savedRecord.actionLog);
+    if (replayed.ok) {
+      setMode(savedRecord.config.mode);
+      setMatchState(replayed.state);
+      setCpuPrng(savedRecord.cpuPrng);
+      setShowReplay(false);
+      setSelectedTileId(null);
+      setRiichiMode(false);
+    }
+  }, [savedRecord]);
+
+  // Persist active match state after transitions
+  useEffect(() => {
+    if (!matchState) return;
+    if (matchState.phase.type === 'match_result') {
+      clearActiveMatch();
+      setSavedRecord(null);
+      return;
+    }
+    saveActiveMatch({
+      config: matchState.config,
+      actionLog: matchState.actionLog,
+      cpuPrng,
+      savedAt: new Date().toISOString(),
+    });
+  }, [matchState, cpuPrng]);
 
   const dispatchHumanAction = useCallback((action: PlayerAction) => {
     setMatchState((prev) => {
@@ -283,13 +315,24 @@ export function App(): ReactElement {
             </div>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => startNewMatch(mode)}
-          >
-            대국 시작
-          </button>
+          <div className="action-bar">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => startNewMatch(mode)}
+            >
+              대국 시작
+            </button>
+            {savedRecord && (
+              <button
+                type="button"
+                className="btn"
+                onClick={resumeSavedMatch}
+              >
+                진행 중인 대국 이어하기 ({savedRecord.config.mode === 'east' ? '동풍전' : '반장전'})
+              </button>
+            )}
+          </div>
         </main>
       </div>
     );
@@ -343,6 +386,13 @@ export function App(): ReactElement {
             onClick={() => setRiichiAutoToggle((v) => !v)}
           >
             리치 후 자동
+          </button>
+          <button
+            type="button"
+            className={`toggle-chip ${showShantenHelper ? 'active' : ''}`}
+            onClick={() => setShowShantenHelper((v) => !v)}
+          >
+            샨텐 도움말
           </button>
           <select
             aria-label="CPU 속도"
@@ -460,6 +510,17 @@ export function App(): ReactElement {
               {currentWaits.length > 0 && (
                 <span className="badge">
                   대기: {currentWaits.map(tileKindToLabel).join(' · ')}
+                </span>
+              )}
+              {showShantenHelper && obs.myHand.length % 3 === 1 && (
+                <span className="badge">
+                  {(() => {
+                    const sh = calculateShanten(
+                      obs.myHand.map(tileIdToKind),
+                      obs.seats[0].melds.length
+                    );
+                    return sh === 0 ? '텐파이' : `${sh}샨텐`;
+                  })()}
                 </span>
               )}
             </div>
@@ -798,6 +859,15 @@ export function App(): ReactElement {
               >
                 새 대국 시작
               </button>
+              {matchState.roundHistory.length > 0 && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setShowReplay(true)}
+                >
+                  패보 복기
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"
@@ -808,6 +878,10 @@ export function App(): ReactElement {
             </div>
           </div>
         </div>
+      )}
+
+      {showReplay && (
+        <ReplayModal finalState={matchState} onClose={() => setShowReplay(false)} />
       )}
     </div>
   );
