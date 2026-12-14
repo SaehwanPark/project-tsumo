@@ -66,6 +66,9 @@ function formatSuitKo(suit: 'm' | 'p' | 's'): string {
 function formatPublicAbility(seat: SeatObservation['seats'][number]): string {
   const name = getCharacterMeta(seat.characterId).name;
   const tags: string[] = [];
+  if (seat.copiedCharacterId !== null) {
+    tags.push(`복사: ${getCharacterMeta(seat.copiedCharacterId).name}`);
+  }
   if (seat.declaredSuit !== null) {
     tags.push(`${formatSuitKo(seat.declaredSuit)}(${seat.remainingCharges ?? 0}회)`);
   }

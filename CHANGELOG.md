@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.17.0 (2026-12-14)
+- 능력 확장 E8: C17 유메노 마호 능력 복사 도입, `copyPoolPolicy`(자기·순환·무능력·개인전 팀전용 제외)·`getEffectiveSeatPlan`(소유자 마호 유지 및 상태 독립 귀속)·새 국 전이 시 복사 상태 초기화·복사 대상 UI/CPU 연동 및 E8 계약 검증(`tests/ability-e8.test.ts`) 완료
+
 ## 0.16.0 (2026-12-14)
 - 능력 확장 E7: 팀 릴레이와 마이루·히메코 연계(C31 시로우즈 마이루·C32 츠루타 히메코) 도입, 4팀 선수 교대·누적 점수 계승 엔진(`src/engine/team-relay.ts`)·장풍/국/본장 예약 연결·예약 배패 시 아와이 방해 면역(`grantsOpeningDisruptImmunity`)·UI 단체전 릴레이 모드 및 E7 계약 검증(`tests/ability-e7.test.ts`) 추가
 

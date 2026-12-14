@@ -279,6 +279,13 @@ export interface AbilityProfile {
   readonly cpuPolicy: CpuPolicy;
 }
 
+export interface CopyPoolPolicy {
+  readonly excludeSelf: boolean;
+  readonly excludeNoAbility: boolean;
+  readonly excludeTeamOnly: boolean;
+  readonly excludeRecursiveCopy: boolean;
+}
+
 export interface CharacterDefinition {
   readonly id: CharacterId;
   readonly refId?: string;
@@ -288,6 +295,8 @@ export interface CharacterDefinition {
   readonly playableInSelector: boolean;
   readonly immuneToResponseBlock?: boolean;
   readonly immuneToOpeningDisrupt?: boolean;
+  readonly teamOnly?: boolean;
+  readonly copyPoolPolicy?: CopyPoolPolicy;
   readonly defaultProfileId: string;
   readonly profiles: readonly AbilityProfile[];
 }
@@ -314,6 +323,8 @@ export interface CompiledAbilityPlan {
   readonly playableInSelector: boolean;
   readonly immuneToResponseBlock: boolean;
   readonly immuneToOpeningDisrupt: boolean;
+  readonly teamOnly: boolean;
+  readonly copyPoolPolicy: CopyPoolPolicy | null;
   readonly cpuPolicy: CpuPolicy;
   readonly beforeOpeningDealRules: readonly BeforeOpeningDealRule[];
   readonly beforeNormalDrawRules: readonly BeforeNormalDrawRule[];
@@ -345,6 +356,7 @@ export interface ActiveAbilityGoal {
 
 export interface SeatAbilityState {
   readonly characterId: CharacterId;
+  readonly copiedCharacterId: CharacterId | null;
   readonly declaredSuit: Exclude<Suit, 'z'> | null;
   readonly remainingCharges: number | null;
   readonly declaredThisRound: boolean;

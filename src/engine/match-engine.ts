@@ -11,10 +11,12 @@ import {
   executeBeforeRinshanDraw,
   getCharacterPlan,
   getDefaultCatalog,
+  getEffectiveSeatPlan,
   getGrantedObservationKinds,
   parseAndCompileCatalog,
   requireCharacterPlan,
   resetSeatAbilityForNewRound,
+  resolveCopiedCharacterForRound,
   type AbilityTriggerEvent,
   type CharacterId,
   type CompiledAbilityCatalog,
@@ -203,6 +205,36 @@ function setupRound(
     (base.config.mode === 'east' && base.roundWind === 'south') ||
     (base.config.mode === 'hanchan' && base.roundWind === 'west');
 
+  // Resolve Maho (or any copyPoolPolicy character) before opening deal
+  let curAbilityRng = base.abilityRng;
+  const isTeamRelay = base.config.teamReservations !== undefined;
+  for (let s = 0; s < 4; s += 1) {
+    const ownerPlan = plans[s]!;
+    if (ownerPlan.copyPoolPolicy !== null) {
+      const copyRes = resolveCopiedCharacterForRound({
+        catalog: roundCatalog,
+        ownerPlan,
+        abilityEnabled: base.config.abilityEnabled === true,
+        isTeamRelay,
+        prng: curAbilityRng,
+      });
+      curAbilityRng = copyRes.nextPrng;
+      if (copyRes.copiedCharacterId !== null) {
+        seatAbilities[s] = {
+          ...seatAbilities[s]!,
+          copiedCharacterId: copyRes.copiedCharacterId,
+        };
+      }
+    }
+  }
+
+  const effectivePlans = [
+    getEffectiveSeatPlan(seatAbilities[0], roundCatalog),
+    getEffectiveSeatPlan(seatAbilities[1], roundCatalog),
+    getEffectiveSeatPlan(seatAbilities[2], roundCatalog),
+    getEffectiveSeatPlan(seatAbilities[3], roundCatalog),
+  ] as const;
+
   const rankedOrder = computeRankOrder(scores, base.initialDealerSeat);
   const ranks: [number, number, number, number] = [
     rankedOrder.indexOf(0) + 1,
@@ -212,7 +244,7 @@ function setupRound(
   ];
 
   const dealResult = executeBeforeOpeningDeal({
-    plans,
+    plans: effectivePlans,
     abilityEnabled: base.config.abilityEnabled === true,
     handIndex: base.handIndex,
     roundNumber: base.roundNumber,
@@ -223,7 +255,7 @@ function setupRound(
     seatAbilities,
     hands,
     wall: initialWall,
-    prng: base.abilityRng,
+    prng: curAbilityRng,
   });
 
   const dealtHands = dealResult.hands;
@@ -526,7 +558,7 @@ function getDiscardLegalActions(state: MatchState, seat: SeatIndex): PlayerActio
   }
 
   // Declare suit (e.g. painter: before first 3 discards, not in riichi, once per round)
-  const seatPlan = getCharacterPlan(seatState.ability.characterId, getStateCatalog(state));
+  const seatPlan = getEffectiveSeatPlan(seatState.ability, getStateCatalog(state));
   if (
     seatPlan !== undefined &&
     canDeclareSuitWithPlan({
@@ -968,7 +1000,7 @@ function triggerSeatAbilityEvent(
 ): SeatAbilityState {
   const seatState = state.seats[seat];
   const catalog = getStateCatalog(state);
-  const plan = requireCharacterPlan(seatState.ability.characterId, catalog);
+  const plan = getEffectiveSeatPlan(seatState.ability, catalog);
   return applyAbilityEventTrigger({
     plan,
     abilityEnabled: state.config.abilityEnabled === true,
@@ -1110,7 +1142,7 @@ function finalizeRound(
         nextAbility = triggerSeatAbilityEvent(state, s.seat, 'onOtherWin');
         if (s.seat === result.fromSeat) {
           nextAbility = applyAbilityEventTrigger({
-            plan: requireCharacterPlan(nextAbility.characterId, getStateCatalog(state)),
+            plan: getEffectiveSeatPlan(nextAbility, getStateCatalog(state)),
             abilityEnabled: state.config.abilityEnabled === true,
             seatAbility: nextAbility,
             event: 'onDirectDealIn',
@@ -1171,13 +1203,13 @@ function drawNextTileAndEnterDiscard(
     const targetSeat = state.seats[seat];
     const charId = targetSeat.ability.characterId;
     if (abilityEnabled && catalog && charId !== 'none') {
-      const plan = requireCharacterPlan(charId, catalog);
+      const plan = getEffectiveSeatPlan(targetSeat.ability, catalog);
       if (plan.beforeRinshanDrawRules.length > 0) {
         const oppPlans = [];
         const oppContexts = [];
         for (const oIdx of [0, 1, 2, 3] as const) {
           if (oIdx === seat) continue;
-          const oPlan = requireCharacterPlan(state.seats[oIdx].ability.characterId, catalog);
+          const oPlan = getEffectiveSeatPlan(state.seats[oIdx].ability, catalog);
           if (oPlan.suppressDrawEffectRules.length > 0) {
             oppPlans.push(oPlan);
             oppContexts.push(buildNormalDrawContextForSeat(state, oIdx, seat, newWall));
@@ -1234,12 +1266,12 @@ function drawNextTileAndEnterDiscard(
     const charId = targetSeat.ability.characterId;
 
     if (abilityEnabled && catalog && charId !== 'none') {
-      const plan = requireCharacterPlan(charId, catalog);
+      const plan = getEffectiveSeatPlan(targetSeat.ability, catalog);
       const oppPlans = [];
       const oppContexts = [];
       for (const oIdx of [0, 1, 2, 3] as const) {
         if (oIdx === seat) continue;
-        const oPlan = requireCharacterPlan(state.seats[oIdx].ability.characterId, catalog);
+        const oPlan = getEffectiveSeatPlan(state.seats[oIdx].ability, catalog);
         if (oPlan.suppressDrawEffectRules.length > 0) {
           oppPlans.push(oPlan);
           oppContexts.push(buildNormalDrawContextForSeat(state, oIdx, seat, newWall));
@@ -1292,7 +1324,7 @@ function drawNextTileAndEnterDiscard(
       for (const otherIdx of [0, 1, 2, 3] as const) {
         if (otherIdx === seat) continue;
         const otherSeat = state.seats[otherIdx];
-        const otherPlan = requireCharacterPlan(otherSeat.ability.characterId, catalog);
+        const otherPlan = getEffectiveSeatPlan(otherSeat.ability, catalog);
         const hasOtherRules = otherPlan.beforeNormalDrawRules.some(
           (r) => r.subject === 'others' || r.subject === 'leader'
         );
@@ -1370,7 +1402,7 @@ function drawNextTileAndEnterDiscard(
         }
         for (const sIdx of [0, 1, 2, 3] as const) {
           const st = state.seats[sIdx];
-          const sPlan = requireCharacterPlan(st.ability.characterId, catalog);
+          const sPlan = getEffectiveSeatPlan(st.ability, catalog);
           const hasHaiteiRule = sPlan.beforeNormalDrawRules.some((r) =>
             r.when.some((w) => w.kind === 'isHaiteiDraw')
           );
@@ -1705,8 +1737,8 @@ function resolveRonWinners(
     });
   });
 
-  const loserPlan = requireCharacterPlan(
-    state.seats[fromSeat].ability.characterId,
+  const loserPlan = getEffectiveSeatPlan(
+    state.seats[fromSeat].ability,
     getStateCatalog(state)
   );
   const protection = applyRonSettlementProtection({
@@ -2091,7 +2123,7 @@ function stepDiscardPhase(
   }
 
   if (action.type === 'declare_suit') {
-    const seatPlan = requireCharacterPlan(state.seats[seat].ability.characterId, getStateCatalog(state));
+    const seatPlan = getEffectiveSeatPlan(state.seats[seat].ability, getStateCatalog(state));
     const updatedSeats = state.seats.map((st, idx) =>
       idx === seat
         ? {
@@ -2343,7 +2375,7 @@ function stepDiscardPhase(
       isRedFive(action.tileId) || publicDoraKinds.has(discardedKind);
     const isFirstDiscard = state.seats[seat].discards.length === 0;
     const catalogForSeat = getStateCatalog(state);
-    const seatPlan = requireCharacterPlan(state.seats[seat].ability.characterId, catalogForSeat);
+    const seatPlan = getEffectiveSeatPlan(state.seats[seat].ability, catalogForSeat);
     let nextSeatAbility = state.seats[seat].ability;
     if (isFirstDiscard) {
       nextSeatAbility = applyAbilityEventTrigger({
@@ -2387,7 +2419,7 @@ function stepDiscardPhase(
     let workingAfterBlock = working;
     const pendingSeats: SeatIndex[] = [];
     const catalogForDiscard = getStateCatalog(working);
-    const discarderPlan = requireCharacterPlan(working.seats[seat].ability.characterId, catalogForDiscard);
+    const discarderPlan = getEffectiveSeatPlan(working.seats[seat].ability, catalogForDiscard);
     const discarderCtx = buildNormalDrawContextForSeat(working, seat, seat, working.wall);
 
     for (let offset = 1; offset <= 3; offset += 1) {
@@ -2406,8 +2438,8 @@ function stepDiscardPhase(
       const legalResp = getCallResponseLegalActions(probe, other);
       if (legalResp.length === 0) continue;
 
-      const responderPlan = requireCharacterPlan(
-        workingAfterBlock.seats[other].ability.characterId,
+      const responderPlan = getEffectiveSeatPlan(
+        workingAfterBlock.seats[other].ability,
         catalogForDiscard
       );
       const blockRes = evaluateCallResponseBlock({
@@ -2792,7 +2824,7 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
   const catalog = getStateCatalog(state);
   const abilityEnabled = state.config.abilityEnabled === true;
   const publicSeats = state.seats.map((s) => {
-    const plan = getCharacterPlan(s.ability.characterId, catalog);
+    const plan = getEffectiveSeatPlan(s.ability, catalog);
     const hasLeaderRule =
       abilityEnabled &&
       (plan?.beforeNormalDrawRules.some((r) => r.subject === 'leader') ?? false);
@@ -2808,6 +2840,7 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
       isDoubleRiichi: s.isDoubleRiichi,
       isDealer: s.seat === state.dealerSeat,
       characterId: s.ability.characterId,
+      copiedCharacterId: s.ability.copiedCharacterId,
       declaredSuit: s.ability.declaredSuit,
       remainingCharges: s.ability.remainingCharges,
       awakenedRemainingHands: s.ability.awakenedRemainingHands,
@@ -2847,7 +2880,7 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
 
   const turnSeat = state.phase.type === 'discard' ? state.phase.turnSeat : null;
 
-  const myPlan = requireCharacterPlan(mySeatState.ability.characterId, catalog);
+  const myPlan = getEffectiveSeatPlan(mySeatState.ability, catalog);
   const grantedObs = getGrantedObservationKinds({
     plan: myPlan,
     abilityEnabled,

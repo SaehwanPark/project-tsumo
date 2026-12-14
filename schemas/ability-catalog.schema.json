@@ -101,6 +101,33 @@
         "immuneToOpeningDisrupt": {
           "type": "boolean"
         },
+        "teamOnly": {
+          "type": "boolean"
+        },
+        "copyPoolPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "excludeSelf",
+            "excludeNoAbility",
+            "excludeTeamOnly",
+            "excludeRecursiveCopy"
+          ],
+          "properties": {
+            "excludeSelf": {
+              "type": "boolean"
+            },
+            "excludeNoAbility": {
+              "type": "boolean"
+            },
+            "excludeTeamOnly": {
+              "type": "boolean"
+            },
+            "excludeRecursiveCopy": {
+              "type": "boolean"
+            }
+          }
+        },
         "defaultProfileId": {
           "type": "string",
           "minLength": 1

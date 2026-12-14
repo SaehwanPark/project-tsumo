@@ -14,6 +14,7 @@ import type {
   CharacterDefinition,
   CompiledAbilityCatalog,
   CompiledAbilityPlan,
+  CopyPoolPolicy,
   CpuPolicy,
   DeclareActionRule,
   EventTriggerRule,
@@ -1059,6 +1060,8 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
       'playableInSelector',
       'immuneToResponseBlock',
       'immuneToOpeningDisrupt',
+      'teamOnly',
+      'copyPoolPolicy',
       'defaultProfileId',
       'profiles',
     ],
@@ -1088,6 +1091,41 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
   if (raw.immuneToOpeningDisrupt !== undefined) {
     const parsed = readBoolean(raw, 'immuneToOpeningDisrupt', path, errors);
     if (parsed !== null) immuneToOpeningDisrupt = parsed;
+  }
+  let teamOnly: boolean | undefined;
+  if (raw.teamOnly !== undefined) {
+    const parsed = readBoolean(raw, 'teamOnly', path, errors);
+    if (parsed !== null) teamOnly = parsed;
+  }
+  let copyPoolPolicy: CopyPoolPolicy | undefined;
+  if (raw.copyPoolPolicy !== undefined) {
+    if (!isRecord(raw.copyPoolPolicy)) {
+      errors.push(`${path}.copyPoolPolicy: 객체여야 합니다.`);
+    } else {
+      checkAllowedKeys(
+        raw.copyPoolPolicy,
+        ['excludeSelf', 'excludeNoAbility', 'excludeTeamOnly', 'excludeRecursiveCopy'],
+        `${path}.copyPoolPolicy`,
+        errors
+      );
+      const excludeSelf = readBoolean(raw.copyPoolPolicy, 'excludeSelf', `${path}.copyPoolPolicy`, errors);
+      const excludeNoAbility = readBoolean(raw.copyPoolPolicy, 'excludeNoAbility', `${path}.copyPoolPolicy`, errors);
+      const excludeTeamOnly = readBoolean(raw.copyPoolPolicy, 'excludeTeamOnly', `${path}.copyPoolPolicy`, errors);
+      const excludeRecursiveCopy = readBoolean(raw.copyPoolPolicy, 'excludeRecursiveCopy', `${path}.copyPoolPolicy`, errors);
+      if (
+        excludeSelf !== null &&
+        excludeNoAbility !== null &&
+        excludeTeamOnly !== null &&
+        excludeRecursiveCopy !== null
+      ) {
+        copyPoolPolicy = {
+          excludeSelf,
+          excludeNoAbility,
+          excludeTeamOnly,
+          excludeRecursiveCopy,
+        };
+      }
+    }
   }
   const defaultProfileId = readNonEmptyString(raw, 'defaultProfileId', path, errors);
 
@@ -1131,6 +1169,8 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
     playableInSelector,
     ...(immuneToResponseBlock !== undefined ? { immuneToResponseBlock } : {}),
     ...(immuneToOpeningDisrupt !== undefined ? { immuneToOpeningDisrupt } : {}),
+    ...(teamOnly !== undefined ? { teamOnly } : {}),
+    ...(copyPoolPolicy !== undefined ? { copyPoolPolicy } : {}),
     defaultProfileId,
     profiles,
   };
@@ -1345,6 +1385,8 @@ export function parseAndCompileCatalog(
           playableInSelector: charDef.playableInSelector,
           immuneToResponseBlock: charDef.immuneToResponseBlock === true,
           immuneToOpeningDisrupt: charDef.immuneToOpeningDisrupt === true,
+          teamOnly: charDef.teamOnly === true,
+          copyPoolPolicy: charDef.copyPoolPolicy ?? null,
           cpuPolicy: profile.cpuPolicy,
           beforeOpeningDealRules,
           beforeNormalDrawRules,
@@ -1440,6 +1482,18 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           playableInSelector: { type: 'boolean' },
           immuneToResponseBlock: { type: 'boolean' },
           immuneToOpeningDisrupt: { type: 'boolean' },
+          teamOnly: { type: 'boolean' },
+          copyPoolPolicy: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['excludeSelf', 'excludeNoAbility', 'excludeTeamOnly', 'excludeRecursiveCopy'],
+            properties: {
+              excludeSelf: { type: 'boolean' },
+              excludeNoAbility: { type: 'boolean' },
+              excludeTeamOnly: { type: 'boolean' },
+              excludeRecursiveCopy: { type: 'boolean' },
+            },
+          },
           defaultProfileId: { type: 'string', minLength: 1 },
           profiles: {
             type: 'array',
