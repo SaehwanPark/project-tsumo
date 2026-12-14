@@ -94,7 +94,19 @@ async function run() {
       await page.keyboard.press('Enter');
     }
 
-    // 6. Check mobile viewport (390x844) for horizontal overflow
+    // 6. Test Ability Mode (능력전 + 염색가 + 만수 선언)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole('button', { name: '나가기' }).click();
+    await page.getByRole('button', { name: '능력전' }).click();
+    await page.getByRole('button', { name: '염색가' }).click();
+    await page.getByRole('button', { name: '대국 시작' }).click();
+    await page.getByLabel('내 손패').waitFor();
+    const declareManBtn = page.getByRole('button', { name: '만수 선언' });
+    await declareManBtn.waitFor();
+    await declareManBtn.click();
+    await page.getByText(/염색가 · 만수/).waitFor();
+
+    // 7. Check mobile viewport (390x844) for horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
     const hasOverflow = await page.evaluate(() => {
@@ -108,7 +120,7 @@ async function run() {
       throw new Error(`브라우저 콘솔/페이지 오류 발생: ${errors.join(' | ')}`);
     }
 
-    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 중단·재개 정상 동작');
+    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 중단·재개, 능력전(염색가) 정상 동작');
   } finally {
     await browser.close();
     server.kill();

@@ -2,15 +2,26 @@
 
 **운에도 개성이 있는 마작.** 브라우저에서 즐기는 4인 리치마작을 만듭니다.
 
-먼저 CPU 세 명과 한 판을 끝까지 즐길 수 있는 일반전을 완성합니다. 이후에는 도라가 잘 붙거나 한 가지 색을 모으기 쉬운 캐릭터를 골라 같은 규칙으로 겨루는 능력전을 추가합니다.
+먼저 CPU 세 명과 한 판을 끝까지 즐길 수 있는 일반전(동풍전·반장전)과, 첫 네 캐릭터(수집가·염색가·쌍둥이·파수꾼)를 골라 겨루는 능력전을 브라우저에서 바로 실행할 수 있습니다.
 
-현재는 기획 단계입니다. 아직 실행할 수 있는 게임은 없습니다.
+## 실행과 검증
+
+```bash
+npm install
+npm run dev            # 브라우저 개발 서버
+npm run build          # TypeScript strict 검사 + Vite 프로덕션 빌드
+npm test               # Vitest 단위·계약·fast-check 속성 테스트
+npm run verify:browser # Playwright 실화면(데스크톱/모바일·키보드/마우스·능력전) 검증
+npm run balance        # 헤드리스 일반전/능력전 밸런스 비교 실험
+```
 
 ## 문서
 
 - [게임 기획과 일반전](docs/game-design.md) · 규칙과 한국어 화면
+- [P0 확정 규칙 및 판정 예시](docs/rules-spec.md) · 미정 항목 확정안과 정산 예시
 - [능력전과 캐릭터](docs/abilities.md) · 같은 배패에서 갈리는 선택
 - [엔진 설계와 검증](docs/engineering.md) · CPU, 패보, 확률과 밸런스
+- [밸런스 비교 리포트](docs/balance-report.md) · 헤드리스 48대국 비교 결과
 - [개발 순서와 완료 기준](docs/roadmap.md)
 
 [개발 지침](AGENTS.md) · [변경 이력](CHANGELOG.md)

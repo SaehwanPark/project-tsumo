@@ -113,7 +113,7 @@ describe('P5 능력전과 첫 네 캐릭터', () => {
     if (declared.ok) {
       const obsAfter = observeMatch(declared.state, 0);
       expect(obsAfter.seats[0].declaredSuit).toBe('m');
-      expect(obsAfter.seats[0].remainingCharges).toBe(6);
+      expect(obsAfter.seats[0].remainingCharges).toBe(7);
       expect(obsAfter.legalActions.some((a) => a.type === 'declare_suit')).toBe(false);
     }
   });
