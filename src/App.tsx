@@ -8,7 +8,8 @@ import { chooseCpuAction } from './cpu/cpu';
 import {
   analyzeCallActionGuidance,
   analyzeHandGuidance,
-  CHARACTERS,
+  getCharacterPlan,
+  listPlayableCharacters,
   createMatch,
   createPrng,
   doraFromIndicator,
@@ -43,7 +44,16 @@ function formatRoundTitle(wind: MatchState['roundWind'], num: number): string {
   return `${windToLabelKo(wind)} ${num + 1}국`;
 }
 
-const ABILITY_CHARS: readonly CharacterId[] = ['collector', 'painter', 'twins', 'sentinel'];
+const PLAYABLE_CHARACTERS = listPlayableCharacters();
+const ABILITY_CHARS: readonly CharacterId[] = PLAYABLE_CHARACTERS.map((c) => c.id);
+
+function getCharacterMeta(charId: CharacterId): { readonly name: string; readonly summary: string } {
+  const plan = getCharacterPlan(charId);
+  return {
+    name: plan?.name ?? charId,
+    summary: plan?.summary ?? '',
+  };
+}
 
 function formatSuitKo(suit: 'm' | 'p' | 's'): string {
   return suit === 'm' ? '만수' : suit === 'p' ? '통수' : '삭수';
@@ -54,8 +64,8 @@ function formatPublicAbility(
   declaredSuit: 'm' | 'p' | 's' | null,
   remainingCharges: number | null
 ): string {
-  const name = CHARACTERS[charId].name;
-  if (charId === 'painter' && declaredSuit !== null) {
+  const name = getCharacterMeta(charId).name;
+  if (declaredSuit !== null) {
     return `${name} · ${formatSuitKo(declaredSuit)}(${remainingCharges ?? 0}회)`;
   }
   return name;
@@ -171,7 +181,10 @@ export function App(): ReactElement {
     setSelectedTileId(null);
     setRiichiMode(false);
     saveActiveMatch({
-      config: fresh.config,
+      config: {
+        ...fresh.config,
+        catalogSnapshot: fresh.catalogSnapshot,
+      },
       actionLog: [],
       cpuPrng: freshCpuPrng,
       savedAt: new Date().toISOString(),
@@ -479,13 +492,13 @@ export function App(): ReactElement {
                       setCharacters([cid, characters[1], characters[2], characters[3]])
                     }
                   >
-                    {CHARACTERS[cid].name}
+                    {getCharacterMeta(cid).name}
                   </button>
                 ))}
               </div>
               <p className="start-subtitle" style={{ marginBottom: 8, fontSize: '0.86rem' }}>
-                <strong>{CHARACTERS[characters[0]].name}:</strong>{' '}
-                {CHARACTERS[characters[0]].summary}
+                <strong>{getCharacterMeta(characters[0]).name}:</strong>{' '}
+                {getCharacterMeta(characters[0]).summary}
               </p>
             </div>
           )}
@@ -651,7 +664,7 @@ export function App(): ReactElement {
             </>
           )}
           {obs.abilityEnabled && seat.characterId !== 'none' && (
-            <span className="badge badge-ability" title={CHARACTERS[seat.characterId].summary}>
+            <span className="badge badge-ability" title={getCharacterMeta(seat.characterId).summary}>
               {formatPublicAbility(
                 seat.characterId,
                 seat.declaredSuit,
@@ -893,7 +906,7 @@ export function App(): ReactElement {
               {obs.abilityEnabled && obs.seats[0].characterId !== 'none' && (
                 <span
                   className="badge badge-ability"
-                  title={CHARACTERS[obs.seats[0].characterId].summary}
+                  title={getCharacterMeta(obs.seats[0].characterId).summary}
                 >
                   {formatPublicAbility(
                     obs.seats[0].characterId,
@@ -1369,7 +1382,7 @@ export function App(): ReactElement {
                       return (
                         <tr key={sIdx}>
                           <td>{SEAT_NAMES[sIdx]}</td>
-                          <td>{CHARACTERS[charId].name}</td>
+                          <td>{getCharacterMeta(charId).name}</td>
                           <td>{logs.length}회</td>
                           <td>{logs.filter((l) => l.hit).length}회</td>
                           <td>{logs.filter((l) => l.swapped).length}회</td>

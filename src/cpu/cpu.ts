@@ -2,6 +2,7 @@ import {
   calculateShantenFromCounts,
   countKinds,
   doraFromIndicator,
+  getCharacterPlan,
   getWaits,
   isRedFive,
   isTerminalOrHonor,
@@ -200,21 +201,22 @@ export function chooseCpuAction(
 
   const visibleCounts = estimateVisibleCounts(obs);
   const mySeatInfo = obs.seats[obs.mySeat];
+  const cpuPolicy = getCharacterPlan(mySeatInfo.characterId)?.cpuPolicy;
   const style: CpuStyle =
     options.style ??
-    (obs.abilityEnabled && mySeatInfo.characterId === 'collector'
-      ? 'menzen'
-      : obs.abilityEnabled &&
-          mySeatInfo.characterId === 'painter' &&
-          mySeatInfo.declaredSuit !== null
-        ? 'honitsu'
+    (obs.abilityEnabled &&
+    mySeatInfo.declaredSuit !== null &&
+    cpuPolicy?.declaredSuitStyle === 'honitsu'
+      ? 'honitsu'
+      : obs.abilityEnabled && cpuPolicy?.preferredStyle === 'menzen'
+        ? 'menzen'
         : 'balanced');
 
-  // Painter CPU suit declaration
+  // Suit declaration guided by character CPU policy
   const declareActions = actions.filter(
     (a): a is Extract<PlayerAction, { type: 'declare_suit' }> => a.type === 'declare_suit'
   );
-  if (declareActions.length > 0 && obs.abilityEnabled) {
+  if (declareActions.length > 0 && obs.abilityEnabled && cpuPolicy) {
     const suitCounts: Record<Exclude<Suit, 'z'>, number> = { m: 0, p: 0, s: 0 };
     for (const id of obs.myHand) {
       const s = kindToSuit(tileIdToKind(id));
@@ -224,7 +226,10 @@ export function chooseCpuAction(
     const bestSuit = suits.sort(
       (a, b) => suitCounts[b] - suitCounts[a]
     )[0]!;
-    if (suitCounts[bestSuit] >= 4 || mySeatInfo.discards.length >= 2) {
+    if (
+      suitCounts[bestSuit] >= cpuPolicy.suitDeclarationMinCount ||
+      mySeatInfo.discards.length >= cpuPolicy.suitDeclarationDiscardFallback
+    ) {
       const match = declareActions.find((a) => a.suit === bestSuit);
       if (match) return { action: match, nextPrng: prng };
     }

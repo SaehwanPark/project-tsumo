@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project Tsumo Ability Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "catalogVersion",
+    "characters",
+    "recipes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "catalogVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "characters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/character"
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recipe"
+      }
+    }
+  },
+  "$defs": {
+    "character": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "summary",
+        "playableInSelector",
+        "defaultProfileId",
+        "profiles"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "playableInSelector": {
+          "type": "boolean"
+        },
+        "defaultProfileId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profiles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/profile"
+          }
+        }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profileId",
+        "name",
+        "source",
+        "modes",
+        "recipeIds",
+        "cpuPolicy"
+      ],
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "east",
+              "hanchan"
+            ]
+          }
+        },
+        "recipeIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "cpuPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "preferredStyle",
+            "declaredSuitStyle",
+            "suitDeclarationMinCount",
+            "suitDeclarationDiscardFallback"
+          ],
+          "properties": {
+            "preferredStyle": {
+              "enum": [
+                "balanced",
+                "menzen"
+              ]
+            },
+            "declaredSuitStyle": {
+              "enum": [
+                "honitsu",
+                null
+              ]
+            },
+            "suitDeclarationMinCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 14
+            },
+            "suitDeclarationDiscardFallback": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            }
+          }
+        }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "recipeId",
+        "rules"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "recipeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/beforeNormalDrawRule"
+              },
+              {
+                "$ref": "#/$defs/declareActionRule"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "beforeNormalDrawRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "when",
+        "effect"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "beforeNormalDraw"
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "menzen",
+                  "declaredSuitActive",
+                  "firstRiichiExists"
+                ]
+              }
+            }
+          }
+        },
+        "effect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "probability",
+            "extraCandidates"
+          ],
+          "properties": {
+            "kind": {
+              "const": "candidateSwap"
+            },
+            "selector": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "dora",
+                    "declaredSuit",
+                    "handExactCount",
+                    "firstRiichiDiscards"
+                  ]
+                },
+                "indicators": {
+                  "const": "first"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                }
+              }
+            },
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "extraCandidates": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "consumeCharge": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "declareActionRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "actionKind",
+        "maxDiscardsExclusive",
+        "charges",
+        "oncePerRound",
+        "forbidInRiichi"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "declareAction"
+        },
+        "actionKind": {
+          "const": "declare_suit"
+        },
+        "maxDiscardsExclusive": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "charges": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "oncePerRound": {
+          "type": "boolean"
+        },
+        "forbidInRiichi": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
