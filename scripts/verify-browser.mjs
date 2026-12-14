@@ -50,6 +50,11 @@ async function run() {
     // 1. Start East match via mouse
     await page.getByRole('button', { name: '대국 시작' }).click();
     await page.getByLabel('내 손패').waitFor();
+    await page.locator('.mahjong-board').waitFor();
+    const wallCount = await page.locator('.wall-strip .wall-stack').count();
+    if (wallCount < 10) {
+      throw new Error(`예상 패산 스택 부족: ${wallCount}`);
+    }
 
     const initialHandButtons = page.locator('[aria-label="내 손패"] button');
     const handCount = await initialHandButtons.count();

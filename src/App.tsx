@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { playSoundEffect } from './audio/sound-effects';
 import { ReplayModal } from './components/ReplayModal';
 import { RuleGuideModal } from './components/RuleGuideModal';
 import { TileView } from './components/TileView';
@@ -73,6 +74,7 @@ export function App(): ReactElement {
   const [beginnerGuide, setBeginnerGuide] = useState(true);
   const [oneClickDiscard, setOneClickDiscard] = useState(true);
   const [tileAssistLabels, setTileAssistLabels] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [selectedTileId, setSelectedTileId] = useState<TileId | null>(null);
   const [riichiMode, setRiichiMode] = useState(false);
   const [hoveredKind, setHoveredKind] = useState<TileKind | null>(null);
@@ -144,18 +146,36 @@ export function App(): ReactElement {
     });
   }, [matchState, cpuPrng]);
 
-  const dispatchHumanAction = useCallback((action: PlayerAction) => {
-    setMatchState((prev) => {
-      if (!prev) return prev;
-      const res = stepMatch(prev, 0, action);
-      if (!res.ok) return prev;
-      return res.state;
-    });
-    setSelectedTileId(null);
-    setHoveredTileId(null);
-    setHoveredKind(null);
-    setRiichiMode(false);
-  }, []);
+  const dispatchHumanAction = useCallback(
+    (action: PlayerAction) => {
+      if (action.type === 'discard') {
+        playSoundEffect(action.riichi ? 'riichi' : 'discard', soundEnabled);
+      } else if (
+        action.type === 'chi' ||
+        action.type === 'pon' ||
+        action.type === 'minkan' ||
+        action.type === 'ankan' ||
+        action.type === 'kakan'
+      ) {
+        playSoundEffect('call', soundEnabled);
+      } else if (action.type === 'tsumo' || action.type === 'ron') {
+        playSoundEffect('win', soundEnabled);
+      } else if (action.type === 'next_round') {
+        playSoundEffect('draw', soundEnabled);
+      }
+      setMatchState((prev) => {
+        if (!prev) return prev;
+        const res = stepMatch(prev, 0, action);
+        if (!res.ok) return prev;
+        return res.state;
+      });
+      setSelectedTileId(null);
+      setHoveredTileId(null);
+      setHoveredKind(null);
+      setRiichiMode(false);
+    },
+    [soundEnabled]
+  );
 
   const obs = useMemo(
     () => (matchState ? observeMatch(matchState, 0) : null),
@@ -214,6 +234,19 @@ export function App(): ReactElement {
             currentPrng = nextPrng;
             const res = stepMatch(prev, s, action);
             if (res.ok) {
+              if (action.type === 'discard') {
+                playSoundEffect(action.riichi ? 'riichi' : 'discard', soundEnabled);
+              } else if (
+                action.type === 'chi' ||
+                action.type === 'pon' ||
+                action.type === 'minkan' ||
+                action.type === 'ankan' ||
+                action.type === 'kakan'
+              ) {
+                playSoundEffect('call', soundEnabled);
+              } else if (action.type === 'tsumo' || action.type === 'ron') {
+                playSoundEffect('win', soundEnabled);
+              }
               setCpuPrng(currentPrng);
               return res.state;
             }
@@ -232,6 +265,7 @@ export function App(): ReactElement {
     noCallToggle,
     autoWinToggle,
     riichiAutoToggle,
+    soundEnabled,
     dispatchHumanAction,
   ]);
 
@@ -464,39 +498,29 @@ export function App(): ReactElement {
       ? handGuidance.discardGuides.get(previewTileId) ?? null
       : null;
 
-  const renderOpponentSeat = (seatIdx: 1 | 2 | 3, positionClass: string) => {
-    const seat = obs.seats[seatIdx];
-    const isTurn = obs.turnSeat === seatIdx;
-    return (
-      <article
-        key={seatIdx}
-        className={`seat-card ${positionClass} ${isTurn ? 'turn-active' : ''}`}
-      >
-        <div className="seat-header">
-          <div className="seat-badges">
-            <span className="badge">{windToLabelKo(seat.wind)}</span>
-            <strong>{SEAT_NAMES[seatIdx]}</strong>
-            {seat.isDealer && <span className="badge badge-dealer">친</span>}
-            {seat.isRiichi && (
-              <>
-                <span className="badge badge-riichi">리치</span>
-                <span className="riichi-stick" title="리치봉 1,000점" aria-hidden="true" />
-              </>
-            )}
-            {obs.abilityEnabled && seat.characterId !== 'none' && (
-              <span className="badge badge-ability" title={CHARACTERS[seat.characterId].summary}>
-                {formatPublicAbility(
-                  seat.characterId,
-                  seat.declaredSuit,
-                  seat.remainingCharges
-                )}
-              </span>
-            )}
-          </div>
-          <span className="seat-score">{seat.score.toLocaleString()}점</span>
-        </div>
+  const totalWallStacks = Math.ceil((obs.remainingWallCount + 14) / 2);
+  const topWallStacks = Math.min(14, totalWallStacks);
+  const rightWallStacks = Math.min(11, Math.max(0, totalWallStacks - 14));
+  const bottomWallStacks = Math.min(11, Math.max(0, totalWallStacks - 25));
+  const leftWallStacks = Math.min(11, Math.max(0, totalWallStacks - 36));
 
-        <div className="discards-grid" aria-label={`${SEAT_NAMES[seatIdx]} 버림패`}>
+  const renderWallStrip = (activeCount: number, maxCount: number, label: string) => (
+    <div className="wall-strip" aria-label={label} title={`${label} (${activeCount * 2}장)`}>
+      {Array.from({ length: maxCount }).map((_, idx) => (
+        <span
+          key={idx}
+          className={idx < activeCount ? 'wall-stack' : 'wall-stack-empty'}
+        />
+      ))}
+    </div>
+  );
+
+  const renderDiscardRiver = (seatIdx: 0 | 1 | 2 | 3, rotatedClass: string) => {
+    const seat = obs.seats[seatIdx];
+    const riverLabel = seatIdx === 0 ? '내 버림패' : `${SEAT_NAMES[seatIdx]} 버림패`;
+    return (
+      <div className={rotatedClass}>
+        <div className="discards-grid" aria-label={riverLabel}>
           {seat.discards
             .filter((d) => d.calledBySeat === null)
             .map((d, idx) => (
@@ -512,16 +536,63 @@ export function App(): ReactElement {
               />
             ))}
         </div>
+      </div>
+    );
+  };
+
+  const renderOpponentArea = (
+    seatIdx: 1 | 2 | 3,
+    areaClass: string,
+    vertical: boolean
+  ) => {
+    const seat = obs.seats[seatIdx];
+    const isTurn = obs.turnSeat === seatIdx;
+    return (
+      <article key={seatIdx} className={areaClass} aria-label={SEAT_NAMES[seatIdx]}>
+        <div className={`opp-plate ${isTurn ? 'turn-active' : ''}`}>
+          <span className="badge">{windToLabelKo(seat.wind)}</span>
+          <strong>{SEAT_NAMES[seatIdx]}</strong>
+          {seat.isDealer && <span className="badge badge-dealer">친</span>}
+          {seat.isRiichi && (
+            <>
+              <span className="badge badge-riichi">리치</span>
+              <span className="riichi-stick" title="리치봉 1,000점" aria-hidden="true" />
+            </>
+          )}
+          {obs.abilityEnabled && seat.characterId !== 'none' && (
+            <span className="badge badge-ability" title={CHARACTERS[seat.characterId].summary}>
+              {formatPublicAbility(
+                seat.characterId,
+                seat.declaredSuit,
+                seat.remainingCharges
+              )}
+            </span>
+          )}
+          <span className="seat-score">{seat.score.toLocaleString()}점</span>
+        </div>
+
+        <div
+          className={vertical ? 'standing-hand-v' : 'standing-hand-h'}
+          aria-label={`${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
+        >
+          {Array.from({ length: seat.handCount }).map((_, idx) =>
+            vertical ? (
+              <span key={idx} className="side-tile-back" aria-hidden="true" />
+            ) : (
+              <TileView key={idx} faceDown size="xs" />
+            )
+          )}
+        </div>
 
         {seat.melds.length > 0 && (
-          <div className="melds-row">
+          <div className="melds-row" aria-label={`${SEAT_NAMES[seatIdx]} 부로`}>
             {seat.melds.map((m, mIdx) => (
               <div key={mIdx} className="meld-group">
                 {m.tiles.map((tid, tIdx) => (
                   <TileView
                     key={tIdx}
                     tileId={tid}
-                    size="sm"
+                    size="xs"
                     faceDown={m.kind === 'ankan' && (tIdx === 0 || tIdx === 3)}
                   />
                 ))}
@@ -560,6 +631,19 @@ export function App(): ReactElement {
             onClick={() => setTileAssistLabels((v) => !v)}
           >
             패 이름 표기
+          </button>
+          <button
+            type="button"
+            className={`toggle-chip ${soundEnabled ? 'active' : ''}`}
+            onClick={() => {
+              setSoundEnabled((v) => {
+                const next = !v;
+                if (next) playSoundEffect('click', true);
+                return next;
+              });
+            }}
+          >
+            효과음
           </button>
           <button
             type="button"
@@ -616,40 +700,90 @@ export function App(): ReactElement {
         </div>
       </header>
 
-      <main className="table-layout">
-        {/* 4-seat Mahjong Table: 대면(top), 상가(left), 하가(right), 나(bottom) */}
-        {renderOpponentSeat(2, 'seat-top')}
-        {renderOpponentSeat(3, 'seat-left')}
-        {renderOpponentSeat(1, 'seat-right')}
+      <main className="table-stage">
+        {/* Realistic 4-seat Mahjong Table */}
+        <section className="mahjong-board" aria-label="마작 탁">
+          {renderOpponentArea(2, 'opp-top', false)}
+          {renderOpponentArea(3, 'opp-left', true)}
+          {renderOpponentArea(1, 'opp-right', true)}
 
-        {/* Table Center */}
-        <section className="center-table" aria-label="탁 중앙 정보">
-          <div className="round-info">
-            <span className="round-title">
-              {formatRoundTitle(obs.roundWind, obs.roundNumber)}
-            </span>
-            <span>{obs.honba}본장</span>
-            <span>공탁 {obs.kyoutaku}</span>
-            <span>남은 패 {obs.remainingWallCount}장</span>
-          </div>
-          <div className="dora-box">
-            <span>도라 표시패</span>
-            {obs.doraIndicators.map((k, idx) => (
-              <TileView key={idx} kind={k} size="sm" onHover={setHoveredKind} />
-            ))}
-            {beginnerGuide && doraKinds.length > 0 && (
-              <span className="dora-actual-hint">
-                (실제 도라: {doraKinds.map(tileKindToLabel).join(' · ')})
-              </span>
-            )}
-          </div>
-          {obs.discardedTileId !== null && obs.fromSeat !== null && (
-            <div className="latest-discard-callout" role="status">
-              <span>{SEAT_NAMES[obs.fromSeat]} 타패</span>
-              <TileView tileId={obs.discardedTileId} size="sm" onHover={setHoveredKind} />
-              <strong>{tileIdToLabel(obs.discardedTileId)}</strong>
+          <div className="table-center-arena">
+            {/* Top River + Top Wall (대면) */}
+            <div className="river-zone river-zone-top">
+              {renderWallStrip(topWallStacks, 14, '상단 패산 및 왕패')}
+              {renderDiscardRiver(2, 'river-rotated-top')}
+              {obs.seats[2].isRiichi && <span className="riichi-stick" aria-hidden="true" />}
             </div>
-          )}
+
+            {/* Left River + Left Wall (상가) */}
+            <div className="river-zone river-zone-left">
+              <div className="river-side-wrap">
+                {renderDiscardRiver(3, 'river-rotated-left')}
+              </div>
+              {renderWallStrip(leftWallStacks, 11, '좌측 패산')}
+            </div>
+
+            {/* Digital Mahjong Center Compass */}
+            <section className="center-compass" aria-label="탁 중앙 정보">
+              <div className="compass-seats">
+                <span className={`cseat cseat-top ${obs.turnSeat === 2 ? 'active' : ''}`}>
+                  {windToLabelKo(obs.seats[2].wind)} {obs.seats[2].score.toLocaleString()}
+                </span>
+                <span className={`cseat cseat-left ${obs.turnSeat === 3 ? 'active' : ''}`}>
+                  {windToLabelKo(obs.seats[3].wind)} {obs.seats[3].score.toLocaleString()}
+                </span>
+                <div className="compass-core">
+                  <div className="round-title">
+                    {formatRoundTitle(obs.roundWind, obs.roundNumber)}
+                  </div>
+                  <div className="round-sub">
+                    {obs.honba}본장 · 공탁 {obs.kyoutaku} · 잔여 {obs.remainingWallCount}장
+                  </div>
+                </div>
+                <span className={`cseat cseat-right ${obs.turnSeat === 1 ? 'active' : ''}`}>
+                  {windToLabelKo(obs.seats[1].wind)} {obs.seats[1].score.toLocaleString()}
+                </span>
+                <span className={`cseat cseat-bottom ${obs.turnSeat === 0 ? 'active' : ''}`}>
+                  {windToLabelKo(obs.seats[0].wind)} {obs.seats[0].score.toLocaleString()}
+                </span>
+              </div>
+
+              <div className="dora-box">
+                <span>도라</span>
+                {obs.doraIndicators.map((k, idx) => (
+                  <TileView key={idx} kind={k} size="xs" onHover={setHoveredKind} />
+                ))}
+                {beginnerGuide && doraKinds.length > 0 && (
+                  <span className="dora-actual-hint">
+                    → {doraKinds.map(tileKindToLabel).join(' · ')}
+                  </span>
+                )}
+              </div>
+
+              {obs.discardedTileId !== null && obs.fromSeat !== null && (
+                <div className="latest-discard-callout" role="status">
+                  <span>{SEAT_NAMES[obs.fromSeat]}</span>
+                  <TileView tileId={obs.discardedTileId} size="xs" onHover={setHoveredKind} />
+                  <strong>{tileIdToLabel(obs.discardedTileId)}</strong>
+                </div>
+              )}
+            </section>
+
+            {/* Right River + Right Wall (하가) */}
+            <div className="river-zone river-zone-right">
+              <div className="river-side-wrap">
+                {renderDiscardRiver(1, 'river-rotated-right')}
+              </div>
+              {renderWallStrip(rightWallStacks, 11, '우측 패산')}
+            </div>
+
+            {/* Bottom River + Bottom Wall (나) */}
+            <div className="river-zone river-zone-bottom">
+              {obs.seats[0].isRiichi && <span className="riichi-stick" aria-hidden="true" />}
+              {renderDiscardRiver(0, '')}
+              {renderWallStrip(bottomWallStacks, 11, '내 앞 패산')}
+            </div>
+          </div>
         </section>
 
         {/* My Area (Seat 0) */}
@@ -717,43 +851,6 @@ export function App(): ReactElement {
             </div>
           )}
 
-          {/* My discards & melds */}
-          <div className="my-discard-meld-row">
-            <div className="discards-grid" aria-label="내 버림패">
-              {obs.seats[0].discards
-                .filter((d) => d.calledBySeat === null)
-                .map((d, idx) => (
-                  <TileView
-                    key={idx}
-                    tileId={d.tileId}
-                    size="sm"
-                    isTsumogiri={d.isTsumogiri}
-                    isRiichi={d.isRiichi}
-                    highlighted={activeHighlightKind === tileIdToKind(d.tileId)}
-                    isDora={doraKinds.includes(tileIdToKind(d.tileId))}
-                    onHover={setHoveredKind}
-                  />
-                ))}
-            </div>
-
-            {obs.seats[0].melds.length > 0 && (
-              <div className="melds-row" aria-label="내 부로">
-                {obs.seats[0].melds.map((m, mIdx) => (
-                  <div key={mIdx} className="meld-group">
-                    {m.tiles.map((tid, tIdx) => (
-                      <TileView
-                        key={tIdx}
-                        tileId={tid}
-                        size="md"
-                        faceDown={m.kind === 'ankan' && (tIdx === 0 || tIdx === 3)}
-                      />
-                    ))}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Beginner Discard / Wait Preview Bar */}
           {beginnerGuide && obs.phaseType === 'discard' && obs.turnSeat === 0 && (
             <div className="discard-guide-bar" role="status" aria-label="버림패 도움말">
@@ -820,35 +917,54 @@ export function App(): ReactElement {
             </div>
           )}
 
-          {/* My closed hand */}
-          <div className="hand-row" aria-label="내 손패">
-            {displayHand.map((tileId, idx) => {
-              const kind = tileIdToKind(tileId);
-              const isDiscardable = obs.legalActions.some(
-                (a) => a.type === 'discard' && a.tileId === tileId && a.riichi === riichiMode
-              );
-              const isDrawn = obs.drawnTileId === tileId && idx === displayHand.length - 1;
-              const guide = handGuidance?.discardGuides.get(tileId);
-              return (
-                <TileView
-                  key={tileId}
-                  tileId={tileId}
-                  size="lg"
-                  interactive
-                  disabled={!isDiscardable}
-                  selected={selectedTileId === tileId}
-                  highlighted={activeHighlightKind === kind}
-                  isDrawn={isDrawn}
-                  isDora={doraKinds.includes(kind)}
-                  recommended={Boolean(beginnerGuide && guide?.isRecommended && isDiscardable)}
-                  dangerLevel={beginnerGuide && guide ? guide.dangerLevel : 'neutral'}
-                  showAssistLabel={tileAssistLabels}
-                  onClick={() => handleTileClick(tileId)}
-                  onHover={setHoveredKind}
-                  onHoverTileId={setHoveredTileId}
-                />
-              );
-            })}
+          {/* My closed hand & melds */}
+          <div className="my-hand-melds">
+            <div className="hand-row" aria-label="내 손패">
+              {displayHand.map((tileId, idx) => {
+                const kind = tileIdToKind(tileId);
+                const isDiscardable = obs.legalActions.some(
+                  (a) => a.type === 'discard' && a.tileId === tileId && a.riichi === riichiMode
+                );
+                const isDrawn = obs.drawnTileId === tileId && idx === displayHand.length - 1;
+                const guide = handGuidance?.discardGuides.get(tileId);
+                return (
+                  <TileView
+                    key={tileId}
+                    tileId={tileId}
+                    size="lg"
+                    interactive
+                    disabled={!isDiscardable}
+                    selected={selectedTileId === tileId}
+                    highlighted={activeHighlightKind === kind}
+                    isDrawn={isDrawn}
+                    isDora={doraKinds.includes(kind)}
+                    recommended={Boolean(beginnerGuide && guide?.isRecommended && isDiscardable)}
+                    dangerLevel={beginnerGuide && guide ? guide.dangerLevel : 'neutral'}
+                    showAssistLabel={tileAssistLabels}
+                    onClick={() => handleTileClick(tileId)}
+                    onHover={setHoveredKind}
+                    onHoverTileId={setHoveredTileId}
+                  />
+                );
+              })}
+            </div>
+
+            {obs.seats[0].melds.length > 0 && (
+              <div className="melds-row" aria-label="내 부로">
+                {obs.seats[0].melds.map((m, mIdx) => (
+                  <div key={mIdx} className="meld-group">
+                    {m.tiles.map((tid, tIdx) => (
+                      <TileView
+                        key={tIdx}
+                        tileId={tid}
+                        size="md"
+                        faceDown={m.kind === 'ankan' && (tIdx === 0 || tIdx === 3)}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Action bar */}
