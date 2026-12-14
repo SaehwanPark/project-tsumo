@@ -4,6 +4,8 @@
 
 이 문서 묶음은 사키 포터블과 아치가편에서 가져온 **43개 캐릭터 원형을 단계적으로 모두 도입**하기 위한 구현 지침이다. 현재 구현된 수집가·염색가·쌍둥이·파수꾼은 별도로 유지한다. 설계 문서의 존재는 새 캐릭터가 구현되었다는 뜻이 아니며, 실제 진행 상태는 [도입 계획](implementation-plan.md)과 연결된 GitHub 이슈에서 관리한다.
 
+[총괄 이슈 #13](https://github.com/SaehwanPark/project-tsumo/issues/13)이 전체 진행을 추적한다. 구현 에이전트의 첫 작업은 [E0 기반 이관 #14](https://github.com/SaehwanPark/project-tsumo/issues/14)다.
+
 ## 읽는 순서
 
 | 필요한 작업 | 문서 | 읽을 내용 |

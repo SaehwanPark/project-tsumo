@@ -21,20 +21,20 @@
 
 ## 전체 범위와 의존 관계
 
-총괄 이슈와 단계별 이슈는 등록 후 이 표에 연결한다. 기존에 열린 구현 이슈는 없었으며, 완료된 P0~P6를 다시 구현하는 계획이 아니다.
+[총괄 이슈 #13](https://github.com/SaehwanPark/project-tsumo/issues/13)에서 전체 진행을 추적한다. 개발은 [E0 기반 이관 #14](https://github.com/SaehwanPark/project-tsumo/issues/14)부터 시작한다. 완료된 P0~P6를 다시 구현하는 계획이 아니다.
 
 | 단계 | 완료 선행 | 담당 캐릭터 | 수 | 상태 | GitHub 이슈 |
 |---|---|---|---:|---|---|
-| E0 기반 | 기존 P6 | 수집가·염색가·쌍둥이·파수꾼 보존 및 이관 | 기존 4 | 계획 | 등록 예정 |
-| E1 기본 등록 | E0 | C08 하지메, C16 야스코, C19 유우, C25 세라, C26 이즈미, C27 히로코, C29 요시코, C30 히토미, C38 토모키, C39 사토미, C42 쿄타로 | 11 | 계획 | 등록 예정 |
-| E2 사건·상태 | E1 | C02 노도카, C03 유키, C09 쥰, C20 쿠로, C22 아코, C34 스미레, C36 세이코, C40 야에, C43 케이 | 9 | 계획 | 등록 예정 |
-| E3 관측·반응 | E2 | C04 히사, C05 마코, C06 토오카, C10 미호코, C12 미하루, C14 모모코 | 6 | 계획 | 등록 예정 |
-| E4 배패·기록 | E3 | C11 카나, C13 유미, C15 카오리, C21 아라타, C23 류카, C33 테루, C35 타카미, C41 하루에 | 8 | 계획 | 등록 예정 |
-| E5 특수 쯔모 | E4 | C01 사키, C07 코로모, C24 토키 | 3 | 계획 | 등록 예정 |
-| E6 장 지배 | E5 | C18 시즈노, C28 키라메, C37 아와이 | 3 | 계획 | 등록 예정 |
-| E7 팀 계승 | E6 | C31 마이루, C32 히메코 | 2 | 계획 | 등록 예정 |
-| E8 복사 | E7 | C17 마호 | 1 | 계획 | 등록 예정 |
-| E9 통합 검증 | E8 | 43명 전체와 기존 네 능력 | 전체 | 계획 | 등록 예정 |
+| E0 기반 | 기존 P6 | 수집가·염색가·쌍둥이·파수꾼 보존 및 이관 | 기존 4 | 계획 | [#14](https://github.com/SaehwanPark/project-tsumo/issues/14) |
+| E1 기본 등록 | E0 | C08 하지메, C16 야스코, C19 유우, C25 세라, C26 이즈미, C27 히로코, C29 요시코, C30 히토미, C38 토모키, C39 사토미, C42 쿄타로 | 11 | 계획 | [#15](https://github.com/SaehwanPark/project-tsumo/issues/15) |
+| E2 사건·상태 | E1 | C02 노도카, C03 유키, C09 쥰, C20 쿠로, C22 아코, C34 스미레, C36 세이코, C40 야에, C43 케이 | 9 | 계획 | [#16](https://github.com/SaehwanPark/project-tsumo/issues/16) |
+| E3 관측·반응 | E2 | C04 히사, C05 마코, C06 토오카, C10 미호코, C12 미하루, C14 모모코 | 6 | 계획 | [#17](https://github.com/SaehwanPark/project-tsumo/issues/17) |
+| E4 배패·기록 | E3 | C11 카나, C13 유미, C15 카오리, C21 아라타, C23 류카, C33 테루, C35 타카미, C41 하루에 | 8 | 계획 | [#18](https://github.com/SaehwanPark/project-tsumo/issues/18) |
+| E5 특수 쯔모 | E4 | C01 사키, C07 코로모, C24 토키 | 3 | 계획 | [#19](https://github.com/SaehwanPark/project-tsumo/issues/19) |
+| E6 장 지배 | E5 | C18 시즈노, C28 키라메, C37 아와이 | 3 | 계획 | [#20](https://github.com/SaehwanPark/project-tsumo/issues/20) |
+| E7 팀 계승 | E6 | C31 마이루, C32 히메코 | 2 | 계획 | [#21](https://github.com/SaehwanPark/project-tsumo/issues/21) |
+| E8 복사 | E7 | C17 마호 | 1 | 계획 | [#22](https://github.com/SaehwanPark/project-tsumo/issues/22) |
+| E9 통합 검증 | E8 | 43명 전체와 기존 네 능력 | 전체 | 계획 | [#23](https://github.com/SaehwanPark/project-tsumo/issues/23) |
 
 **새 캐릭터 합계는 11+9+6+8+3+3+2+1=43명이다.** C01~C43은 제공 자료에 대응하는 안정적인 참조 ID이며, 표시명이나 실행 레시피 ID와 분리한다. 각 캐릭터의 최종 도입 책임은 위 표의 한 단계에만 둔다.
 
