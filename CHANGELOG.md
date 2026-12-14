@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.13.0 (2026-12-14)
+- 능력 확장 E4: 배패·완성 목표·국간 기록 캐릭터 8명(C11 카나·C13 유미·C15 카오리·C21 아라타·C23 류카·C33 테루·C35 타카미·C41 하루에) 도입, `waitPatternSets`(아라타 7종 통패 대기)·`openingHandGoal`·`abandon_goal`·`targetGoal` 관측·`updateTeruChain`(기본점 비교 연쇄)·`takamiHarvest`(첫 버림패 종류 기록·오라스 1회 수확) 추가 및 E4 계약 검증(`tests/ability-e4.test.ts`) 완료
+
 ## 0.12.0 (2026-12-14)
 - 능력 확장 E3: 정보·반응 권한 캐릭터 6명(C04 히사·C05 마코·C06 토오카·C10 미호코·C12 미하루·C14 모모코) 도입, `beforeCallResponse`(모모코 스텔스·후리텐 전이·노도카 면역)·`observation`(텐파이/위험패/손패 수종 분포) 권한 분리·`liveWallWinningCountAtMost`·`riichiIppatsuHighValue`·`openingHandSuitFocus` 추가, 미하루 위험패 재확인 UI 및 E3 계약 검증(`tests/ability-e3.test.ts`) 추가
 

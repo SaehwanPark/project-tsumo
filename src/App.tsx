@@ -80,6 +80,12 @@ function formatPublicAbility(seat: SeatObservation['seats'][number]): string {
   if (seat.targetingLeader) {
     tags.push('선두 조준');
   }
+  if (seat.teruChainCount > 0) {
+    tags.push(`연쇄 ${seat.teruChainCount}`);
+  }
+  if (seat.takamiSeedCount > 0) {
+    tags.push(`씨앗 ${seat.takamiSeedCount}종`);
+  }
   return tags.length > 0 ? `${name} · ${tags.join(' · ')}` : name;
 }
 
@@ -977,6 +983,21 @@ export function App(): ReactElement {
                 <span className="badge badge-positive">
                   대기: {currentWaits.map(tileKindToLabel).join(' · ')}
                 </span>
+              )}
+              {obs.abilityObservation?.targetGoal && (
+                <span className="badge badge-ability">
+                  목표: {obs.abilityObservation.targetGoal.name} (필요:{' '}
+                  {obs.abilityObservation.targetGoal.missingKinds.slice(0, 6).map(tileKindToLabel).join('·') || '완성'})
+                </span>
+              )}
+              {obs.legalActions.some((a) => a.type === 'abandon_goal') && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => dispatchHumanAction({ type: 'abandon_goal' })}
+                >
+                  목표 포기
+                </button>
               )}
               {dangerConfirmedTileId !== null && (
                 <span className="badge badge-riichi" role="alert">

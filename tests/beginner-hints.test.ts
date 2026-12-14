@@ -35,6 +35,8 @@ function makeBaseObs(overrides: Partial<SeatObservation> = {}): SeatObservation 
     counterAttackActive: false,
     postCallBoostActive: false,
     targetingLeader: false,
+    teruChainCount: 0,
+    takamiSeedCount: 0,
   });
 
   return {

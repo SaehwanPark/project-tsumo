@@ -40,6 +40,7 @@ describe('E0 능력 레시피 스키마·카탈로그·동일성 계약', () => 
     const reordered: AbilityCatalog = {
       recipes: [...base.recipes].reverse(),
       characters: [...base.characters].reverse(),
+      ...(base.waitPatternSets ? { waitPatternSets: base.waitPatternSets } : {}),
       catalogVersion: base.catalogVersion,
       schemaVersion: base.schemaVersion,
     };

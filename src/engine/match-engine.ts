@@ -165,10 +165,19 @@ function setupRound(
     prevAbilities ? resetSeatAbilityForNewRound(prevAbilities[3]) : createInitialSeatAbility(chars[3]),
   ];
 
+  const isOorasu =
+    (base.config.mode === 'east' && base.roundWind === 'east' && base.roundNumber === 3) ||
+    (base.config.mode === 'hanchan' && base.roundWind === 'south' && base.roundNumber === 3) ||
+    (base.config.mode === 'east' && base.roundWind === 'south') ||
+    (base.config.mode === 'hanchan' && base.roundWind === 'west');
+
   const dealResult = executeBeforeOpeningDeal({
     plans,
     abilityEnabled: base.config.abilityEnabled === true,
     handIndex: base.handIndex,
+    roundNumber: base.roundNumber,
+    isOorasu,
+    scores,
     mode: base.config.mode,
     seatAbilities,
     hands,
@@ -177,6 +186,7 @@ function setupRound(
   });
 
   const dealtHands = dealResult.hands;
+  const finalSeatAbilities = dealResult.seatAbilities;
   const wall = dealResult.nextWall;
   const nextAbilityRng = dealResult.nextPrng;
   const firstDraw = wall[0];
@@ -189,10 +199,10 @@ function setupRound(
   dealtHands[base.dealerSeat] = dealerHand;
 
   const seats: [SeatState, SeatState, SeatState, SeatState] = [
-    { ...createInitialSeatState(0, scores[0], dealtHands[0], chars[0]), ability: seatAbilities[0] },
-    { ...createInitialSeatState(1, scores[1], dealtHands[1], chars[1]), ability: seatAbilities[1] },
-    { ...createInitialSeatState(2, scores[2], dealtHands[2], chars[2]), ability: seatAbilities[2] },
-    { ...createInitialSeatState(3, scores[3], dealtHands[3], chars[3]), ability: seatAbilities[3] },
+    { ...createInitialSeatState(0, scores[0], dealtHands[0], chars[0]), ability: finalSeatAbilities[0] },
+    { ...createInitialSeatState(1, scores[1], dealtHands[1], chars[1]), ability: finalSeatAbilities[1] },
+    { ...createInitialSeatState(2, scores[2], dealtHands[2], chars[2]), ability: finalSeatAbilities[2] },
+    { ...createInitialSeatState(3, scores[3], dealtHands[3], chars[3]), ability: finalSeatAbilities[3] },
   ];
 
   return {
@@ -491,6 +501,10 @@ function getDiscardLegalActions(state: MatchState, seat: SeatIndex): PlayerActio
     actions.push({ type: 'declare_suit', suit: 's' });
   }
 
+  if (seatState.ability.activeGoal !== null) {
+    actions.push({ type: 'abandon_goal' });
+  }
+
   // Ankan & Kakan
   if (drawnId !== null && state.kanCount < 4 && state.wall.length >= 1) {
     const closedCounts = countKinds(seatState.hand.map(tileIdToKind));
@@ -731,6 +745,8 @@ function actionsEqual(a: PlayerAction, b: PlayerAction): boolean {
       return b.type === 'discard' && a.tileId === b.tileId && a.riichi === b.riichi;
     case 'declare_suit':
       return b.type === 'declare_suit' && a.suit === b.suit;
+    case 'abandon_goal':
+      return b.type === 'abandon_goal';
     case 'ankan':
       return b.type === 'ankan' && a.kind === b.kind;
     case 'kakan':
@@ -861,7 +877,11 @@ function triggerSeatAbilityEvent(
   state: MatchState,
   seat: SeatIndex,
   event: AbilityTriggerEvent,
-  meldKind?: 'chi' | 'pon' | 'daiminkan' | 'kakan' | 'ankan'
+  options?: {
+    readonly meldKind?: 'chi' | 'pon' | 'daiminkan' | 'kakan' | 'ankan';
+    readonly discardKind?: TileKind;
+    readonly winBasePoints?: number;
+  }
 ): SeatAbilityState {
   const seatState = state.seats[seat];
   const catalog = getStateCatalog(state);
@@ -871,7 +891,9 @@ function triggerSeatAbilityEvent(
     abilityEnabled: state.config.abilityEnabled === true,
     seatAbility: seatState.ability,
     event,
-    ...(meldKind !== undefined ? { meldKind } : {}),
+    ...(options?.meldKind !== undefined ? { meldKind: options.meldKind } : {}),
+    ...(options?.discardKind !== undefined ? { discardKind: options.discardKind } : {}),
+    ...(options?.winBasePoints !== undefined ? { winBasePoints: options.winBasePoints } : {}),
   });
 }
 
@@ -944,6 +966,8 @@ function buildNormalDrawContextForSeat(
     isRiichi: owner.isRiichi,
     isIppatsu: owner.isIppatsu,
     ownerMaxIppatsuHan: getSeatMaxIppatsuHan(state, ownerSeat, ownerWinningWaits),
+    structuralWaits: getSeatWaits(owner),
+    waitPatternSets: getStateCatalog(state).waitPatternSets,
   };
 }
 
@@ -981,12 +1005,15 @@ function finalizeRound(
       nextAbility = triggerSeatAbilityEvent(
         state,
         s.seat,
-        s.seat === result.winnerSeat ? 'onSelfWin' : 'onOtherWin'
+        s.seat === result.winnerSeat ? 'onSelfWin' : 'onOtherWin',
+        s.seat === result.winnerSeat ? { winBasePoints: result.scoreResult.basePoints } : undefined
       );
     } else if (result.kind === 'ron') {
-      const isWinner = result.winners.some((w) => w.seat === s.seat);
-      if (isWinner) {
-        nextAbility = triggerSeatAbilityEvent(state, s.seat, 'onSelfWin');
+      const winnerInfo = result.winners.find((w) => w.seat === s.seat);
+      if (winnerInfo) {
+        nextAbility = triggerSeatAbilityEvent(state, s.seat, 'onSelfWin', {
+          winBasePoints: winnerInfo.scoreResult.basePoints,
+        });
       } else {
         nextAbility = triggerSeatAbilityEvent(state, s.seat, 'onOtherWin');
         if (s.seat === result.fromSeat) {
@@ -1670,7 +1697,7 @@ function executeCallMeld(
     working,
     callerSeat,
     'onMeldConfirmed',
-    confirmedMeldKind
+    { meldKind: confirmedMeldKind }
   );
   if (callerAbilityAfterMeld !== working.seats[callerSeat].ability) {
     working = {
@@ -1858,6 +1885,34 @@ function stepDiscardPhase(
     };
   }
 
+  if (action.type === 'abandon_goal') {
+    const updatedSeats = state.seats.map((st, idx) =>
+      idx === seat
+        ? {
+            ...st,
+            ability: {
+              ...st.ability,
+              activeGoal: null,
+            },
+          }
+        : st
+    ) as [SeatState, SeatState, SeatState, SeatState];
+    events.push({
+      type: 'abandon_goal',
+      seat,
+      message: '목표 패형을 포기하고 일반 진행으로 전환했습니다.',
+    });
+    return {
+      ok: true,
+      state: {
+        ...state,
+        seats: updatedSeats,
+        actionLog: [...state.actionLog, { seat, action }],
+      },
+      events,
+    };
+  }
+
   if (action.type === 'kyuushu') {
     return {
       ok: true,
@@ -1935,7 +1990,7 @@ function stepDiscardPhase(
       ...working,
       seats: working.seats.map((st, idx) =>
         idx === seat
-          ? { ...st, ability: triggerSeatAbilityEvent(working, seat, 'onMeldConfirmed', 'ankan') }
+          ? { ...st, ability: triggerSeatAbilityEvent(working, seat, 'onMeldConfirmed', { meldKind: 'ankan' }) }
           : st
       ) as [SeatState, SeatState, SeatState, SeatState],
     };
@@ -2025,7 +2080,7 @@ function stepDiscardPhase(
       ...working,
       seats: working.seats.map((st, idx) =>
         idx === seat
-          ? { ...st, ability: triggerSeatAbilityEvent(working, seat, 'onMeldConfirmed', 'kakan') }
+          ? { ...st, ability: triggerSeatAbilityEvent(working, seat, 'onMeldConfirmed', { meldKind: 'kakan' }) }
           : st
       ) as [SeatState, SeatState, SeatState, SeatState],
     };
@@ -2047,8 +2102,30 @@ function stepDiscardPhase(
     };
 
     const publicDoraKinds = new Set(getDoraIndicators(state).map(doraFromIndicator));
+    const discardedKind = tileIdToKind(action.tileId);
     const discardedIsPublicDoraOrRed =
-      isRedFive(action.tileId) || publicDoraKinds.has(tileIdToKind(action.tileId));
+      isRedFive(action.tileId) || publicDoraKinds.has(discardedKind);
+    const isFirstDiscard = state.seats[seat].discards.length === 0;
+    const catalogForSeat = getStateCatalog(state);
+    const seatPlan = requireCharacterPlan(state.seats[seat].ability.characterId, catalogForSeat);
+    let nextSeatAbility = state.seats[seat].ability;
+    if (isFirstDiscard) {
+      nextSeatAbility = applyAbilityEventTrigger({
+        plan: seatPlan,
+        abilityEnabled: state.config.abilityEnabled === true,
+        seatAbility: nextSeatAbility,
+        event: 'onFirstDiscard',
+        discardKind: discardedKind,
+      });
+    }
+    if (discardedIsPublicDoraOrRed) {
+      nextSeatAbility = applyAbilityEventTrigger({
+        plan: seatPlan,
+        abilityEnabled: state.config.abilityEnabled === true,
+        seatAbility: nextSeatAbility,
+        event: 'onDiscardPublicDoraOrRed',
+      });
+    }
 
     const updatedSeats = state.seats.map((st, idx) => {
       if (idx === seat) {
@@ -2059,9 +2136,7 @@ function stepDiscardPhase(
           isIppatsu: false,
           furitenTemp: false,
           firstTurnPassed: true,
-          ...(discardedIsPublicDoraOrRed
-            ? { ability: triggerSeatAbilityEvent(state, seat, 'onDiscardPublicDoraOrRed') }
-            : {}),
+          ...(nextSeatAbility !== st.ability ? { ability: nextSeatAbility } : {}),
         };
       }
       return st;
@@ -2347,7 +2422,9 @@ function stepKanResponsePhase(
       idx === kanSeat
         ? {
             ...st,
-            ability: triggerSeatAbilityEvent(afterFuriten, kanSeat, 'onMeldConfirmed', kanKind),
+            ability: triggerSeatAbilityEvent(afterFuriten, kanSeat, 'onMeldConfirmed', {
+              meldKind: kanKind,
+            }),
           }
         : st
     ) as [SeatState, SeatState, SeatState, SeatState],
@@ -2499,6 +2576,8 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
       counterAttackActive: s.ability.counterAttackActive,
       postCallBoostActive: s.ability.postCallBoostCharges > 0 || s.ability.rinshanBoostActive,
       targetingLeader,
+      teruChainCount: s.ability.teruChainCount,
+      takamiSeedCount: s.ability.takamiSeeds.length,
     };
   }) as [
     PublicSeatObservation,
@@ -2542,6 +2621,11 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
         seat: SeatIndex;
         counts: { m: number; p: number; s: number; z: number };
       }>;
+      targetGoal?: {
+        name: string;
+        targetKinds: readonly TileKind[];
+        missingKinds: TileKind[];
+      };
     } = {};
 
     if (grantedObs.has('tenpaiSeats')) {
@@ -2591,6 +2675,18 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
         opponentHandSuits.push({ seat: s, counts });
       }
       obsData.opponentHandSuits = opponentHandSuits;
+    }
+
+    if (grantedObs.has('targetGoal') && mySeatState.ability.activeGoal !== null) {
+      const handSet = new Set(mySeatState.hand.map(tileIdToKind));
+      const missingKinds = mySeatState.ability.activeGoal.targetKinds.filter(
+        (k) => !handSet.has(k)
+      );
+      obsData.targetGoal = {
+        name: mySeatState.ability.activeGoal.name,
+        targetKinds: mySeatState.ability.activeGoal.targetKinds,
+        missingKinds,
+      };
     }
 
     abilityObservation = obsData;

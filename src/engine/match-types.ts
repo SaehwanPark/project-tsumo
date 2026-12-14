@@ -44,6 +44,7 @@ export interface SeatState {
 export type PlayerAction =
   | { readonly type: 'discard'; readonly tileId: TileId; readonly riichi: boolean }
   | { readonly type: 'declare_suit'; readonly suit: Exclude<Suit, 'z'> }
+  | { readonly type: 'abandon_goal' }
   | { readonly type: 'tsumo' }
   | { readonly type: 'kyuushu' }
   | { readonly type: 'ankan'; readonly kind: TileKind }
@@ -246,6 +247,8 @@ export interface PublicSeatObservation {
   readonly counterAttackActive: boolean;
   readonly postCallBoostActive: boolean;
   readonly targetingLeader: boolean;
+  readonly teruChainCount: number;
+  readonly takamiSeedCount: number;
 }
 
 export interface SeatObservation {
@@ -283,6 +286,11 @@ export interface SeatObservation {
       readonly seat: SeatIndex;
       readonly counts: { readonly m: number; readonly p: number; readonly s: number; readonly z: number };
     }>;
+    readonly targetGoal?: {
+      readonly name: string;
+      readonly targetKinds: readonly TileKind[];
+      readonly missingKinds: readonly TileKind[];
+    };
   };
   readonly roundResult: RoundResult | null;
   readonly matchResult: MatchResult | null;

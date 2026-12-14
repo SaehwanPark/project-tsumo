@@ -11,6 +11,7 @@ import {
 import type { Suit, TileId, TileKind } from '../types';
 import type {
   AbilityTriggerEvent,
+  ActiveAbilityGoal,
   BeforeNormalDrawRule,
   CharacterId,
   CompiledAbilityPlan,
@@ -19,6 +20,7 @@ import type {
   NormalDrawExecutionResult,
   ObservationGrantKind,
   OpeningDealCondition,
+  OpeningGoalKind,
   SeatAbilityState,
   StateConsumeKind,
   TileSelector,
@@ -37,6 +39,12 @@ export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityS
     rinshanBoostActive: false,
     disruptOthersNextDraws: 0,
     firstRiichiBoostActive: false,
+    activeGoal: null,
+    teruChainCount: 0,
+    teruLastBasePoints: null,
+    teruChainBroken: false,
+    takamiSeeds: [],
+    takamiHarvested: false,
   };
 }
 
@@ -47,6 +55,11 @@ export function resetSeatAbilityForNewRound(prev: SeatAbilityState): SeatAbility
       prev.awakenedRemainingHands > 0 ? prev.awakenedRemainingHands - 1 : 0,
     tabooBroken: prev.tabooBroken,
     counterAttackActive: prev.counterAttackActive,
+    teruChainCount: prev.teruChainCount,
+    teruLastBasePoints: prev.teruLastBasePoints,
+    teruChainBroken: prev.teruChainBroken,
+    takamiSeeds: prev.takamiSeeds,
+    takamiHarvested: prev.takamiHarvested,
   };
 }
 
@@ -101,7 +114,100 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
         ctx.isIppatsu === true &&
         (ctx.ownerMaxIppatsuHan ?? 0) >= cond.minHan
       );
+    case 'exactWaitPatternSet': {
+      const waits = ctx.structuralWaits ?? [];
+      if (waits.length === 0) return false;
+      const patterns = ctx.waitPatternSets?.[cond.patternSetId];
+      if (!patterns) return false;
+      const waitSet = new Set(waits);
+      return patterns.some(
+        (p) => p.kinds.length === waitSet.size && p.kinds.every((k) => waitSet.has(k))
+      );
+    }
+    case 'hasActiveGoal':
+      return ctx.seatAbility.activeGoal !== null;
   }
+}
+
+const KOKUSHI_KINDS: readonly TileKind[] = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+
+function computeGoalTarget(
+  goal: OpeningGoalKind,
+  hand: readonly TileId[]
+): ActiveAbilityGoal {
+  const counts = countKinds(hand.map(tileIdToKind));
+  if (goal === 'yakuman_seed') {
+    return { name: '국사무쌍 기회', targetKinds: KOKUSHI_KINDS };
+  }
+  if (goal === 'ittsu_or_kokushi') {
+    let kokushiScore = 0;
+    for (const k of KOKUSHI_KINDS) {
+      if ((counts[k] ?? 0) > 0) kokushiScore += 1;
+    }
+    let bestSuitBase = 0;
+    let bestIttsuScore = -1;
+    for (const base of [0, 9, 18] as const) {
+      let sc = 0;
+      for (let i = 0; i < 9; i += 1) {
+        if ((counts[base + i] ?? 0) > 0) sc += 1;
+      }
+      if (sc > bestIttsuScore) {
+        bestIttsuScore = sc;
+        bestSuitBase = base;
+      }
+    }
+    if (kokushiScore >= bestIttsuScore + 2) {
+      return { name: '국사무쌍 지향', targetKinds: KOKUSHI_KINDS };
+    }
+    const ittsuKinds: TileKind[] = [];
+    for (let i = 0; i < 9; i += 1) ittsuKinds.push(bestSuitBase + i);
+    return { name: '일기통관 지향', targetKinds: ittsuKinds };
+  }
+  if (goal === 'sanshoku') {
+    let bestStart = 0;
+    let bestScore = -1;
+    for (let r = 0; r <= 6; r += 1) {
+      let sc = 0;
+      for (const base of [0, 9, 18]) {
+        for (let d = 0; d < 3; d += 1) {
+          sc += Math.min(1, counts[base + r + d] ?? 0);
+        }
+      }
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestStart = r;
+      }
+    }
+    const sanshokuKinds: TileKind[] = [];
+    for (const base of [0, 9, 18]) {
+      for (let d = 0; d < 3; d += 1) {
+        sanshokuKinds.push(base + bestStart + d);
+      }
+    }
+    return { name: `${bestStart + 1}·${bestStart + 2}·${bestStart + 3} 삼색동순`, targetKinds: sanshokuKinds };
+  }
+
+  // ryuka_high_hand: pick strongest suit honitsu + honors or sanshoku
+  const suitCounts = [0, 0, 0];
+  for (let i = 0; i < 27; i += 1) {
+    suitCounts[Math.floor(i / 9)]! += counts[i] ?? 0;
+  }
+  const bestSuitIdx = suitCounts[1]! >= suitCounts[0]! && suitCounts[1]! >= suitCounts[2]! ? 1 : suitCounts[2]! >= suitCounts[0]! ? 2 : 0;
+  const base = bestSuitIdx * 9;
+  const targetKinds: TileKind[] = [];
+  for (let i = 0; i < 9; i += 1) targetKinds.push(base + i);
+  for (let z = 27; z < 34; z += 1) targetKinds.push(z);
+  const suitLabel = bestSuitIdx === 0 ? '만수' : bestSuitIdx === 1 ? '통수' : '삭수';
+  return { name: `${suitLabel} 혼일색(만관+ 목표)`, targetKinds };
+}
+
+function scoreHandForGoal(hand: readonly TileId[], goal: ActiveAbilityGoal): number {
+  const targetSet = new Set(goal.targetKinds);
+  let score = 0;
+  for (const id of hand) {
+    if (targetSet.has(tileIdToKind(id))) score += 1;
+  }
+  return score;
 }
 
 function computeEffectiveTileKinds(
@@ -207,6 +313,21 @@ export function resolveSelectorTargetKinds(
     case 'ownerWinningWaits': {
       for (const w of ctx.ownerWinningWaits) {
         targets.add(w);
+      }
+      return targets;
+    }
+    case 'goalDraw': {
+      const goal = computeGoalTarget(selector.goal, ctx.hand);
+      for (const k of goal.targetKinds) {
+        targets.add(k);
+      }
+      return targets;
+    }
+    case 'activeGoalDraw': {
+      if (ctx.seatAbility.activeGoal) {
+        for (const k of ctx.seatAbility.activeGoal.targetKinds) {
+          targets.add(k);
+        }
       }
       return targets;
     }
@@ -528,10 +649,17 @@ function evaluateOpeningCondition(
   cond: OpeningDealCondition,
   ability: SeatAbilityState,
   handIndex: number,
-  mode: 'east' | 'hanchan'
+  mode: 'east' | 'hanchan',
+  roundNumber: number,
+  isOorasu: boolean,
+  score: number
 ): boolean {
   if (cond === 'counterAttackActive') return ability.counterAttackActive;
   if (cond === 'tabooIntact') return !ability.tabooBroken;
+  if (cond === 'evenRound') return roundNumber % 2 === 1;
+  if (cond === 'isOorasuNotHarvested') return isOorasu && !ability.takamiHarvested;
+  if (cond === 'teruChainActive') return ability.teruChainCount > 0 && !ability.teruChainBroken;
+  if (cond.kind === 'scoreAtMost') return score <= cond.maxScore;
   if (cond.kind === 'lateHands') return handIndex >= cond.minHandsInclusive;
   return handIndex >= (mode === 'east' ? cond.eastMin : cond.hanchanMin);
 }
@@ -545,6 +673,9 @@ export function executeBeforeOpeningDeal(params: {
   ];
   readonly abilityEnabled: boolean;
   readonly handIndex?: number;
+  readonly roundNumber?: number;
+  readonly isOorasu?: boolean;
+  readonly scores?: readonly [number, number, number, number];
   readonly mode?: 'east' | 'hanchan';
   readonly seatAbilities?: readonly [
     SeatAbilityState,
@@ -559,11 +690,15 @@ export function executeBeforeOpeningDeal(params: {
   readonly hands: [TileId[], TileId[], TileId[], TileId[]];
   readonly nextWall: TileId[];
   readonly nextPrng: PrngState;
+  readonly seatAbilities: [SeatAbilityState, SeatAbilityState, SeatAbilityState, SeatAbilityState];
 } {
   const {
     plans,
     abilityEnabled,
     handIndex = 0,
+    roundNumber = 0,
+    isOorasu = false,
+    scores = [25000, 25000, 25000, 25000],
     mode = 'east',
     seatAbilities,
     hands,
@@ -576,26 +711,100 @@ export function executeBeforeOpeningDeal(params: {
     [...hands[2]],
     [...hands[3]],
   ];
+  const nextAbilities: [SeatAbilityState, SeatAbilityState, SeatAbilityState, SeatAbilityState] = [
+    seatAbilities?.[0] ?? createInitialSeatAbility(plans[0].characterId),
+    seatAbilities?.[1] ?? createInitialSeatAbility(plans[1].characterId),
+    seatAbilities?.[2] ?? createInitialSeatAbility(plans[2].characterId),
+    seatAbilities?.[3] ?? createInitialSeatAbility(plans[3].characterId),
+  ];
   let curWall = [...wall];
   let curPrng = prng;
 
   if (!abilityEnabled) {
-    return { hands: nextHands, nextWall: curWall, nextPrng: curPrng };
+    return { hands: nextHands, nextWall: curWall, nextPrng: curPrng, seatAbilities: nextAbilities };
   }
 
   for (let s = 0; s < 4; s += 1) {
     const plan = plans[s]!;
-    const ability = seatAbilities?.[s];
+    let ability = nextAbilities[s]!;
     for (const rule of plan.beforeOpeningDealRules) {
-      if (rule.when && ability) {
+      if (rule.when) {
         const ok = rule.when.every((cond) =>
-          evaluateOpeningCondition(cond, ability, handIndex, mode)
+          evaluateOpeningCondition(
+            cond,
+            ability,
+            handIndex,
+            mode,
+            roundNumber,
+            isOorasu,
+            scores[s]!
+          )
         );
         if (!ok) continue;
       }
+
       const currentHand = nextHands[s]!;
       const pool = [...currentHand, ...curWall];
       if (pool.length < currentHand.length) continue;
+
+      if (rule.effect.kind === 'takamiHarvest') {
+        const chosen: TileId[] = [];
+        const remaining: TileId[] = [...pool];
+        for (const seedKind of ability.takamiSeeds) {
+          if (chosen.length >= currentHand.length) break;
+          const idx = remaining.findIndex((id) => tileIdToKind(id) === seedKind);
+          if (idx !== -1) {
+            chosen.push(remaining[idx]!);
+            remaining.splice(idx, 1);
+          }
+        }
+        while (chosen.length < currentHand.length && remaining.length > 0) {
+          chosen.push(remaining.shift()!);
+        }
+        nextHands[s] = chosen;
+        curWall = remaining;
+        ability = { ...ability, takamiHarvested: true };
+        nextAbilities[s] = ability;
+        continue;
+      }
+
+      if (rule.effect.kind === 'openingHandGoal') {
+        if (rule.effect.probability !== undefined) {
+          const [roll, nextRng] = nextRandom(curPrng);
+          curPrng = nextRng;
+          if (roll >= rule.effect.probability) {
+            continue;
+          }
+        }
+        let bestHand = currentHand;
+        let bestGoal = computeGoalTarget(rule.effect.goal, currentHand);
+        let bestGoalScore = scoreHandForGoal(currentHand, bestGoal);
+        let bestPoolAfter = curWall;
+
+        for (let c = 1; c < rule.effect.candidateHands; c += 1) {
+          const [shuffledPool, nextRng] = shuffleArray(pool, curPrng);
+          curPrng = nextRng;
+          const candidateHand = shuffledPool.slice(0, currentHand.length);
+          const candidateGoal = computeGoalTarget(rule.effect.goal, candidateHand);
+          const candidateScore = scoreHandForGoal(candidateHand, candidateGoal);
+          if (candidateScore > bestGoalScore) {
+            bestGoalScore = candidateScore;
+            bestGoal = candidateGoal;
+            bestHand = candidateHand;
+            bestPoolAfter = shuffledPool.slice(currentHand.length);
+          }
+        }
+        nextHands[s] = bestHand;
+        curWall = bestPoolAfter;
+        ability = { ...ability, activeGoal: bestGoal };
+        nextAbilities[s] = ability;
+        continue;
+      }
+
+      const candidateCount =
+        rule.effect.kind === 'openingHandQuality' && rule.effect.scaleWithTeruChain === true
+          ? Math.min(8, rule.effect.candidateHands + ability.teruChainCount)
+          : rule.effect.candidateHands;
 
       let bestHand = currentHand;
       let bestShanten = calculateShanten(currentHand.map(tileIdToKind), 0);
@@ -606,7 +815,7 @@ export function executeBeforeOpeningDeal(params: {
           : 0;
       let bestPoolAfter = curWall;
 
-      for (let c = 1; c < rule.effect.candidateHands; c += 1) {
+      for (let c = 1; c < candidateCount; c += 1) {
         const [shuffledPool, nextRng] = shuffleArray(pool, curPrng);
         curPrng = nextRng;
         const candidateHand = shuffledPool.slice(0, currentHand.length);
@@ -644,6 +853,7 @@ export function executeBeforeOpeningDeal(params: {
     hands: nextHands,
     nextWall: curWall,
     nextPrng: curPrng,
+    seatAbilities: nextAbilities,
   };
 }
 
@@ -698,8 +908,10 @@ export function applyAbilityEventTrigger(params: {
   readonly seatAbility: SeatAbilityState;
   readonly event: AbilityTriggerEvent;
   readonly meldKind?: 'chi' | 'pon' | 'daiminkan' | 'kakan' | 'ankan';
+  readonly discardKind?: TileKind;
+  readonly winBasePoints?: number;
 }): SeatAbilityState {
-  const { plan, abilityEnabled, seatAbility, event, meldKind } = params;
+  const { plan, abilityEnabled, seatAbility, event, meldKind, discardKind, winBasePoints } = params;
   if (!abilityEnabled || plan.eventTriggerRules.length === 0) {
     return seatAbility;
   }
@@ -737,6 +949,31 @@ export function applyAbilityEventTrigger(params: {
       case 'setFirstRiichiBoost':
         next = { ...next, firstRiichiBoostActive: true };
         break;
+      case 'recordTakamiSeed': {
+        if (discardKind !== undefined && next.takamiSeeds.length < 13) {
+          next = { ...next, takamiSeeds: [...next.takamiSeeds, discardKind] };
+        }
+        break;
+      }
+      case 'updateTeruChain': {
+        if (winBasePoints === undefined || next.teruChainBroken) break;
+        if (next.teruLastBasePoints === null) {
+          next = { ...next, teruChainCount: 1, teruLastBasePoints: winBasePoints };
+        } else if (winBasePoints >= next.teruLastBasePoints) {
+          if (winBasePoints >= 8000) {
+            next = { ...next, teruChainCount: 0, teruLastBasePoints: null };
+          } else {
+            next = {
+              ...next,
+              teruChainCount: next.teruChainCount + 1,
+              teruLastBasePoints: winBasePoints,
+            };
+          }
+        } else {
+          next = { ...next, teruChainCount: 0, teruChainBroken: true };
+        }
+        break;
+      }
     }
   }
   return next;

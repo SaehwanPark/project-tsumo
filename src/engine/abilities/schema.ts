@@ -22,8 +22,10 @@ import type {
   ObservationRule,
   OpeningDealCondition,
   OpeningDealEffect,
+  OpeningGoalKind,
   StateConsumeKind,
   TileSelector,
+  WaitPatternDefinition,
 } from './types';
 import type { Suit, TileKind } from '../types';
 
@@ -121,6 +123,8 @@ const CONDITION_KINDS = [
   'rinshanBoostActive',
   'liveWallWinningCountAtMost',
   'riichiIppatsuHighValue',
+  'exactWaitPatternSet',
+  'hasActiveGoal',
 ] as const;
 const SELECTOR_KINDS = [
   'dora',
@@ -133,8 +137,11 @@ const SELECTOR_KINDS = [
   'winningDraw',
   'effectiveOrWinningDraw',
   'ownerWinningWaits',
+  'goalDraw',
+  'activeGoalDraw',
   'tilePredicate',
 ] as const;
+const GOAL_KINDS = ['ittsu_or_kokushi', 'yakuman_seed', 'sanshoku', 'ryuka_high_hand'] as const;
 const MODE_KINDS = ['east', 'hanchan'] as const;
 const SUIT_KINDS = ['m', 'p', 's', 'z'] as const;
 const SUBJECT_KINDS = ['owner', 'others', 'leader'] as const;
@@ -147,6 +154,7 @@ const TRIGGER_EVENT_KINDS = [
   'onMeldConfirmed',
   'onFirstRiichiConfirmed',
   'onDiscardPublicDoraOrRed',
+  'onFirstDiscard',
 ] as const;
 const TRIGGER_ACTION_KINDS = [
   'setAwakened',
@@ -158,9 +166,16 @@ const TRIGGER_ACTION_KINDS = [
   'grantRinshanBoost',
   'grantDisruptOthers',
   'setFirstRiichiBoost',
+  'recordTakamiSeed',
+  'updateTeruChain',
 ] as const;
 const MELD_KINDS = ['chi', 'pon', 'daiminkan', 'kakan', 'ankan'] as const;
-const OBSERVATION_GRANT_KINDS = ['tenpaiSeats', 'dangerTileKinds', 'opponentHandSuits'] as const;
+const OBSERVATION_GRANT_KINDS = [
+  'tenpaiSeats',
+  'dangerTileKinds',
+  'opponentHandSuits',
+  'targetGoal',
+] as const;
 
 function parseCondition(raw: unknown, path: string, errors: string[]): NormalDrawCondition | null {
   if (!isRecord(raw)) {
@@ -222,6 +237,16 @@ function parseCondition(raw: unknown, path: string, errors: string[]): NormalDra
     if (minHan === null) return null;
     return { kind: 'riichiIppatsuHighValue', minHan };
   }
+  if (kind === 'exactWaitPatternSet') {
+    checkAllowedKeys(raw, ['kind', 'patternSetId'], path, errors);
+    const patternSetId = readNonEmptyString(raw, 'patternSetId', path, errors);
+    if (patternSetId === null) return null;
+    return { kind: 'exactWaitPatternSet', patternSetId };
+  }
+  if (kind === 'hasActiveGoal') {
+    checkAllowedKeys(raw, ['kind'], path, errors);
+    return { kind: 'hasActiveGoal' };
+  }
   errors.push(`${path}.kind: 지원하지 않는 조건 '${String(kind)}'`);
   return null;
 }
@@ -248,10 +273,20 @@ function parseSelector(raw: unknown, path: string, errors: string[]): TileSelect
     kind === 'uselessDraw' ||
     kind === 'winningDraw' ||
     kind === 'effectiveOrWinningDraw' ||
-    kind === 'ownerWinningWaits'
+    kind === 'ownerWinningWaits' ||
+    kind === 'activeGoalDraw'
   ) {
     checkAllowedKeys(raw, ['kind'], path, errors);
     return { kind };
+  }
+  if (kind === 'goalDraw') {
+    checkAllowedKeys(raw, ['kind', 'goal'], path, errors);
+    const goal = raw.goal;
+    if (typeof goal !== 'string' || !(GOAL_KINDS as readonly string[]).includes(goal)) {
+      errors.push(`${path}.goal: 지원하지 않는 목표 '${String(goal)}'`);
+      return null;
+    }
+    return { kind: 'goalDraw', goal: goal as OpeningGoalKind };
   }
   if (kind === 'handExactCount') {
     checkAllowedKeys(raw, ['kind', 'count'], path, errors);
@@ -324,6 +359,31 @@ function parseOpeningDealEffect(
     errors.push(`${path}: 객체여야 합니다.`);
     return null;
   }
+  if (raw.kind === 'takamiHarvest') {
+    checkAllowedKeys(raw, ['kind'], path, errors);
+    return { kind: 'takamiHarvest' };
+  }
+  if (raw.kind === 'openingHandGoal') {
+    checkAllowedKeys(raw, ['kind', 'goal', 'candidateHands', 'probability'], path, errors);
+    const goal = raw.goal;
+    if (typeof goal !== 'string' || !(GOAL_KINDS as readonly string[]).includes(goal)) {
+      errors.push(`${path}.goal: 지원하지 않는 목표 '${String(goal)}'`);
+      return null;
+    }
+    const candidateHands = readInt(raw, 'candidateHands', 2, 16, path, errors);
+    let probability: number | undefined;
+    if (raw.probability !== undefined) {
+      const p = readProbability(raw, 'probability', path, errors);
+      if (p !== null) probability = p;
+    }
+    if (candidateHands === null) return null;
+    return {
+      kind: 'openingHandGoal',
+      goal: goal as OpeningGoalKind,
+      candidateHands,
+      ...(probability !== undefined ? { probability } : {}),
+    };
+  }
   if (raw.kind === 'openingHandSuitFocus') {
     checkAllowedKeys(raw, ['kind', 'suit', 'candidateHands'], path, errors);
     const suit = raw.suit;
@@ -339,12 +399,21 @@ function parseOpeningDealEffect(
     errors.push(`${path}.kind: 지원하지 않는 배패 효과 '${String(raw.kind)}'`);
     return null;
   }
-  checkAllowedKeys(raw, ['kind', 'candidateHands'], path, errors);
+  checkAllowedKeys(raw, ['kind', 'candidateHands', 'scaleWithTeruChain'], path, errors);
   const candidateHands = readInt(raw, 'candidateHands', 2, 16, path, errors);
+  let scaleWithTeruChain: boolean | undefined;
+  if (raw.scaleWithTeruChain !== undefined) {
+    const parsed = readBoolean(raw, 'scaleWithTeruChain', path, errors);
+    if (parsed !== null) scaleWithTeruChain = parsed;
+  }
   if (candidateHands === null) return null;
+  if (raw.kind === 'openingHandPairs') {
+    return { kind: 'openingHandPairs', candidateHands };
+  }
   return {
-    kind: raw.kind,
+    kind: 'openingHandQuality',
     candidateHands,
+    ...(scaleWithTeruChain !== undefined ? { scaleWithTeruChain } : {}),
   };
 }
 
@@ -417,8 +486,17 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
       } else {
         when = [];
         raw.when.forEach((w, idx) => {
-          if (w === 'counterAttackActive' || w === 'tabooIntact') {
+          if (
+            w === 'counterAttackActive' ||
+            w === 'tabooIntact' ||
+            w === 'evenRound' ||
+            w === 'isOorasuNotHarvested' ||
+            w === 'teruChainActive'
+          ) {
             when!.push(w);
+          } else if (isRecord(w) && w.kind === 'scoreAtMost') {
+            const maxScore = readInt(w, 'maxScore', -100000, 200000, `${path}.when[${idx}]`, errors);
+            if (maxScore !== null) when!.push({ kind: 'scoreAtMost', maxScore });
           } else if (isRecord(w) && w.kind === 'lateHands') {
             const minHandsInclusive = readInt(w, 'minHandsInclusive', 0, 32, `${path}.when[${idx}]`, errors);
             if (minHandsInclusive !== null) when!.push({ kind: 'lateHands', minHandsInclusive });
@@ -943,6 +1021,7 @@ export function computeCatalogHash(catalog: AbilityCatalog): string {
   const normalized = {
     schemaVersion: catalog.schemaVersion,
     catalogVersion: catalog.catalogVersion,
+    ...(catalog.waitPatternSets ? { waitPatternSets: catalog.waitPatternSets } : {}),
     characters: [...catalog.characters].sort((a, b) => a.id.localeCompare(b.id)),
     recipes: [...catalog.recipes].sort((a, b) => a.recipeId.localeCompare(b.recipeId)),
   };
@@ -956,11 +1035,55 @@ export function parseAndCompileCatalog(
   if (!isRecord(raw)) {
     return { ok: false, errors: ['catalog: 루트는 객체여야 합니다.'] };
   }
-  checkAllowedKeys(raw, ['schemaVersion', 'catalogVersion', 'characters', 'recipes'], 'catalog', errors);
+  checkAllowedKeys(
+    raw,
+    ['schemaVersion', 'catalogVersion', 'waitPatternSets', 'characters', 'recipes'],
+    'catalog',
+    errors
+  );
   if (raw.schemaVersion !== 1) {
     errors.push('catalog.schemaVersion: 1이어야 합니다.');
   }
   const catalogVersion = readNonEmptyString(raw, 'catalogVersion', 'catalog', errors);
+
+  const waitPatternSets: Record<string, WaitPatternDefinition[]> = {};
+  if (raw.waitPatternSets !== undefined) {
+    if (!isRecord(raw.waitPatternSets)) {
+      errors.push('catalog.waitPatternSets: 객체여야 합니다.');
+    } else {
+      for (const [setId, list] of Object.entries(raw.waitPatternSets)) {
+        if (!Array.isArray(list)) {
+          errors.push(`catalog.waitPatternSets.${setId}: 배열이어야 합니다.`);
+          continue;
+        }
+        const patterns: WaitPatternDefinition[] = [];
+        list.forEach((p, idx) => {
+          if (!isRecord(p)) {
+            errors.push(`catalog.waitPatternSets.${setId}[${idx}]: 객체여야 합니다.`);
+            return;
+          }
+          checkAllowedKeys(p, ['name', 'kinds'], `catalog.waitPatternSets.${setId}[${idx}]`, errors);
+          const pName = readNonEmptyString(p, 'name', `catalog.waitPatternSets.${setId}[${idx}]`, errors);
+          if (!Array.isArray(p.kinds) || p.kinds.length === 0) {
+            errors.push(`catalog.waitPatternSets.${setId}[${idx}].kinds: 비어 있지 않은 배열이어야 합니다.`);
+            return;
+          }
+          const kinds: number[] = [];
+          p.kinds.forEach((k, kIdx) => {
+            if (typeof k !== 'number' || !Number.isInteger(k) || k < 0 || k > 33) {
+              errors.push(`catalog.waitPatternSets.${setId}[${idx}].kinds[${kIdx}]: 0~33 정수여야 합니다.`);
+            } else {
+              kinds.push(k);
+            }
+          });
+          if (pName !== null) {
+            patterns.push({ name: pName, kinds });
+          }
+        });
+        waitPatternSets[setId] = patterns;
+      }
+    }
+  }
 
   const recipes: AbilityRecipe[] = [];
   const recipeMap = new Map<string, AbilityRecipe>();
@@ -1091,6 +1214,7 @@ export function parseAndCompileCatalog(
   const rawCatalog: AbilityCatalog = {
     schemaVersion: 1,
     catalogVersion,
+    ...(Object.keys(waitPatternSets).length > 0 ? { waitPatternSets } : {}),
     characters,
     recipes,
   };
@@ -1102,6 +1226,7 @@ export function parseAndCompileCatalog(
       catalogVersion,
       catalogHash: computeCatalogHash(rawCatalog),
       rawCatalog,
+      waitPatternSets,
       characterList: characters,
       byCharacterId,
     },
@@ -1118,6 +1243,25 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
     properties: {
       schemaVersion: { const: 1 },
       catalogVersion: { type: 'string', minLength: 1 },
+      waitPatternSets: {
+        type: 'object',
+        additionalProperties: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['name', 'kinds'],
+            properties: {
+              name: { type: 'string', minLength: 1 },
+              kinds: {
+                type: 'array',
+                minItems: 1,
+                items: { type: 'integer', minimum: 0, maximum: 33 },
+              },
+            },
+          },
+        },
+      },
       characters: {
         type: 'array',
         items: { $ref: '#/$defs/character' },
@@ -1221,15 +1365,24 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
             type: 'array',
             items: {
               oneOf: [
-                { enum: ['counterAttackActive', 'tabooIntact'] },
+                {
+                  enum: [
+                    'counterAttackActive',
+                    'tabooIntact',
+                    'evenRound',
+                    'isOorasuNotHarvested',
+                    'teruChainActive',
+                  ],
+                },
                 {
                   type: 'object',
                   required: ['kind'],
                   properties: {
-                    kind: { enum: ['lateHands', 'lateHandsByMode'] },
+                    kind: { enum: ['lateHands', 'lateHandsByMode', 'scoreAtMost'] },
                     minHandsInclusive: { type: 'integer', minimum: 0, maximum: 32 },
                     eastMin: { type: 'integer', minimum: 0, maximum: 32 },
                     hanchanMin: { type: 'integer', minimum: 0, maximum: 32 },
+                    maxScore: { type: 'integer', minimum: -100000, maximum: 200000 },
                   },
                 },
               ],
@@ -1238,11 +1391,22 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           effect: {
             type: 'object',
             additionalProperties: false,
-            required: ['kind', 'candidateHands'],
+            required: ['kind'],
             properties: {
-              kind: { enum: ['openingHandQuality', 'openingHandPairs', 'openingHandSuitFocus'] },
+              kind: {
+                enum: [
+                  'openingHandQuality',
+                  'openingHandPairs',
+                  'openingHandSuitFocus',
+                  'openingHandGoal',
+                  'takamiHarvest',
+                ],
+              },
               suit: { enum: [...SUIT_KINDS] },
+              goal: { enum: [...GOAL_KINDS] },
               candidateHands: { type: 'integer', minimum: 2, maximum: 16 },
+              probability: { type: 'number', minimum: 0, maximum: 1 },
+              scaleWithTeruChain: { type: 'boolean' },
             },
           },
         },
@@ -1271,6 +1435,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                 includeAnkan: { type: 'boolean' },
                 maxCount: { type: 'integer', minimum: 1, maximum: 16 },
                 minHan: { type: 'integer', minimum: 1, maximum: 13 },
+                patternSetId: { type: 'string', minLength: 1 },
               },
             },
           },
@@ -1287,6 +1452,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                   kind: { enum: [...SELECTOR_KINDS] },
                   indicators: { enum: ['first', 'allPublic'] },
                   count: { type: 'integer', minimum: 1, maximum: 4 },
+                  goal: { enum: [...GOAL_KINDS] },
                   suits: {
                     type: 'array',
                     items: { enum: [...SUIT_KINDS] },
