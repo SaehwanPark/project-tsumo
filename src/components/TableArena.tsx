@@ -29,6 +29,7 @@ export function TableArena({ obs, doraKinds, beginnerGuide, highlight, onHover }
   return (
     <>
       <aside className="dora-box" aria-label="도라 표시패">
+        <div className="match-mode">{obs.abilityEnabled ? '능력전' : '일반전'} · {obs.mode === 'east' ? '동풍전' : '반장전'}</div>
         <div className="dora-rack">
           {Array.from({ length: 5 }, (_, index) => {
             const kind = obs.doraIndicators[index];

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 40 40">
+  <g fill="none" stroke="#e4f4ff" stroke-width="1.65" opacity=".54">
+    <path id="leaf" d="M0-3Q-10-10 0-18Q10-10 0-3ZM5-5Q6-13 14-14Q13-6 5-5Z"/>
+    <use href="#leaf" transform="rotate(90)"/>
+    <use href="#leaf" transform="rotate(180)"/>
+    <use href="#leaf" transform="rotate(270)"/>
+    <circle r="3"/>
+  </g>
+</svg>

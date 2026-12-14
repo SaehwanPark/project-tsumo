@@ -178,6 +178,7 @@ export function App(): ReactElement {
   const [showReplay, setShowReplay] = useState(false);
   const [showRuleGuide, setShowRuleGuide] = useState(false);
   const [beginnerGuide, setBeginnerGuide] = useState(true);
+  const [flatTable, setFlatTable] = useState(false);
   const [oneClickDiscard, setOneClickDiscard] = useState(true);
   const [tileAssistLabels, setTileAssistLabels] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -750,38 +751,40 @@ export function App(): ReactElement {
           <span className="seat-score">{seat.score.toLocaleString()}점</span>
         </div>
 
-        <div
-          className={vertical ? 'standing-hand-v' : 'standing-hand-h'}
-          aria-label={`${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
-        >
-          {Array.from({ length: seat.handCount }).map((_, idx) =>
-            vertical ? (
-              <span key={idx} className="side-tile-back" aria-hidden="true" />
-            ) : (
-              <TileView key={idx} faceDown size="xs" />
-            )
+        <div className="opponent-tiles">
+          <div
+            className={vertical ? 'standing-hand-v' : 'standing-hand-h'}
+            aria-label={`${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
+          >
+            {Array.from({ length: seat.handCount }).map((_, idx) =>
+              vertical ? (
+                <span key={idx} className="side-tile-back" aria-hidden="true" />
+              ) : (
+                <TileView key={idx} faceDown size="xs" />
+              )
+            )}
+          </div>
+
+          {seat.melds.length > 0 && (
+            <div className="melds-row" aria-label={`${SEAT_NAMES[seatIdx]} 부로`}>
+              {seat.melds.map((m, mIdx) => (
+                <MeldView
+                  key={mIdx}
+                  meld={m}
+                  size="xs"
+                  doraIndicators={obs.doraIndicators}
+                  onHover={setHoveredKind}
+                />
+              ))}
+            </div>
           )}
         </div>
-
-        {seat.melds.length > 0 && (
-          <div className="melds-row" aria-label={`${SEAT_NAMES[seatIdx]} 부로`}>
-            {seat.melds.map((m, mIdx) => (
-              <MeldView
-                key={mIdx}
-                meld={m}
-                size="xs"
-                doraIndicators={obs.doraIndicators}
-                onHover={setHoveredKind}
-              />
-            ))}
-          </div>
-        )}
       </article>
     );
   };
 
   return (
-    <div className="app-shell in-match">
+    <div className={`app-shell in-match${flatTable ? ' flat-table' : ''}`}>
       <header className="top-bar">
         <button type="button" className="tool-button" popoverTarget="preferences" aria-label="대국 설정" title="대국 설정">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -790,76 +793,36 @@ export function App(): ReactElement {
           </svg>
         </button>
         <div className="toolbar-controls" id="preferences" popover="auto">
-          <button
-            type="button"
-            aria-pressed={oneClickDiscard}
-            className={`toggle-chip ${oneClickDiscard ? 'active' : ''}`}
-            onClick={() => setOneClickDiscard((v) => !v)}
-          >
-            원클릭 타패
-          </button>
-          <button
-            type="button"
-            aria-pressed={beginnerGuide}
-            className={`toggle-chip ${beginnerGuide ? 'active' : ''}`}
-            onClick={() => setBeginnerGuide((v) => !v)}
-          >
-            초보자 가이드
-          </button>
-          <button
-            type="button"
-            aria-pressed={tileAssistLabels}
-            className={`toggle-chip ${tileAssistLabels ? 'active' : ''}`}
-            onClick={() => setTileAssistLabels((v) => !v)}
-          >
-            패 이름 표기
-          </button>
-          <button
-            type="button"
-            aria-pressed={soundEnabled}
-            className={`toggle-chip ${soundEnabled ? 'active' : ''}`}
-            onClick={() => {
-              setSoundEnabled((v) => {
-                const next = !v;
-                if (next) playSoundEffect('click', true);
-                return next;
-              });
-            }}
-          >
-            효과음
-          </button>
-          <button
-            type="button"
-            aria-pressed={autoSort}
-            className={`toggle-chip ${autoSort ? 'active' : ''}`}
-            onClick={() => setAutoSort((v) => !v)}
-          >
-            자동 이패
-          </button>
-          <button
-            type="button"
-            aria-pressed={noCallToggle}
-            className={`toggle-chip ${noCallToggle ? 'active' : ''}`}
-            onClick={() => setNoCallToggle((v) => !v)}
-          >
-            울기 없음
-          </button>
-          <button
-            type="button"
-            aria-pressed={autoWinToggle}
-            className={`toggle-chip ${autoWinToggle ? 'active' : ''}`}
-            onClick={() => setAutoWinToggle((v) => !v)}
-          >
-            자동 화료
-          </button>
-          <button
-            type="button"
-            aria-pressed={riichiAutoToggle}
-            className={`toggle-chip ${riichiAutoToggle ? 'active' : ''}`}
-            onClick={() => setRiichiAutoToggle((v) => !v)}
-          >
-            리치 후 자동
-          </button>
+          {[
+            { name: '입체 탁', active: !flatTable, toggle: () => setFlatTable(false) },
+            { name: '평면 탁', active: flatTable, toggle: () => setFlatTable(true) },
+            { name: '원클릭 타패', active: oneClickDiscard, toggle: () => setOneClickDiscard(!oneClickDiscard) },
+            { name: '초보자 가이드', active: beginnerGuide, toggle: () => setBeginnerGuide(!beginnerGuide) },
+            { name: '패 이름 표기', active: tileAssistLabels, toggle: () => setTileAssistLabels(!tileAssistLabels) },
+            {
+              name: '효과음',
+              active: soundEnabled,
+              toggle: () => {
+                if (!soundEnabled) playSoundEffect('click', true);
+                setSoundEnabled(!soundEnabled);
+              },
+            },
+            { name: '자동 이패', active: autoSort, toggle: () => setAutoSort(!autoSort) },
+            { name: '울기 없음', active: noCallToggle, toggle: () => setNoCallToggle(!noCallToggle) },
+            { name: '자동 화료', active: autoWinToggle, toggle: () => setAutoWinToggle(!autoWinToggle) },
+            { name: '리치 후 자동', active: riichiAutoToggle, toggle: () => setRiichiAutoToggle(!riichiAutoToggle) },
+          ].map(({ name, active, toggle }) => (
+            <button
+              key={name}
+              type="button"
+              aria-label={name}
+              aria-pressed={active}
+              className={`toggle-chip ${active ? 'active' : ''}`}
+              onClick={toggle}
+            >
+              {name}
+            </button>
+          ))}
           <select
             aria-label="CPU 속도"
             className="toggle-chip"
@@ -909,8 +872,10 @@ export function App(): ReactElement {
           aria-label="내 좌석"
         >
           <div className="seat-header">
-            <span className="match-mode">{obs.abilityEnabled ? '능력전' : '일반전'} · {obs.mode === 'east' ? '동풍전' : '반장전'}</span>
             <div className="seat-badges">
+              {noCallToggle && <span className="badge">울기 없음</span>}
+              {autoWinToggle && <span className="badge">자동 화료</span>}
+              {riichiAutoToggle && <span className="badge">리치 후 자동</span>}
               <span className="badge">{windToLabelKo(obs.seats[0].wind)}</span>
               <strong>나</strong>
               {obs.seats[0].isDealer && <span className="badge badge-dealer">친</span>}
@@ -1049,7 +1014,7 @@ export function App(): ReactElement {
               ) : (
                 <span className="call-hint-text">
                   {oneClickDiscard
-                    ? '패에 올려 미리보기 · 한 번 눌러 버리기'
+                    ? '패를 한 번 누르면 바로 버립니다'
                     : '패를 선택하고 한 번 더 눌러 버리기'}
                 </span>
               )}
@@ -1195,7 +1160,7 @@ export function App(): ReactElement {
                           onClick={() => dispatchHumanAction(act)}
                           aria-label={label}
                         >
-                          <span>{label}</span>
+                          <span>{label.split(' ')[0]}</span>
                           <MeldView
                             meld={previewMeld}
                             size="xs"
@@ -1211,7 +1176,7 @@ export function App(): ReactElement {
                           {label}
                         </button>
                       )}
-                      {guide && (guide.badge || guide.hint) && (
+                      {guide && act.type !== 'pass' && (guide.badge || guide.hint) && (
                         <span className="call-hint-text">
                           {guide.badge && (
                             <span
