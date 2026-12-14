@@ -51,7 +51,7 @@ async function run() {
     await page.getByRole('button', { name: '대국 시작' }).click();
     await page.getByLabel('내 손패').waitFor();
     await page.locator('.mahjong-board').waitFor();
-    const wallCount = await page.locator('.wall-strip .wall-stack').count();
+    const wallCount = await page.locator('.wall-stack-h, .wall-stack-v').count();
     if (wallCount < 10) {
       throw new Error(`예상 패산 스택 부족: ${wallCount}`);
     }
