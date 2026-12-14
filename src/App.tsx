@@ -164,6 +164,7 @@ export function App(): ReactElement {
   const [tileAssistLabels, setTileAssistLabels] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [selectedTileId, setSelectedTileId] = useState<TileId | null>(null);
+  const [dangerConfirmedTileId, setDangerConfirmedTileId] = useState<TileId | null>(null);
   const [riichiMode, setRiichiMode] = useState(false);
   const [hoveredKind, setHoveredKind] = useState<TileKind | null>(null);
   const [hoveredTileId, setHoveredTileId] = useState<TileId | null>(null);
@@ -397,6 +398,20 @@ export function App(): ReactElement {
     [obs, beginnerGuide, riichiMode]
   );
 
+  const observedDangerMap = useMemo(() => {
+    const map = new Map<TileKind, number[]>();
+    const list = obs?.abilityObservation?.dangerTileKindsBySeat;
+    if (!list) return map;
+    for (const entry of list) {
+      for (const k of entry.dangerousKinds) {
+        const cur = map.get(k) ?? [];
+        if (!cur.includes(entry.seat)) cur.push(entry.seat);
+        map.set(k, cur);
+      }
+    }
+    return map;
+  }, [obs]);
+
   const handleTileClick = useCallback(
     (tileId: TileId) => {
       if (!obs || obs.phaseType !== 'discard' || obs.turnSeat !== 0) return;
@@ -405,13 +420,29 @@ export function App(): ReactElement {
       );
       if (!targetAction) return;
 
+      const dangerSeats = observedDangerMap.get(tileIdToKind(tileId));
+      if (dangerSeats && dangerSeats.length > 0 && dangerConfirmedTileId !== tileId) {
+        setDangerConfirmedTileId(tileId);
+        setSelectedTileId(tileId);
+        return;
+      }
+
       if (oneClickDiscard || selectedTileId === tileId) {
+        setDangerConfirmedTileId(null);
         dispatchHumanAction(targetAction);
       } else {
         setSelectedTileId(tileId);
       }
     },
-    [obs, riichiMode, oneClickDiscard, selectedTileId, dispatchHumanAction]
+    [
+      obs,
+      riichiMode,
+      oneClickDiscard,
+      selectedTileId,
+      dangerConfirmedTileId,
+      observedDangerMap,
+      dispatchHumanAction,
+    ]
   );
 
   // Keyboard navigation for my hand
@@ -688,6 +719,21 @@ export function App(): ReactElement {
               {formatPublicAbility(seat)}
             </span>
           )}
+          {obs.abilityObservation?.tenpaiSeats?.includes(seatIdx) && (
+            <span className="badge badge-riichi">텐파이 감지</span>
+          )}
+          {(() => {
+            const suitInfo = obs.abilityObservation?.opponentHandSuits?.find(
+              (s) => s.seat === seatIdx
+            );
+            if (!suitInfo) return null;
+            const { m, p, s, z } = suitInfo.counts;
+            return (
+              <span className="badge badge-ability" title="상대 손패 수종 분포">
+                만{m}·통{p}·삭{s}·자{z}
+              </span>
+            );
+          })()}
           <span className="seat-score">{seat.score.toLocaleString()}점</span>
         </div>
 
@@ -930,6 +976,11 @@ export function App(): ReactElement {
               {currentWaits.length > 0 && (
                 <span className="badge badge-positive">
                   대기: {currentWaits.map(tileKindToLabel).join(' · ')}
+                </span>
+              )}
+              {dangerConfirmedTileId !== null && (
+                <span className="badge badge-riichi" role="alert">
+                  위험패 경고: 상대의 론 패일 수 있습니다. 한 번 더 클릭하면 버립니다.
                 </span>
               )}
               {beginnerGuide && handGuidance && (

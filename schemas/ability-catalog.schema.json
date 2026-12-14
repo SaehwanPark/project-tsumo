@@ -66,6 +66,9 @@
         "playableInSelector": {
           "type": "boolean"
         },
+        "immuneToResponseBlock": {
+          "type": "boolean"
+        },
         "defaultProfileId": {
           "type": "string",
           "minLength": 1
@@ -157,6 +160,14 @@
             },
             "preferCallsForAbility": {
               "type": "boolean"
+            },
+            "awakenedStyle": {
+              "enum": [
+                "honitsu"
+              ]
+            },
+            "avoidDangerWhenObserved": {
+              "type": "boolean"
             }
           }
         }
@@ -192,6 +203,12 @@
                 "$ref": "#/$defs/beforeRinshanDrawRule"
               },
               {
+                "$ref": "#/$defs/beforeCallResponseRule"
+              },
+              {
+                "$ref": "#/$defs/observationRule"
+              },
+              {
                 "$ref": "#/$defs/declareActionRule"
               },
               {
@@ -221,9 +238,42 @@
         "when": {
           "type": "array",
           "items": {
-            "enum": [
-              "counterAttackActive",
-              "tabooIntact"
+            "oneOf": [
+              {
+                "enum": [
+                  "counterAttackActive",
+                  "tabooIntact"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "lateHands",
+                      "lateHandsByMode"
+                    ]
+                  },
+                  "minHandsInclusive": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  },
+                  "eastMin": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  },
+                  "hanchanMin": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  }
+                }
+              }
             ]
           }
         },
@@ -238,7 +288,16 @@
             "kind": {
               "enum": [
                 "openingHandQuality",
-                "openingHandPairs"
+                "openingHandPairs",
+                "openingHandSuitFocus"
+              ]
+            },
+            "suit": {
+              "enum": [
+                "m",
+                "p",
+                "s",
+                "z"
               ]
             },
             "candidateHands": {
@@ -292,17 +351,36 @@
                   "counterAttackActive",
                   "tabooIntact",
                   "earlyHands",
+                  "lateHands",
+                  "lateHandsByMode",
                   "postCallBoostActive",
                   "disruptOthersActive",
                   "firstRiichiBoostActive",
                   "meldCountAtLeast",
                   "ownerTenpai",
-                  "rinshanBoostActive"
+                  "rinshanBoostActive",
+                  "liveWallWinningCountAtMost",
+                  "riichiIppatsuHighValue"
                 ]
               },
               "maxHandsExclusive": {
                 "type": "integer",
                 "minimum": 1,
+                "maximum": 32
+              },
+              "minHandsInclusive": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "eastMin": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "hanchanMin": {
+                "type": "integer",
+                "minimum": 0,
                 "maximum": 32
               },
               "count": {
@@ -312,6 +390,16 @@
               },
               "includeAnkan": {
                 "type": "boolean"
+              },
+              "maxCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
+              "minHan": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 13
               }
             }
           }
@@ -431,6 +519,77 @@
         },
         "effect": {
           "$ref": "#/$defs/beforeNormalDrawRule/properties/effect"
+        }
+      }
+    },
+    "beforeCallResponseRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "when",
+        "effect"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "beforeCallResponse"
+        },
+        "when": {
+          "$ref": "#/$defs/beforeNormalDrawRule/properties/when"
+        },
+        "effect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "applyFuritenOnBlockedRon",
+            "respectedImmunityFlag"
+          ],
+          "properties": {
+            "kind": {
+              "const": "blockCallResponses"
+            },
+            "applyFuritenOnBlockedRon": {
+              "type": "boolean"
+            },
+            "respectedImmunityFlag": {
+              "const": "immuneToResponseBlock"
+            }
+          }
+        }
+      }
+    },
+    "observationRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "phase",
+        "when",
+        "grant"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "const": "observation"
+        },
+        "when": {
+          "$ref": "#/$defs/beforeNormalDrawRule/properties/when"
+        },
+        "grant": {
+          "enum": [
+            "tenpaiSeats",
+            "dangerTileKinds",
+            "opponentHandSuits"
+          ]
         }
       }
     },

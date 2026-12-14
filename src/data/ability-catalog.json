@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.11.0-e2",
+  "catalogVersion": "0.12.0-e3",
   "characters": [
     {
       "id": "none",
@@ -381,8 +381,9 @@
       "refId": "C02",
       "name": "하라무라 노도카",
       "summary": "자기 화료 시 2국 동안 각성하여 유효패 쯔모가 강화되며, 직격 방총 시 해제됩니다.",
-      "sourceNote": "원전 보고: 아치가편 자기 화료 후 2국(진행 국) 각성, 직격 방총 해제.",
+      "sourceNote": "원전 보고: 아치가편 자기 화료 후 2국(진행 국) 각성, 직격 방총 해제, 모모코 스텔스 면역.",
       "playableInSelector": true,
+      "immuneToResponseBlock": true,
       "defaultProfileId": "c02-default",
       "profiles": [
         {
@@ -587,6 +588,153 @@
           "source": "achiga",
           "modes": ["east", "hanchan"],
           "recipeIds": ["e2-kei-counterattack"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c04_hisa",
+      "refId": "C04",
+      "name": "타케이 히사",
+      "summary": "텐파이 후 실제 일반 패산에 화료패가 1~3매 남았을 때 화료패 쯔모가 크게 강화됩니다.",
+      "sourceNote": "원전 보고: Saki Portable 실제 패산 화료패 잔량 3매 이하 조건 보존(잔량 비공개).",
+      "playableInSelector": true,
+      "defaultProfileId": "c04-default",
+      "profiles": [
+        {
+          "profileId": "c04-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e3-hisa-thin-wall"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c05_mako",
+      "refId": "C05",
+      "name": "소메야 마코",
+      "summary": "3국 이후 각성하여 만수 중심 배패·쯔모와 타가 텐파이 위험패 관측을 얻습니다.",
+      "sourceNote": "원전 보고: 아치가편 3국 이후 각성, 만수 집중 + 위험패 감지.",
+      "playableInSelector": true,
+      "defaultProfileId": "c05-default",
+      "profiles": [
+        {
+          "profileId": "c05-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e3-mako-manzu-awakening"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "awakenedStyle": "honitsu",
+            "avoidDangerWhenObserved": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c06_touka",
+      "refId": "C06",
+      "name": "류몬부치 토오카",
+      "summary": "타가 텐파이를 감지하며, 리치 일발 중 4판(만관) 이상 화료패가 있으면 일발 쯔모가 강화됩니다.",
+      "sourceNote": "원전 보고: 리치+쯔모+일발+공개도라 기준 4판 이상 조건 및 텐파이 관측(우라 미조작).",
+      "playableInSelector": true,
+      "defaultProfileId": "c06-default",
+      "profiles": [
+        {
+          "profileId": "c06-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e3-touka-high-ippatsu"],
+          "cpuPolicy": {
+            "preferredStyle": "menzen",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c10_mihoko",
+      "refId": "C10",
+      "name": "후쿠지 미호코",
+      "summary": "기본 유효패 보정을 가지며, 후반 각성 시 배패·쯔모가 강화되고 상대 손패의 수종 분포를 관측합니다.",
+      "sourceNote": "원전 보고: 동풍전 3국 이후 / 반장전 6국 이후 각성. 수종 분포(만·통·삭·자 매수)만 관측.",
+      "playableInSelector": true,
+      "defaultProfileId": "c10-default",
+      "profiles": [
+        {
+          "profileId": "c10-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e3-mihoko-suit-sight"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c12_miharu",
+      "refId": "C12",
+      "name": "요시토메 미하루",
+      "summary": "타가 텐파이와 실제 론 위험패를 관측해 타패 시 재확인 경고를 제공합니다.",
+      "sourceNote": "원전 보고: Saki Portable 위험 경고. 근거 없는 현물 오경보 대신 실제 론 가능패 기준 경고.",
+      "playableInSelector": true,
+      "defaultProfileId": "c12-default",
+      "profiles": [
+        {
+          "profileId": "c12-default",
+          "name": "기본",
+          "source": "saki-portable",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e3-miharu-danger-warn"],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "avoidDangerWhenObserved": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c14_momoko",
+      "refId": "C14",
+      "name": "토요코 모모코",
+      "summary": "후반부터 자신의 버림패에 대한 타가의 부로·론 반응을 봉쇄합니다. (노도카 면역, 리치자 론 봉쇄 시 후리텐)",
+      "sourceNote": "원전 보고: 아치가편 반응 봉쇄 + 후리텐 전이 + 노도카 면역. 동풍 2국 / 반장 5국 이후 발동.",
+      "playableInSelector": true,
+      "defaultProfileId": "c14-default",
+      "profiles": [
+        {
+          "profileId": "c14-default",
+          "name": "기본",
+          "source": "achiga",
+          "modes": ["east", "hanchan"],
+          "recipeIds": ["e3-momoko-stealth-block"],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1041,6 +1189,156 @@
           "effect": {
             "kind": "openingHandQuality",
             "candidateHands": 5
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e3-hisa-thin-wall",
+      "rules": [
+        {
+          "ruleId": "hisa-thin-wall-win",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "liveWallWinningCountAtMost", "maxCount": 3 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "winningDraw" },
+            "probability": 0.85,
+            "extraCandidates": 4
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e3-mako-manzu-awakening",
+      "rules": [
+        {
+          "ruleId": "mako-awakened-opening",
+          "phase": "beforeOpeningDeal",
+          "when": [{ "kind": "lateHands", "minHandsInclusive": 3 }],
+          "effect": {
+            "kind": "openingHandSuitFocus",
+            "suit": "m",
+            "candidateHands": 5
+          }
+        },
+        {
+          "ruleId": "mako-awakened-manzu-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "lateHands", "minHandsInclusive": 3 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "tilePredicate", "suits": ["m"] },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "mako-observe-danger",
+          "phase": "observation",
+          "when": [{ "kind": "lateHands", "minHandsInclusive": 3 }],
+          "grant": "dangerTileKinds"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e3-touka-high-ippatsu",
+      "rules": [
+        {
+          "ruleId": "touka-observe-tenpai",
+          "phase": "observation",
+          "when": [],
+          "grant": "tenpaiSeats"
+        },
+        {
+          "ruleId": "touka-ippatsu-high-value",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "riichiIppatsuHighValue", "minHan": 4 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "winningDraw" },
+            "probability": 0.85,
+            "extraCandidates": 3
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e3-mihoko-suit-sight",
+      "rules": [
+        {
+          "ruleId": "mihoko-base-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.55,
+            "extraCandidates": 1
+          }
+        },
+        {
+          "ruleId": "mihoko-awakened-opening",
+          "phase": "beforeOpeningDeal",
+          "when": [{ "kind": "lateHandsByMode", "eastMin": 3, "hanchanMin": 6 }],
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 4
+          }
+        },
+        {
+          "ruleId": "mihoko-awakened-draw",
+          "phase": "beforeNormalDraw",
+          "when": [{ "kind": "lateHandsByMode", "eastMin": 3, "hanchanMin": 6 }],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": { "kind": "effectiveDraw" },
+            "probability": 0.8,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "mihoko-observe-suits",
+          "phase": "observation",
+          "when": [{ "kind": "lateHandsByMode", "eastMin": 3, "hanchanMin": 6 }],
+          "grant": "opponentHandSuits"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e3-miharu-danger-warn",
+      "rules": [
+        {
+          "ruleId": "miharu-observe-tenpai",
+          "phase": "observation",
+          "when": [],
+          "grant": "tenpaiSeats"
+        },
+        {
+          "ruleId": "miharu-observe-danger",
+          "phase": "observation",
+          "when": [],
+          "grant": "dangerTileKinds"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e3-momoko-stealth-block",
+      "rules": [
+        {
+          "ruleId": "momoko-block-calls",
+          "phase": "beforeCallResponse",
+          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 5 }],
+          "effect": {
+            "kind": "blockCallResponses",
+            "applyFuritenOnBlockedRon": true,
+            "respectedImmunityFlag": "immuneToResponseBlock"
           }
         }
       ]

@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.12.0 (2026-12-14)
+- 능력 확장 E3: 정보·반응 권한 캐릭터 6명(C04 히사·C05 마코·C06 토오카·C10 미호코·C12 미하루·C14 모모코) 도입, `beforeCallResponse`(모모코 스텔스·후리텐 전이·노도카 면역)·`observation`(텐파이/위험패/손패 수종 분포) 권한 분리·`liveWallWinningCountAtMost`·`riichiIppatsuHighValue`·`openingHandSuitFocus` 추가, 미하루 위험패 재확인 UI 및 E3 계약 검증(`tests/ability-e3.test.ts`) 추가
+
 ## 0.11.0 (2026-12-14)
 - 능력 확장 E2: 사건·지속 상태·타가 쯔모 캐릭터 9명(C02 노도카·C03 유키·C09 쥰·C20 쿠로·C22 아코·C34 스미레·C36 세이코·C40 야에·C43 케이) 도입, `eventTrigger`·`beforeRinshanDraw`·타가/선두 쯔모 개입·파생 부로 수 조건·또이츠 배패·공개 상태 배지 및 E2 계약 검증(`tests/ability-e2.test.ts`) 추가
 
