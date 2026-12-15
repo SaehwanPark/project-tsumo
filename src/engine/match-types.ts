@@ -248,6 +248,7 @@ export interface PublicSeatObservation {
   readonly isDoubleRiichi: boolean;
   readonly isDealer: boolean;
   readonly characterId: CharacterId;
+  readonly abilitySummary: string;
   readonly copiedCharacterId: CharacterId | null;
   readonly declaredSuit: Exclude<Suit, 'z'> | null;
   readonly remainingCharges: number | null;

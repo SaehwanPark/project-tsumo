@@ -55,7 +55,9 @@ describe('E8 마호의 능력 복사와 상태 결합', () => {
     expect(soloPool).not.toContain('none');
     expect(soloPool).not.toContain('c08_hajime');
     expect(soloPool).not.toContain('c32_himeko');
-    expect(soloPool).toContain('collector');
+    for (const id of ['collector', 'painter', 'twins', 'sentinel']) {
+      expect(soloPool).not.toContain(id);
+    }
     expect(soloPool).toContain('c01_saki');
     expect(soloPool).toContain('c37_awai');
     expect(soloPool.length).toBeGreaterThanOrEqual(30);

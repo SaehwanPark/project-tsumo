@@ -284,6 +284,7 @@ export interface CopyPoolPolicy {
   readonly excludeNoAbility: boolean;
   readonly excludeTeamOnly: boolean;
   readonly excludeRecursiveCopy: boolean;
+  readonly requireRefId?: boolean;
 }
 
 export interface CharacterDefinition {

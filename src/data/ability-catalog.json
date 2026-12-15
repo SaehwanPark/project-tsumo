@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.17.0-e8",
+  "catalogVersion": "0.19.0",
   "waitPatternSets": {
     "arata-pinzu-7": [
       { "name": "그리크차치", "kinds": [12, 14, 15, 17] },
@@ -465,7 +465,7 @@
       "id": "c20_kuro",
       "refId": "C20",
       "name": "마츠미 쿠로",
-      "summary": "공개 도라·적5를 강하게 끌어오지만, 현재 공개된 도라나 적5를 버리면 대국 종료까지 능력이 사라집니다.",
+      "summary": "일반 쯔모마다 패산에서 최대 20장을 더 살펴 표도라와 적5를 끌어옵니다. 표도라나 적5를 버리면 대국 종료까지 능력이 사라집니다.",
       "sourceNote": "원전 보고: 아치가편 도라 수집 + 버림 금기. 버림 시점의 공개 도라·적5만 판정(소급 처벌 없음).",
       "playableInSelector": true,
       "defaultProfileId": "c20-default",
@@ -1149,14 +1149,15 @@
       "id": "c17_maho",
       "refId": "C17",
       "name": "유메노 마호",
-      "summary": "매 국 시작 시 지원 캐릭터 중 하나의 능력을 원본과 같은 성능으로 복사하며, 상태는 마호 자신에게 독립 귀속됩니다.",
+      "summary": "매 국 시작 시 사키 명단의 지원 캐릭터 중 하나의 능력을 원본과 같은 성능으로 복사하며, 상태는 마호 자신에게 독립 귀속됩니다.",
       "sourceNote": "원전 보고: Saki Portable 매 국 무작위 능력 복사(원본 약화 없음). 자기/순환/무능력/개인전 팀전용 제외 풀 정책.",
       "playableInSelector": true,
       "copyPoolPolicy": {
         "excludeSelf": true,
         "excludeNoAbility": true,
         "excludeTeamOnly": true,
-        "excludeRecursiveCopy": true
+        "excludeRecursiveCopy": true,
+        "requireRefId": true
       },
       "defaultProfileId": "c17-default",
       "profiles": [
@@ -1448,8 +1449,8 @@
           "effect": {
             "kind": "candidateSwap",
             "selector": { "kind": "publicDoraAndRed" },
-            "probability": 0.85,
-            "extraCandidates": 3
+            "probability": 1,
+            "extraCandidates": 20
           }
         }
       ]
@@ -1519,8 +1520,8 @@
           "effect": {
             "kind": "candidateSwap",
             "selector": { "kind": "ownerWinningWaits" },
-            "probability": 0.75,
-            "extraCandidates": 2
+            "probability": 0.9,
+            "extraCandidates": 8
           }
         }
       ]
@@ -1635,8 +1636,8 @@
           "effect": {
             "kind": "candidateSwap",
             "selector": { "kind": "winningDraw" },
-            "probability": 0.85,
-            "extraCandidates": 4
+            "probability": 1,
+            "extraCandidates": 12
           }
         }
       ]
@@ -1691,8 +1692,8 @@
           "effect": {
             "kind": "candidateSwap",
             "selector": { "kind": "winningDraw" },
-            "probability": 0.85,
-            "extraCandidates": 3
+            "probability": 1,
+            "extraCandidates": 15
           }
         }
       ]
@@ -1868,8 +1869,8 @@
           "effect": {
             "kind": "candidateSwap",
             "selector": { "kind": "winningDraw" },
-            "probability": 0.85,
-            "extraCandidates": 3
+            "probability": 1,
+            "extraCandidates": 15
           }
         }
       ]
@@ -2007,8 +2008,8 @@
           "effect": {
             "kind": "candidateSwap",
             "selector": { "kind": "kanMaterialDraw" },
-            "probability": 0.6,
-            "extraCandidates": 2
+            "probability": 0.9,
+            "extraCandidates": 8
           }
         },
         {

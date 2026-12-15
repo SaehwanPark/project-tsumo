@@ -1,4 +1,5 @@
-import { formatPublicAbility, getCharacterMeta } from './ability-labels';
+import { gameMode, modes } from './rosters';
+import { formatPublicAbility } from './ability-labels';
 import { MeldView } from './MeldView';
 import {
   tileIdToKind,
@@ -54,7 +55,7 @@ export function MahjongBoard({ obs, doraKinds, beginnerGuide, highlight, onHover
             </>
           )}
           {obs.abilityEnabled && seat.characterId !== 'none' && (
-            <span className="badge badge-ability" title={getCharacterMeta(seat.characterId).summary}>
+            <span className="badge badge-ability" title={seat.abilitySummary}>
               {formatPublicAbility(seat)}
             </span>
           )}
@@ -114,7 +115,7 @@ export function MahjongBoard({ obs, doraKinds, beginnerGuide, highlight, onHover
       {renderOpponentArea(3, 'opp-left', true)}
       {renderOpponentArea(1, 'opp-right', true)}
       <aside className="dora-box" aria-label="도라 표시패">
-        <div className="match-mode">{obs.abilityEnabled ? '능력전' : '일반전'} · {obs.mode === 'east' ? '동풍전' : '반장전'}</div>
+        <div className="match-mode">{modes[gameMode(obs.abilityEnabled, obs.seats[0].characterId)]} · {obs.mode === 'east' ? '동풍전' : '반장전'}</div>
         <div className="dora-rack">
           {Array.from({ length: 5 }, (_, index) => {
             const kind = obs.doraIndicators[index];
