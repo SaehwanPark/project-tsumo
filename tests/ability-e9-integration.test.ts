@@ -160,9 +160,9 @@ describe('E9 43명 전체 통합 검증과 PvC 플레이 평가', () => {
     }
   }, 30000);
 
-  it('동일 캐릭터 4인 중복(미러전)·억제/면역/예약/생존 상호작용 및 저장 스냅샷 호환을 확인한다', () => {
+  it('중복 출전 금지·억제/면역/예약/생존 상호작용 및 저장 스냅샷 호환을 확인한다', () => {
     const catalog = getDefaultCatalog();
-    const mirrorConfigs: Array<
+    const configs: Array<
       [CharacterId, CharacterId, CharacterId, CharacterId]
     > = [
       ['c17_maho', 'c17_maho', 'c17_maho', 'c17_maho'],
@@ -172,7 +172,13 @@ describe('E9 43명 전체 통합 검증과 PvC 플레이 평가', () => {
       ['c18_shizuno', 'c07_koromo', 'c14_momoko', 'c28_kirame'],
     ];
 
-    mirrorConfigs.forEach((characters, idx) => {
+    configs.forEach((characters, idx) => {
+      if (new Set(characters).size < 4) {
+        const config = { mode: 'east', seed: 8100 + idx, abilityEnabled: true, characters } as const;
+        expect(() => createMatch(config)).toThrow('같은 캐릭터');
+        expect(replayMatch(config, []).ok).toBe(true);
+        return;
+      }
       const finalState = runFullMatch(
         {
           mode: 'east',

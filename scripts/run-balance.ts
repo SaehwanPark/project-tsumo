@@ -1,15 +1,6 @@
 import { writeFileSync } from 'node:fs';
-import { chooseCpuAction } from '../src/cpu/cpu';
-import {
-  createMatch,
-  createPrng,
-  getCharacterPlan,
-  observeMatch,
-  stepMatch,
-  type CharacterId,
-  type MatchConfig,
-  type SeatIndex,
-} from '../src/engine';
+import { playCpuMatch } from '../src/cpu/headless';
+import { getCharacterPlan, type CharacterId, type MatchConfig, type MatchState } from '../src/engine';
 
 interface SeatAggregate {
   matches: number;
@@ -45,31 +36,12 @@ function emptyAgg(): SeatAggregate {
   };
 }
 
-function runSingleMatch(config: MatchConfig): ReturnType<typeof createMatch> {
-  let state = createMatch(config);
-  let prng = createPrng((config.seed ^ 0x243f6a88) >>> 0);
-  let guard = 0;
-  while (state.phase.type !== 'match_result') {
-    guard += 1;
-    if (guard > 6000) throw new Error(`무한 루프: seed=${config.seed}`);
-    for (let i = 0; i < 4; i += 1) {
-      const s = i as SeatIndex;
-      const obs = observeMatch(state, s);
-      if (obs.legalActions.length > 0) {
-        const { action, nextPrng } = chooseCpuAction(obs, prng, { level: 'standard' });
-        prng = nextPrng;
-        const res = stepMatch(state, s, action);
-        if (!res.ok) throw new Error(res.reason);
-        state = res.state;
-        break;
-      }
-    }
-  }
-  return state;
+function runSingleMatch(config: MatchConfig) {
+  return playCpuMatch(config, config.seed ^ 0x243f6a88).state;
 }
 
 function accumulateMatch(
-  state: ReturnType<typeof createMatch>,
+  state: MatchState,
   aggs: Record<number, SeatAggregate>
 ): void {
   if (state.phase.type !== 'match_result') return;

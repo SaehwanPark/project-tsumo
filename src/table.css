@@ -735,3 +735,31 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
   .flat-table .table-center-arena { top: 43%; }
   .flat-table:has(.last-play) :is(.opp-left, .opp-right) .opponent-tiles { top: 39%; }
 }
+
+.league {
+  width: 100%;
+  padding: 14px;
+  margin: 10px 0 18px;
+  border: 1px solid #a88c57;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #123c40, #0b1b2a);
+  text-align: left;
+}
+.league h2 { margin: 0 0 8px; color: var(--ivory); font-size: 1.06rem; }
+.league details { margin-top: 8px; border-top: 1px solid #fff2; }
+.league summary { color: var(--ivory); }
+.league article { padding: 10px 0; line-height: 1.65; border-top: 1px solid #fff2; }
+.league .score-table :is(td, th) { font-size: .79rem; padding: 6px 2px; word-break: keep-all; }
+.league .my-rank { color: var(--accent-gold); background: #fff1; }
+.league label { justify-content: flex-start; gap: 6px; }
+.in-match .league-error {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 10px;
+  background: #762d29;
+  color: white;
+  border-radius: 8px;
+}

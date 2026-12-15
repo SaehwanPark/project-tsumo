@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import {
-  createMatch,
+  replayMatch,
   doraFromIndicator,
   type TileKind,
   observeMatch,
@@ -19,12 +19,13 @@ import { MeldView } from './MeldView';
 import { TileView } from './TileView';
 
 interface ReplayModalProps {
+  readonly ranked: boolean;
   readonly flatTable: boolean;
   readonly finalState: MatchState;
   readonly onClose: () => void;
 }
 
-export function ReplayModal({ finalState, flatTable, onClose }: ReplayModalProps): ReactElement {
+export function ReplayModal({ ranked, finalState, flatTable, onClose }: ReplayModalProps): ReactElement {
   const [highlight, setHighlight] = useState<TileKind | null>(null);
   const rounds = finalState.roundHistory;
   const [roundIdx, setRoundIdx] = useState(0);
@@ -33,13 +34,9 @@ export function ReplayModal({ finalState, flatTable, onClose }: ReplayModalProps
     const selectedRound: RoundRecord | undefined = rounds[roundIdx];
     if (!selectedRound) return [];
 
-    let cur = createMatch(finalState.config);
-    for (let i = 0; i < selectedRound.actionStartIndex; i += 1) {
-      const entry = finalState.actionLog[i];
-      if (!entry) break;
-      const res = stepMatch(cur, entry.seat, entry.action);
-      if (res.ok) cur = res.state;
-    }
+    const initial = replayMatch(finalState.config, finalState.actionLog.slice(0, selectedRound.actionStartIndex));
+    if (!initial.ok) return [];
+    let cur = initial.state;
 
     const snapshots: Array<{
       state: MatchState;
@@ -111,7 +108,7 @@ export function ReplayModal({ finalState, flatTable, onClose }: ReplayModalProps
         <button type="button" className="btn" onClick={onClose}>닫기</button>
       </header>
       <main className="table-stage">
-        <MahjongBoard
+        <MahjongBoard ranked={ranked}
           obs={obs}
           doraKinds={doraKinds}
           beginnerGuide

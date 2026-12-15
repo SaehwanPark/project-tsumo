@@ -29,13 +29,13 @@ function startPreviewServer() {
 }
 
 // 실제 CPU 대국에서 재개 가능한 선택 지점을 얻어 두 시점에 같은 패보를 사용한다.
-async function matchScenes() {
+async function matchScenes(config) {
   const { tsImport } = await import('tsx/esm/api');
   const { createMatch, observeMatch, stepMatch, createPrng } = await tsImport('../src/engine/index.ts', import.meta.url);
   const { chooseCpuAction } = await tsImport('../src/cpu/cpu.ts', import.meta.url);
   const scenes = {};
-  for (const seed of [100, 101]) {
-    let state = createMatch({ seed, mode: 'east' });
+  for (const seed of config ? [config.seed] : [100, 101]) {
+    let state = createMatch(config ?? { seed, mode: 'east' });
     let cpuPrng = createPrng(seed);
     for (let step = 0; step < 1500 && state.phase.type !== 'match_result'; step++) {
       const record = { config: state.config, cpuPrng, actionLog: state.actionLog };
@@ -142,6 +142,51 @@ async function verifyTable(page) {
   await page.getByLabel('복기할 국').selectOption({ index: 1 });
   await button('닫기').click();
   await page.getByLabel('최종 순위').waitFor();
+}
+
+async function verifyLeague(page) {
+  const button = name => page.getByRole('button', { name, exact: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await button('능력전 (기타)').click();
+  await button('염색가').click();
+  await page.locator('.picker summary').click();
+  if (await page.getByLabel('CPU 1', { exact: true }).inputValue() !== 'collector') {
+    throw new Error('캐릭터 자리 교환 실패');
+  }
+  await button('염색가 · 랭크 시작').click();
+  await page.locator('.match-mode').filter({ hasText: '장기 랭크' }).waitFor();
+  const active = 'project-tsumo:league:v1:active';
+  const readActive = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), active);
+  const record = await readActive();
+  await page.locator('.hand-row .tile-drawn').click();
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).actionLog.length > 0, active);
+  await page.reload();
+  await button('1회차 이어하기').click();
+  await page.getByLabel('내 손패').waitFor();
+  const resumed = await readActive();
+  if (!resumed.actionLog.length || resumed.config.seed !== record.config.seed) throw new Error('랭크 재개 실패');
+  const scenes = await matchScenes(record.config);
+  await button('나가기').click();
+  await page.evaluate(([key, final]) => localStorage.setItem(key, JSON.stringify(final)), [active, scenes.final]);
+  await page.reload();
+  await button('1회차 이어하기').click();
+  await button('최종 결과 보기').click();
+  await page.getByText(/CPU 대국 진행 중/).waitFor();
+  await page.reload();
+  await button('2회차 이어하기').waitFor({ timeout: 90000 });
+  await page.getByText('리그 순위 · 47명').click();
+  await page.getByText('경기 기록 · 총 11탁').click();
+  await page.getByLabel('내 경기만 보기').uncheck();
+  if (await page.locator('.league article').count() !== 11 ||
+      await page.locator('.league tbody tr').count() !== 47 ||
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
+    throw new Error('랭크 기록 또는 모바일 너비 오류');
+  }
+  await button('2회차 이어하기').click();
+  await page.getByLabel('내 손패').waitFor();
+  const next = await readActive();
+  if (next.config.seed === record.config.seed || next.config.characters[0] !== 'painter') throw new Error('다음 회차 오류');
 }
 
 async function run() {
@@ -281,12 +326,13 @@ async function run() {
     }
 
     await verifyTable(page);
+    await verifyLeague(page);
 
     if (errors.length > 0) {
       throw new Error(`브라우저 콘솔/페이지 오류 발생: ${errors.join(' | ')}`);
     }
 
-    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전');
+    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전, 장기 랭크 11탁');
   } finally {
     await browser.close();
     server.kill();
