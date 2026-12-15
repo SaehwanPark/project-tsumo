@@ -1,15 +1,6 @@
 import { writeFileSync } from 'node:fs';
-import { chooseCpuAction } from '../src/cpu/cpu';
-import {
-  createMatch,
-  createPrng,
-  getCharacterPlan,
-  observeMatch,
-  stepMatch,
-  type CharacterId,
-  type MatchConfig,
-  type SeatIndex,
-} from '../src/engine';
+import { playCpuMatch } from '../src/cpu/headless';
+import { getCharacterPlan, type CharacterId, type MatchConfig, type MatchState } from '../src/engine';
 
 interface SeatAggregate {
   matches: number;
@@ -45,31 +36,12 @@ function emptyAgg(): SeatAggregate {
   };
 }
 
-function runSingleMatch(config: MatchConfig): ReturnType<typeof createMatch> {
-  let state = createMatch(config);
-  let prng = createPrng((config.seed ^ 0x243f6a88) >>> 0);
-  let guard = 0;
-  while (state.phase.type !== 'match_result') {
-    guard += 1;
-    if (guard > 6000) throw new Error(`무한 루프: seed=${config.seed}`);
-    for (let i = 0; i < 4; i += 1) {
-      const s = i as SeatIndex;
-      const obs = observeMatch(state, s);
-      if (obs.legalActions.length > 0) {
-        const { action, nextPrng } = chooseCpuAction(obs, prng, { level: 'standard' });
-        prng = nextPrng;
-        const res = stepMatch(state, s, action);
-        if (!res.ok) throw new Error(res.reason);
-        state = res.state;
-        break;
-      }
-    }
-  }
-  return state;
+function runSingleMatch(config: MatchConfig) {
+  return playCpuMatch(config, config.seed ^ 0x243f6a88).state;
 }
 
 function accumulateMatch(
-  state: ReturnType<typeof createMatch>,
+  state: MatchState,
   aggs: Record<number, SeatAggregate>
 ): void {
   if (state.phase.type !== 'match_result') return;
@@ -264,37 +236,9 @@ function runExperiment(): void {
   }
   lines.push('');
 
-  // Experiment 4: Mirror match (4x painter) to check competition
-  lines.push('## 4. 동일 캐릭터 4인 경쟁 (염색가 4명 vs 수집가 4명)');
-  lines.push('');
-  lines.push('| 구성 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
-  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
-  for (const cid of ['painter', 'collector'] as const) {
-    const mirrorList: SeatAggregate[] = [];
-    for (const seed of SEEDS) {
-      const st = runSingleMatch({
-        seed,
-        mode: 'east',
-        abilityEnabled: true,
-        characters: [cid, cid, cid, cid],
-      });
-      const local: Record<number, SeatAggregate> = {
-        0: emptyAgg(),
-        1: emptyAgg(),
-        2: emptyAgg(),
-        3: emptyAgg(),
-      };
-      accumulateMatch(st, local);
-      mirrorList.push(local[0]!, local[1]!, local[2]!, local[3]!);
-    }
-    lines.push(formatAggRow(`${getCharacterPlan(cid)?.name ?? cid} × 4`, mergeAggs(mirrorList)));
-  }
-
-  lines.push('');
-  lines.push('## 5. 관찰 요약');
+  lines.push('## 4. 관찰 요약');
   lines.push('');
   lines.push('- 4개 캐릭터 모두 단독 1인 투입 및 4인 혼합 대국에서 평균 순위와 화료율·방총률이 특정 캐릭터의 일방적 독주 없이 합리적 범위 내에 분포하는지 확인했습니다.');
-  lines.push('- 동일 캐릭터 4인 경쟁(염색가 × 4, 수집가 × 4)에서도 한정된 패산을 공유하므로 과도한 교환 폭주 없이 정상 완주합니다.');
   lines.push('- 재현: `npm run balance` (`tsx scripts/run-balance.ts`)로 동일한 결과를 다시 생성할 수 있습니다.');
 
   writeFileSync('docs/balance-report.md', lines.join('\n') + '\n', 'utf8');

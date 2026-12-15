@@ -19,6 +19,7 @@ export function sortedHand(obs: SeatObservation) {
 }
 
 interface BoardProps {
+  readonly ranked: boolean;
   readonly obs: SeatObservation;
   readonly doraKinds: readonly TileKind[];
   readonly beginnerGuide: boolean;
@@ -34,7 +35,7 @@ const sides = [
   { seat: 3, position: 'left', offset: 72, stacks: 11 },
 ] as const;
 
-export function MahjongBoard({ obs, doraKinds, beginnerGuide, highlight, onHover }: BoardProps) {
+export function MahjongBoard({ ranked, obs, doraKinds, beginnerGuide, highlight, onHover }: BoardProps) {
   const renderOpponentArea = (
     seatIdx: 1 | 2 | 3,
     areaClass: string,
@@ -115,7 +116,7 @@ export function MahjongBoard({ obs, doraKinds, beginnerGuide, highlight, onHover
       {renderOpponentArea(3, 'opp-left', true)}
       {renderOpponentArea(1, 'opp-right', true)}
       <aside className="dora-box" aria-label="도라 표시패">
-        <div className="match-mode">{modes[gameMode(obs.abilityEnabled, obs.seats[0].characterId)]} · {obs.mode === 'east' ? '동풍전' : '반장전'}</div>
+        <div className="match-mode">{ranked ? '장기 랭크' : modes[gameMode(obs.abilityEnabled, obs.seats[0].characterId)]} · {obs.mode === 'east' ? '동풍전' : '반장전'}</div>
         <div className="dora-rack">
           {Array.from({ length: 5 }, (_, index) => {
             const kind = obs.doraIndicators[index];

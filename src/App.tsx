@@ -40,8 +40,10 @@ import {
   saveActiveMatch,
   type SavedMatchRecord,
 } from './storage/match-storage';
+import { LeaguePanel } from './league/LeaguePanel';
+import { useLeague } from './league/useLeague';
 import { CharacterPicker } from './components/CharacterPicker';
-import { gameMode, modes, originals, type GameMode, type Lineup } from './components/rosters';
+import { gameMode, modes, originals, selectCharacter, type GameMode, type Lineup } from './components/rosters';
 
 function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null {
   const fromRel =
@@ -116,6 +118,7 @@ export function App(): ReactElement {
   const [matchState, setMatchState] = useState<MatchState | null>(null);
   const [relayState, setRelayState] = useState<TeamRelayState | null>(null);
   const [cpuPrng, setCpuPrng] = useState<PrngState>(() => createPrng(12345));
+  const rank = useLeague(matchState, cpuPrng);
   const [savedRecord, setSavedRecord] = useState<SavedMatchRecord | null>(() =>
     loadActiveMatch()
   );
@@ -197,7 +200,19 @@ export function App(): ReactElement {
     []
   );
 
+  const startRanked = () => {
+    const game = rank.start(characters[0], mode);
+    if (!game) return;
+    setRelayState(null);
+    setMatchState(game.state);
+    setCpuPrng(game.random);
+    setShowReplay(false);
+    setSelectedTileId(null);
+    setRiichiMode(false);
+  };
+
   const leaveMatch = () => {
+    rank.leave();
     setSavedRecord(loadActiveMatch());
     setMatchState(null);
   };
@@ -214,9 +229,12 @@ export function App(): ReactElement {
       if (team && restored !== 'normal') {
         const update = restored === 'saki' ? setSakiTeam : setOriginalTeam;
         update(previous => {
-          const pick = (seat: 0 | 1 | 2 | 3) =>
-            team[seat] !== 'none' && gameMode(true, team[seat]) === restored ? team[seat] : previous[seat];
-          return [pick(0), pick(1), pick(2), pick(3)];
+          let next = previous;
+          for (const seat of [3, 2, 1, 0] as const) {
+            const id = team[seat];
+            if (id !== 'none' && gameMode(true, id) === restored) next = selectCharacter(next, seat, id);
+          }
+          return next;
         });
       }
       setRelayState(null);
@@ -230,7 +248,7 @@ export function App(): ReactElement {
 
   // Persist active match state after transitions
   useEffect(() => {
-    if (!matchState) return;
+    if (!matchState || rank.playing) return;
     if (matchState.phase.type === 'match_result') {
       clearActiveMatch();
       setSavedRecord(null);
@@ -242,7 +260,7 @@ export function App(): ReactElement {
       cpuPrng,
       savedAt: new Date().toISOString(),
     });
-  }, [matchState, cpuPrng]);
+  }, [matchState, cpuPrng, rank.playing]);
 
   const dispatchHumanAction = useCallback(
     (action: PlayerAction) => {
@@ -516,6 +534,9 @@ export function App(): ReactElement {
   const activeHighlightKind =
     hoveredKind ?? (selectedTileId !== null ? tileIdToKind(selectedTileId) : null);
 
+  const leaguePanel = rank.league && <LeaguePanel league={rank.league} onStart={startRanked} disabled={!!rank.error} />;
+  const saveError = rank.error && <div className="league-error" role="alert">{rank.error} <button className="btn" onClick={rank.retry}>다시 시도</button></div>;
+
   if (!matchState || !obs) {
     return (
       <div className="app-shell">
@@ -525,6 +546,8 @@ export function App(): ReactElement {
           </div>
           <h1>프로젝트: 쯔모</h1>
           <p className="start-subtitle">4인 리치마작　·　나와 CPU 3명</p>
+          {saveError}
+          {leaguePanel}
 
           <div className="option-group">
             <span className="option-label">대전 방식</span>
@@ -572,6 +595,15 @@ export function App(): ReactElement {
             >
               대국 시작
             </button>
+            {!rank.league && !rank.error && (
+              <section className="league picker">
+                <h2>장기 랭크 · 47명</h2>
+                <p>한 캐릭터와 대국 길이를 고정해 리그에 참가합니다. 매 회차 상대를 추첨하고 CPU끼리 치른 경기까지 자동 저장합니다.</p>
+                {abilityEnabled ? <button className="btn btn-primary" onClick={startRanked}>
+                  {getCharacterMeta(characters[0]).name} · 랭크 시작
+                </button> : <button className="btn" onClick={() => setVariant('saki')}>랭크 캐릭터 선택</button>}
+              </section>
+            )}
             <button
               type="button"
               className="btn"
@@ -627,7 +659,7 @@ export function App(): ReactElement {
 
   if (showReplay) {
     return (
-      <ReplayModal finalState={matchState} flatTable={flatTable} onClose={() => setShowReplay(false)} />
+      <ReplayModal ranked={rank.playing} finalState={matchState} flatTable={flatTable} onClose={() => setShowReplay(false)} />
     );
   }
 
@@ -702,8 +734,10 @@ export function App(): ReactElement {
         </div>
       </header>
 
+      {rank.playing && saveError}
       <main className="table-stage">
         <MahjongBoard
+          ranked={rank.playing}
           obs={obs}
           doraKinds={doraKinds}
           beginnerGuide={beginnerGuide}
@@ -1204,6 +1238,7 @@ export function App(): ReactElement {
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="최종 순위">
           <div className="modal-card">
             <h2>대국 종료 · 최종 순위</h2>
+            {rank.playing && leaguePanel}
             <table className="score-table">
               <thead>
                 <tr>
@@ -1217,7 +1252,7 @@ export function App(): ReactElement {
                 {obs.matchResult.rankings.map((r) => (
                   <tr key={r.seat}>
                     <td>{r.rank}위</td>
-                    <td>{SEAT_NAMES[r.seat]}</td>
+                    <td>{rank.playing ? getCharacterMeta(obs.seats[r.seat].characterId).name : SEAT_NAMES[r.seat]}</td>
                     <td>{r.rawScore.toLocaleString()}점</td>
                     <td>{r.finalPoints > 0 ? `+${r.finalPoints}` : r.finalPoints}pt</td>
                   </tr>
@@ -1302,13 +1337,13 @@ export function App(): ReactElement {
                     다음 선수 교대 ({relayState.currentLegIndex + 2}차전)
                   </button>
                 )}
-              <button
+              {!rank.playing && (<button
                 type="button"
                 className="btn btn-primary"
                 onClick={() => startNewMatch(mode, abilityEnabled, characters)}
               >
                 새 대국 시작
-              </button>
+              </button>)}
               {matchState.roundHistory.length > 0 && (
                 <button
                   type="button"

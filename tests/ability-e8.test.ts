@@ -76,14 +76,14 @@ describe('E8 마호의 능력 복사와 상태 결합', () => {
       seed: 20261227,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['c17_maho', 'c17_maho', 'painter', 'c20_kuro'],
+      characters: ['c17_maho', 'c01_saki', 'painter', 'c20_kuro'],
     });
     const obs0 = observeMatch(match, 0);
     const obs1 = observeMatch(match, 1);
 
     expect(obs0.seats[0].characterId).toBe('c17_maho');
     expect(obs0.seats[0].copiedCharacterId).not.toBeNull();
-    expect(obs1.seats[1].copiedCharacterId).not.toBeNull();
+    expect(obs1.seats[1].copiedCharacterId).toBeNull();
 
     // 새 국 전이 시 copiedCharacterId 및 복사 중 누적 상태 초기화
     const dirtyCopyState = {
@@ -106,7 +106,7 @@ describe('E8 마호의 능력 복사와 상태 결합', () => {
       seed: 20261228,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['c17_maho', 'c17_maho', 'c18_shizuno', 'c28_kirame'],
+      characters: ['c17_maho', 'c01_saki', 'c18_shizuno', 'c28_kirame'],
     });
 
     expect(match.phase.type).toBe('match_result');

@@ -1,5 +1,5 @@
 import { getCharacterMeta } from './ability-labels';
-import { originals, schools, type Lineup } from './rosters';
+import { originals, schools, selectCharacter, type Lineup } from './rosters';
 
 interface PickerProps {
   readonly saki: boolean;
@@ -8,7 +8,7 @@ interface PickerProps {
 }
 
 export function CharacterPicker({ saki, lineup, onChange }: PickerProps) {
-  const [player, right, across, left] = lineup;
+  const [player] = lineup;
   const school = schools.find(group => group.ids.includes(player));
   const groups = saki ? schools : [{ name: '기타', ids: originals }];
   const selected = getCharacterMeta(player);
@@ -19,7 +19,7 @@ export function CharacterPicker({ saki, lineup, onChange }: PickerProps) {
         {saki && (
           <select aria-label="학교 선택" value={school?.name} onChange={event => {
             const first = schools.find(group => group.name === event.target.value)?.ids[0];
-            if (first) onChange([first, right, across, left]);
+            if (first) onChange(selectCharacter(lineup, 0, first));
           }}>
             {schools.map(group => (
               <option key={group.name} value={group.name}>{group.name} ({group.ids.length}명)</option>
@@ -31,22 +31,20 @@ export function CharacterPicker({ saki, lineup, onChange }: PickerProps) {
         {(school?.ids ?? originals).map(id => (
           <button type="button" key={id} aria-pressed={player === id}
             className={player === id ? 'btn btn-primary' : 'btn'}
-            onClick={() => onChange([id, right, across, left])}>
+            onClick={() => onChange(selectCharacter(lineup, 0, id))}>
             {getCharacterMeta(id).name}
           </button>
         ))}
       </div>
       <p aria-live="polite"><strong>{selected.name}</strong> {selected.summary}</p>
       <details>
-        <summary>CPU 캐릭터 설정 · 중복 가능</summary>
+        <summary>CPU 캐릭터 설정 · 이미 선택된 캐릭터는 자리 교환</summary>
         {([1, 2, 3] as const).map(seat => (
           <label key={seat}>CPU {seat}
             <select aria-label={`CPU ${seat}`} value={lineup[seat]} onChange={event => {
               const id = event.target.value;
               if (!groups.some(group => group.ids.some(candidate => candidate === id))) return;
-              const next: [string, string, string, string] = [...lineup];
-              next[seat] = id;
-              onChange(next);
+              onChange(selectCharacter(lineup, seat, id));
             }}>
               {groups.map(group => (
                 <optgroup key={group.name} label={group.name}>
