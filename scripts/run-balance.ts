@@ -264,37 +264,9 @@ function runExperiment(): void {
   }
   lines.push('');
 
-  // Experiment 4: Mirror match (4x painter) to check competition
-  lines.push('## 4. 동일 캐릭터 4인 경쟁 (염색가 4명 vs 수집가 4명)');
-  lines.push('');
-  lines.push('| 구성 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
-  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
-  for (const cid of ['painter', 'collector'] as const) {
-    const mirrorList: SeatAggregate[] = [];
-    for (const seed of SEEDS) {
-      const st = runSingleMatch({
-        seed,
-        mode: 'east',
-        abilityEnabled: true,
-        characters: [cid, cid, cid, cid],
-      });
-      const local: Record<number, SeatAggregate> = {
-        0: emptyAgg(),
-        1: emptyAgg(),
-        2: emptyAgg(),
-        3: emptyAgg(),
-      };
-      accumulateMatch(st, local);
-      mirrorList.push(local[0]!, local[1]!, local[2]!, local[3]!);
-    }
-    lines.push(formatAggRow(`${getCharacterPlan(cid)?.name ?? cid} × 4`, mergeAggs(mirrorList)));
-  }
-
-  lines.push('');
-  lines.push('## 5. 관찰 요약');
+  lines.push('## 4. 관찰 요약');
   lines.push('');
   lines.push('- 4개 캐릭터 모두 단독 1인 투입 및 4인 혼합 대국에서 평균 순위와 화료율·방총률이 특정 캐릭터의 일방적 독주 없이 합리적 범위 내에 분포하는지 확인했습니다.');
-  lines.push('- 동일 캐릭터 4인 경쟁(염색가 × 4, 수집가 × 4)에서도 한정된 패산을 공유하므로 과도한 교환 폭주 없이 정상 완주합니다.');
   lines.push('- 재현: `npm run balance` (`tsx scripts/run-balance.ts`)로 동일한 결과를 다시 생성할 수 있습니다.');
 
   writeFileSync('docs/balance-report.md', lines.join('\n') + '\n', 'utf8');

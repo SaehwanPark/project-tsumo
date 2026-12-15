@@ -22,3 +22,11 @@ export function gameMode(enabled: boolean, player: CharacterId): GameMode {
   if (!enabled) return 'normal';
   return schools.some(school => school.ids.includes(player)) ? 'saki' : 'original';
 }
+
+export function selectCharacter(lineup: Lineup, seat: 0 | 1 | 2 | 3, id: CharacterId): Lineup {
+  const next: [string, string, string, string] = [...lineup];
+  const previous = lineup.indexOf(id);
+  if (previous >= 0) next[previous] = lineup[seat];
+  next[seat] = id;
+  return next;
+}

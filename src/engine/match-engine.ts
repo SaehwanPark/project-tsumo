@@ -345,6 +345,15 @@ function getStateCatalog(state: MatchState): CompiledAbilityCatalog {
 }
 
 export function createMatch(config: MatchConfig): MatchState {
+  const ids = config.characters?.filter(id => id !== 'none') ?? [];
+  if (config.abilityEnabled && new Set(ids).size !== ids.length) {
+    throw new Error('한 탁에 같은 캐릭터가 두 번 출전할 수 없습니다.');
+  }
+  return initializeMatch(config);
+}
+
+// 중복 출전이 허용되던 버전의 패보도 당시 편성 그대로 복원한다.
+function initializeMatch(config: MatchConfig): MatchState {
   const resolved = resolveMatchCatalog(config);
   if (!resolved.ok) {
     throw new Error(resolved.reason);
@@ -3032,7 +3041,7 @@ export function replayMatch(
   if (!resolved.ok) {
     return resolved;
   }
-  let state = createMatch(config);
+  let state = initializeMatch(config);
   const allEvents: MatchEvent[] = [];
   for (const entry of actions) {
     const res = stepMatch(state, entry.seat, entry.action);

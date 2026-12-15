@@ -41,7 +41,7 @@ import {
   type SavedMatchRecord,
 } from './storage/match-storage';
 import { CharacterPicker } from './components/CharacterPicker';
-import { gameMode, modes, originals, type GameMode, type Lineup } from './components/rosters';
+import { gameMode, modes, originals, selectCharacter, type GameMode, type Lineup } from './components/rosters';
 
 function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null {
   const fromRel =
@@ -214,9 +214,12 @@ export function App(): ReactElement {
       if (team && restored !== 'normal') {
         const update = restored === 'saki' ? setSakiTeam : setOriginalTeam;
         update(previous => {
-          const pick = (seat: 0 | 1 | 2 | 3) =>
-            team[seat] !== 'none' && gameMode(true, team[seat]) === restored ? team[seat] : previous[seat];
-          return [pick(0), pick(1), pick(2), pick(3)];
+          let next = previous;
+          for (const seat of [3, 2, 1, 0] as const) {
+            const id = team[seat];
+            if (id !== 'none' && gameMode(true, id) === restored) next = selectCharacter(next, seat, id);
+          }
+          return next;
         });
       }
       setRelayState(null);
