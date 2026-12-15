@@ -1104,15 +1104,19 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
     } else {
       checkAllowedKeys(
         raw.copyPoolPolicy,
-        ['excludeSelf', 'excludeNoAbility', 'excludeTeamOnly', 'excludeRecursiveCopy'],
+        ['excludeSelf', 'excludeNoAbility', 'excludeTeamOnly', 'excludeRecursiveCopy', 'requireRefId'],
         `${path}.copyPoolPolicy`,
         errors
       );
+      const requireRefId = raw.copyPoolPolicy.requireRefId === undefined
+        ? undefined
+        : readBoolean(raw.copyPoolPolicy, 'requireRefId', `${path}.copyPoolPolicy`, errors);
       const excludeSelf = readBoolean(raw.copyPoolPolicy, 'excludeSelf', `${path}.copyPoolPolicy`, errors);
       const excludeNoAbility = readBoolean(raw.copyPoolPolicy, 'excludeNoAbility', `${path}.copyPoolPolicy`, errors);
       const excludeTeamOnly = readBoolean(raw.copyPoolPolicy, 'excludeTeamOnly', `${path}.copyPoolPolicy`, errors);
       const excludeRecursiveCopy = readBoolean(raw.copyPoolPolicy, 'excludeRecursiveCopy', `${path}.copyPoolPolicy`, errors);
       if (
+        requireRefId !== null &&
         excludeSelf !== null &&
         excludeNoAbility !== null &&
         excludeTeamOnly !== null &&
@@ -1123,6 +1127,7 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
           excludeNoAbility,
           excludeTeamOnly,
           excludeRecursiveCopy,
+          ...(requireRefId !== undefined ? { requireRefId } : {}),
         };
       }
     }
@@ -1492,6 +1497,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
               excludeNoAbility: { type: 'boolean' },
               excludeTeamOnly: { type: 'boolean' },
               excludeRecursiveCopy: { type: 'boolean' },
+              requireRefId: { type: 'boolean' },
             },
           },
           defaultProfileId: { type: 'string', minLength: 1 },

@@ -11,7 +11,6 @@ import {
   advanceTeamRelayLeg,
   analyzeCallActionGuidance,
   analyzeHandGuidance,
-  listPlayableCharacters,
   createMatch,
   createPrng,
   createTeamRelay,
@@ -25,7 +24,6 @@ import {
   tileIdToLabel,
   tileKindToLabel,
   windToLabelKo,
-  type CharacterId,
   type MatchMode,
   type MatchState,
   type Meld,
@@ -42,9 +40,8 @@ import {
   saveActiveMatch,
   type SavedMatchRecord,
 } from './storage/match-storage';
-
-const PLAYABLE_CHARACTERS = listPlayableCharacters();
-const ABILITY_CHARS: readonly CharacterId[] = PLAYABLE_CHARACTERS.map((c) => c.id);
+import { CharacterPicker } from './components/CharacterPicker';
+import { gameMode, modes, originals, type GameMode, type Lineup } from './components/rosters';
 
 function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null {
   const fromRel =
@@ -111,10 +108,11 @@ function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null 
 
 export function App(): ReactElement {
   const [mode, setMode] = useState<MatchMode>('east');
-  const [abilityEnabled, setAbilityEnabled] = useState(false);
-  const [characters, setCharacters] = useState<
-    readonly [CharacterId, CharacterId, CharacterId, CharacterId]
-  >(['collector', 'painter', 'twins', 'sentinel']);
+  const [variant, setVariant] = useState<GameMode>('normal');
+  const [originalTeam, setOriginalTeam] = useState<Lineup>(originals);
+  const [sakiTeam, setSakiTeam] = useState<Lineup>(['c01_saki', 'c19_yuu', 'c24_toki', 'c03_yuki']);
+  const abilityEnabled = variant !== 'normal';
+  const characters = variant === 'saki' ? sakiTeam : originalTeam;
   const [matchState, setMatchState] = useState<MatchState | null>(null);
   const [relayState, setRelayState] = useState<TeamRelayState | null>(null);
   const [cpuPrng, setCpuPrng] = useState<PrngState>(() => createPrng(12345));
@@ -143,7 +141,7 @@ export function App(): ReactElement {
     (
       selectedMode: MatchMode,
       withAbility: boolean,
-      selectedChars: readonly [CharacterId, CharacterId, CharacterId, CharacterId]
+      selectedChars: Lineup
     ) => {
       const seed = Math.floor(Date.now() % 1000000000) || 20261213;
       const fresh = createMatch({
@@ -152,24 +150,26 @@ export function App(): ReactElement {
         abilityEnabled: withAbility,
         characters: withAbility ? selectedChars : ['none', 'none', 'none', 'none'],
       });
-    const freshCpuPrng = createPrng((seed ^ 0x517cc1b7) >>> 0);
-    setRelayState(null);
-    setMatchState(fresh);
-    setCpuPrng(freshCpuPrng);
-    setShowReplay(false);
-    setSelectedTileId(null);
-    setRiichiMode(false);
-    saveActiveMatch({
-      config: {
-        ...fresh.config,
-        catalogSnapshot: fresh.catalogSnapshot,
-      },
-      actionLog: [],
-      cpuPrng: freshCpuPrng,
-      savedAt: new Date().toISOString(),
-    });
-    setSavedRecord(loadActiveMatch());
-  }, []);
+      const freshCpuPrng = createPrng((seed ^ 0x517cc1b7) >>> 0);
+      setRelayState(null);
+      setMatchState(fresh);
+      setCpuPrng(freshCpuPrng);
+      setShowReplay(false);
+      setSelectedTileId(null);
+      setRiichiMode(false);
+      saveActiveMatch({
+        config: {
+          ...fresh.config,
+          catalogSnapshot: fresh.catalogSnapshot,
+        },
+        actionLog: [],
+        cpuPrng: freshCpuPrng,
+        savedAt: new Date().toISOString(),
+      });
+      setSavedRecord(loadActiveMatch());
+    },
+    []
+  );
 
   const startNewTeamRelay = useCallback(
     (selectedMode: MatchMode) => {
@@ -197,15 +197,29 @@ export function App(): ReactElement {
     []
   );
 
+  const leaveMatch = () => {
+    setSavedRecord(loadActiveMatch());
+    setMatchState(null);
+  };
+
   const resumeSavedMatch = useCallback(() => {
     if (!savedRecord) return;
     const replayed = replayMatch(savedRecord.config, savedRecord.actionLog);
     if (replayed.ok) {
       setMode(savedRecord.config.mode);
-      setAbilityEnabled(savedRecord.config.abilityEnabled === true);
-      if (savedRecord.config.characters) {
-        setCharacters(savedRecord.config.characters);
+      const team = savedRecord.config.characters;
+      const restored = gameMode(savedRecord.config.abilityEnabled === true, team?.[0] ?? 'none');
+      setVariant(restored);
+      // 이전 혼합 편성은 그대로 재생하되 다음 대국에는 같은 모드의 선수만 남긴다.
+      if (team && restored !== 'normal') {
+        const update = restored === 'saki' ? setSakiTeam : setOriginalTeam;
+        update(previous => {
+          const pick = (seat: 0 | 1 | 2 | 3) =>
+            team[seat] !== 'none' && gameMode(true, team[seat]) === restored ? team[seat] : previous[seat];
+          return [pick(0), pick(1), pick(2), pick(3)];
+        });
       }
+      setRelayState(null);
       setMatchState(replayed.state);
       setCpuPrng(savedRecord.cpuPrng);
       setShowReplay(false);
@@ -515,45 +529,19 @@ export function App(): ReactElement {
           <div className="option-group">
             <span className="option-label">대전 방식</span>
             <div className="mode-buttons">
-              <button
-                type="button"
-                className={`btn ${!abilityEnabled ? 'btn-primary' : ''}`}
-                onClick={() => setAbilityEnabled(false)}
-              >
-                일반전 (기본)
-              </button>
-              <button
-                type="button"
-                className={`btn ${abilityEnabled ? 'btn-primary' : ''}`}
-                onClick={() => setAbilityEnabled(true)}
-              >
-                능력전
-              </button>
+              {(['normal', 'original', 'saki'] as const).map(key => (
+                <button key={key} type="button" aria-pressed={variant === key}
+                  className={variant === key ? 'btn btn-primary' : 'btn'}
+                  onClick={() => setVariant(key)}>
+                  {modes[key]}{key === 'normal' && ' (기본)'}
+                </button>
+              ))}
             </div>
           </div>
 
           {abilityEnabled && (
-            <div className="option-group">
-              <span className="option-label">내 캐릭터 선택 ({ABILITY_CHARS.length}명 · 중복 가능)</span>
-              <div className="mode-buttons character-list">
-                {ABILITY_CHARS.map((cid) => (
-                  <button
-                    key={cid}
-                    type="button"
-                    className={`btn ${characters[0] === cid ? 'btn-primary' : ''}`}
-                    onClick={() =>
-                      setCharacters([cid, characters[1], characters[2], characters[3]])
-                    }
-                  >
-                    {getCharacterMeta(cid).name}
-                  </button>
-                ))}
-              </div>
-              <p className="start-subtitle" style={{ marginBottom: 8, fontSize: '0.86rem' }}>
-                <strong>{getCharacterMeta(characters[0]).name}:</strong>{' '}
-                {getCharacterMeta(characters[0]).summary}
-              </p>
-            </div>
+            <CharacterPicker saki={variant === 'saki'} lineup={characters}
+              onChange={variant === 'saki' ? setSakiTeam : setOriginalTeam} />
           )}
 
           <div className="option-group">
@@ -708,7 +696,7 @@ export function App(): ReactElement {
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9 9a3 3 0 1 1 4 2.83q-1 .4-1 2M12 17v.1" /></svg>
           </button>
-          <button type="button" className="tool-button" aria-label="나가기" title="나가기" onClick={() => setMatchState(null)}>
+          <button type="button" className="tool-button" aria-label="나가기" title="나가기" onClick={leaveMatch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5" /></svg>
           </button>
         </div>
@@ -745,7 +733,7 @@ export function App(): ReactElement {
               {obs.abilityEnabled && obs.seats[0].characterId !== 'none' && (
                 <span
                   className="badge badge-ability"
-                  title={getCharacterMeta(obs.seats[0].characterId).summary}
+                  title={obs.seats[0].abilitySummary}
                 >
                   {formatPublicAbility(obs.seats[0])}
                 </span>
@@ -1333,7 +1321,7 @@ export function App(): ReactElement {
               <button
                 type="button"
                 className="btn"
-                onClick={() => setMatchState(null)}
+                onClick={leaveMatch}
               >
                 처음 화면으로
               </button>

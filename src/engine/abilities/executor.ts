@@ -74,6 +74,7 @@ export function listEligibleCopyTargets(params: {
   for (const charDef of catalog.characterList) {
     const plan = catalog.byCharacterId.get(charDef.id);
     if (!plan) continue;
+    if (policy.requireRefId && charDef.refId === undefined) continue;
     if (policy.excludeSelf && plan.characterId === ownerPlan.characterId) continue;
     if (policy.excludeRecursiveCopy && plan.copyPoolPolicy !== null) continue;
     if (policy.excludeTeamOnly && plan.teamOnly && !isTeamRelay) continue;

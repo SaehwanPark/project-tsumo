@@ -28,6 +28,7 @@ function makeBaseObs(overrides: Partial<SeatObservation> = {}): SeatObservation 
     melds: [],
     discards: [],
     characterId: 'none' as const,
+    abilitySummary: '',
     copiedCharacterId: null,
     declaredSuit: null,
     remainingCharges: null,

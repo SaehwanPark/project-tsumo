@@ -236,7 +236,7 @@ async function run() {
     // 6. Test Ability Mode (능력전 + 염색가 + 만수 선언)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByRole('button', { name: '나가기' }).click();
-    await page.getByRole('button', { name: '능력전' }).click();
+    await page.getByRole('button', { name: '능력전 (기타)' }).click();
     await page.getByRole('button', { name: '염색가' }).click();
     await page.getByRole('button', { name: '대국 시작' }).click();
     await page.getByLabel('내 손패').waitFor();
@@ -253,6 +253,31 @@ async function run() {
     });
     if (hasOverflow) {
       throw new Error('모바일 뷰포트(390px)에서 가로 스크롤 오버플로우가 발생했습니다.');
+    }
+
+    await page.getByRole('button', { name: '나가기' }).click();
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('능력전 (사키)').click();
+    await page.getByLabel('학교 선택').selectOption('아치가 여학원');
+    await button('마츠미 쿠로').press('Enter');
+    await page.locator('.picker summary').click();
+    await page.getByLabel('CPU 1', { exact: true }).selectOption('c04_hisa');
+    if (await page.locator('.picker label select').first().locator('option').count() !== 43 ||
+        await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
+      throw new Error('사키 학교별 명단 또는 모바일 너비 오류');
+    }
+    await button('능력전 (기타)').click();
+    if (await page.locator('.character-list button').count() !== 4) throw new Error('기타 편성 오류');
+    await button('능력전 (사키)').click();
+    await button('대국 시작').click();
+    await page.locator('.match-mode').filter({ hasText: '능력전 (사키)' }).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: /진행 중인 대국 이어하기/ }).click();
+    await page.getByLabel('내 손패').waitFor();
+    const team = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('project-tsumo:active-match:v1')).config.characters);
+    if (team[0] !== 'c20_kuro' || team[1] !== 'c04_hisa' || !team.every(id => /^c\d\d_/.test(id))) {
+      throw new Error('사키 편성 복원 오류');
     }
 
     await verifyTable(page);

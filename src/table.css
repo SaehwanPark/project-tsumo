@@ -443,7 +443,22 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 .lobby-tiles .tile:nth-child(n+3) { transform: rotate(8deg); }
 .start-screen, .modal-card { background: linear-gradient(145deg, #1b3440, #091827); border-color: #a88c57; }
 .start-screen h1, .start-screen > .start-subtitle { text-align: center; }
-.character-list { margin-bottom: 10px; max-height: 160px; overflow-y: auto; padding-right: 4px; }
+.character-list { gap: 6px; }
+.character-list .btn { flex: 1 0 auto; min-height: 38px; }
+.picker .school-row, .picker label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.start-screen .btn[aria-pressed="true"] { transition: none; box-shadow: inset 0 0 0 1px #ffdc83; }
+.picker .option-label { margin: 0; }
+.picker select { color: var(--ivory); background: #102536; border: 1px solid #637980; padding: 8px; border-radius: 6px; font: inherit; }
+.picker { font-size: .86rem; color: var(--text-muted); }
+.picker p { line-height: 1.55; margin: 10px 0; }
+.picker strong { color: var(--accent-gold); margin-right: 6px; }
+.picker summary { cursor: pointer; padding: 6px 0; }
+.start-screen .mode-buttons .btn { padding-inline: 6px; word-break: keep-all; }
+@media (max-width: 480px) {
+  .start-screen .mode-buttons { gap: 5px; }
+  .start-screen .mode-buttons .btn { padding-inline: 2px; font-size: .79rem; }
+  .character-list .btn { flex-basis: 45%; }
+}
 .start-screen .mode-buttons:not(.character-list) .btn { flex: 1; min-height: 44px; }
 .start-screen .action-bar .btn-primary { width: 100%; font-size: 1.15rem; min-height: 48px; }
 
@@ -500,7 +515,8 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
   .opp-right .opp-plate { right: 1%; }
   .dora-box { --tile-sm-w: min(5.5vw, 3.25dvh); }
   .match-mode, .dora-hint { position: absolute; left: calc(100% + 10px); top: 25%; width: 26vw; }
-  .dora-hint { top: 49%; }
+  .match-mode { top: 5%; word-break: keep-all; }
+  .dora-hint { top: 60%; }
   .table-center-arena, .opponent-tiles { top: 48%; }
   .opp-top .opponent-tiles { top: calc(48% - 10.65 * var(--unit)); }
   .my-area { bottom: max(2%, env(safe-area-inset-bottom)); }

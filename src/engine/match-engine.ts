@@ -2840,6 +2840,7 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
       isDoubleRiichi: s.isDoubleRiichi,
       isDealer: s.seat === state.dealerSeat,
       characterId: s.ability.characterId,
+      abilitySummary: plan.summary,
       copiedCharacterId: s.ability.copiedCharacterId,
       declaredSuit: s.ability.declaredSuit,
       remainingCharges: s.ability.remainingCharges,
