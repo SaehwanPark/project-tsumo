@@ -28,14 +28,16 @@ function initial() {
   }
 }
 
-function persist(league: League, previous?: League) {
+function assertCurrent(previous: League) {
   // 다른 탭이 먼저 정산한 기록을 뒤늦게 끝난 워커가 덮어쓰지 않게 한다.
-  if (previous) {
-    const saved = load();
-    if (saved?.seed !== previous.seed || saved.history.length !== previous.history.length) {
-      throw new Error('다른 탭에서 리그가 변경되었습니다.');
-    }
+  const saved = load();
+  if (saved?.seed !== previous.seed || saved.history.length !== previous.history.length) {
+    throw new Error('다른 탭에서 리그가 변경되었습니다.');
   }
+}
+
+function persist(league: League, previous?: League) {
+  if (previous) assertCurrent(previous);
   localStorage.setItem(key, JSON.stringify(league));
 }
 
@@ -43,6 +45,21 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
   const [{ league, error }, set] = useState(initial);
   const [playing, setPlaying] = useState(false);
   const pending = league ? league.history.length % tableCount : 0;
+
+  function end() {
+    if (!league) return false;
+    try {
+      assertCurrent(league);
+      localStorage.removeItem(activeKey);
+      localStorage.removeItem(key);
+      setPlaying(false);
+      set({ league: null, error: '' });
+      return true;
+    } catch {
+      set({ league, error: '랭크를 종료할 수 없습니다. 저장된 리그를 다시 확인해 주세요.' });
+      return false;
+    }
+  }
 
   function start(player: string, mode: MatchMode) {
     if (error || pending) return;
@@ -84,6 +101,7 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
         set({ league: next, error: '' });
         localStorage.removeItem(activeKey);
       } else {
+        assertCurrent(league);
         localStorage.setItem(activeKey, JSON.stringify({
           config: { ...match.config, catalogSnapshot: match.catalogSnapshot },
           actionLog: match.actionLog, cpuPrng, savedAt: new Date().toISOString(),
@@ -118,9 +136,13 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
     };
     worker.postMessage(Array.from({ length: tableCount - pending }, (_, i) =>
       fixture(league, league.history.length + i)));
-    return () => worker.terminate();
+    return () => {
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.terminate();
+    };
   }, [running]);
 
-  return { league, playing, pending, start, leave: () => setPlaying(false), error,
+  return { league, playing, pending, start, end, leave: () => setPlaying(false), error,
     retry: () => set(initial()) };
 }

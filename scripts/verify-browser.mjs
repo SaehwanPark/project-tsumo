@@ -154,6 +154,11 @@ async function verifyLeague(page) {
   if (await page.getByLabel('CPU 1', { exact: true }).inputValue() !== 'collector') {
     throw new Error('캐릭터 자리 교환 실패');
   }
+  await button('대국 시작').click();
+  await page.getByLabel('내 손패').waitFor();
+  await button('나가기').click();
+  const normalSave = () => page.evaluate(() => localStorage.getItem('project-tsumo:active-match:v1'));
+  const original = await normalSave();
   await button('염색가 · 랭크 시작').click();
   await page.locator('.match-mode').filter({ hasText: '장기 랭크' }).waitFor();
   const active = 'project-tsumo:league:v1:active';
@@ -183,10 +188,42 @@ async function verifyLeague(page) {
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
     throw new Error('랭크 기록 또는 모바일 너비 오류');
   }
+  page.once('dialog', dialog => dialog.dismiss());
+  await button('랭크 종료').press('Enter');
   await button('2회차 이어하기').click();
   await page.getByLabel('내 손패').waitFor();
   const next = await readActive();
   if (next.config.seed === record.config.seed || next.config.characters[0] !== 'painter') throw new Error('다음 회차 오류');
+  await button('나가기').click();
+  page.once('dialog', dialog => dialog.accept());
+  await button('랭크 종료').click();
+  await button('랭크 캐릭터 선택').waitFor();
+  await page.reload();
+  if (await readActive() || !original || await normalSave() !== original) throw new Error('랭크 종료 저장 범위 오류');
+  await button('능력전 (기타)').click();
+  await button('수집가').click();
+  await button('반장전').click();
+  await button('수집가 · 랭크 시작').click();
+  await page.getByLabel('내 손패').waitFor();
+  const fresh = await readActive();
+  if (fresh.config.characters[0] !== 'collector' || fresh.config.mode !== 'hanchan') throw new Error('새 랭크 설정 오류');
+  await button('나가기').click();
+  await button('1회차 이어하기').waitFor();
+  await page.getByText('경기 기록 · 총 0탁').waitFor();
+
+  // 최종 순위에서 CPU 정산 도중 종료해도 뒤늦게 기록이 되살아나지 않는다.
+  const newScenes = await matchScenes(fresh.config);
+  await page.evaluate(([key, final]) => localStorage.setItem(key, JSON.stringify(final)), [active, newScenes.final]);
+  await page.reload();
+  await button('1회차 이어하기').click();
+  await button('최종 결과 보기').click();
+  await page.getByText(/CPU 대국 진행 중/).waitFor();
+  page.once('dialog', dialog => dialog.accept());
+  await button('랭크 종료').click();
+  await button('랭크 캐릭터 선택').waitFor();
+  await page.reload();
+  await button('랭크 캐릭터 선택').waitFor();
+  if (await normalSave() !== original) throw new Error('최종 순위에서 종료 시 일반 대국 저장 변경');
 }
 
 async function run() {
