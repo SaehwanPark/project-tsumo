@@ -10,8 +10,8 @@ function signed(value: number) {
   return value > 0 ? '+' + value : String(value);
 }
 
-export function LeaguePanel({ league, onStart, disabled }: {
-  league: League; onStart: () => void; disabled: boolean;
+export function LeaguePanel({ league, onStart, onEnd, disabled }: {
+  league: League; onStart: () => void; onEnd: () => void; disabled: boolean;
 }) {
   const { board, games } = useMemo(() => standings(league), [league]);
   const [limit, setLimit] = useState(11);
@@ -21,6 +21,11 @@ export function LeaguePanel({ league, onStart, disabled }: {
   const pending = games.length % tableCount;
   const last = games[league.history.length - (pending || tableCount)]?.find(row => row.id === me.id);
   const history = games.map((rows, i) => ({ rows, i })).reverse().filter(({ i }) => !mine || i % tableCount === 0);
+  function confirmEnd() {
+    if (window.confirm(`${name(league.player)}의 랭크를 종료할까요?\n\n진행 중인 랭크 대국과 리그 전체 전적·등급이 삭제되며 복구할 수 없습니다. 일반 대국 저장은 유지됩니다.\n종료 후 캐릭터와 대국 길이를 다시 선택할 수 있습니다.`)) {
+      onEnd();
+    }
+  }
   return <section className="league picker">
     <h2>장기 랭크 · {league.mode === 'east' ? '동풍전' : '반장전'}</h2>
     <strong>{name(me.id)} · {tier(me.lp)}</strong>
@@ -47,5 +52,6 @@ export function LeaguePanel({ league, onStart, disabled }: {
       </article>)}
       {limit < history.length && <button className="btn" onClick={() => setLimit(limit + 11)}>이전 경기 더 보기</button>}
     </details>
+    <button type="button" className="btn league-end" onClick={confirmEnd}>랭크 종료</button>
   </section>;
 }

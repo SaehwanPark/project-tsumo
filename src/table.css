@@ -747,6 +747,7 @@ select.toggle-chip { grid-column: span 2; color-scheme: dark; }
 }
 .league h2 { margin: 0 0 8px; color: var(--ivory); font-size: 1.06rem; }
 .league details { margin-top: 8px; border-top: 1px solid #fff2; }
+.league-end { margin-top: 12px; }
 .league summary { color: var(--ivory); }
 .league article { padding: 10px 0; line-height: 1.65; border-top: 1px solid #fff2; }
 .league .score-table :is(td, th) { font-size: .79rem; padding: 6px 2px; word-break: keep-all; }

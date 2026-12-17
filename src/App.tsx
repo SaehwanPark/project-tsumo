@@ -534,7 +534,12 @@ export function App(): ReactElement {
   const activeHighlightKind =
     hoveredKind ?? (selectedTileId !== null ? tileIdToKind(selectedTileId) : null);
 
-  const leaguePanel = rank.league && <LeaguePanel league={rank.league} onStart={startRanked} disabled={!!rank.error} />;
+  const endRanked = () => {
+    if (rank.end()) leaveMatch();
+  };
+  const leaguePanel = rank.league && (
+    <LeaguePanel league={rank.league} onStart={startRanked} onEnd={endRanked} disabled={!!rank.error} />
+  );
   const saveError = rank.error && <div className="league-error" role="alert">{rank.error} <button className="btn" onClick={rank.retry}>다시 시도</button></div>;
 
   if (!matchState || !obs) {
