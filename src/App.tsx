@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Settlement } from './win/Settlement';
+import { usePresentation } from './win/usePresentation';
 import { playSoundEffect } from './audio/sound-effects';
 import { MeldView } from './components/MeldView';
 import { ReplayModal } from './components/ReplayModal';
@@ -44,6 +46,18 @@ import { LeaguePanel } from './league/LeaguePanel';
 import { useLeague } from './league/useLeague';
 import { CharacterPicker } from './components/CharacterPicker';
 import { gameMode, modes, originals, selectCharacter, type GameMode, type Lineup } from './components/rosters';
+
+function playActionSound(action: PlayerAction, enabled: boolean) {
+  switch (action.type) {
+    case 'discard': return playSoundEffect(action.riichi ? 'riichi' : 'discard', enabled);
+    case 'chi':
+    case 'pon':
+    case 'minkan':
+    case 'ankan':
+    case 'kakan': return playSoundEffect('call', enabled);
+    case 'next_round': return playSoundEffect('draw', enabled);
+  }
+}
 
 function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null {
   const fromRel =
@@ -128,6 +142,8 @@ export function App(): ReactElement {
   const [flatTable, setFlatTable] = useState(false);
   const [oneClickDiscard, setOneClickDiscard] = useState(true);
   const [tileAssistLabels, setTileAssistLabels] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [revealSpeed, setRevealSpeed] = useState(1);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [selectedTileId, setSelectedTileId] = useState<TileId | null>(null);
   const [dangerConfirmedTileId, setDangerConfirmedTileId] = useState<TileId | null>(null);
@@ -264,21 +280,7 @@ export function App(): ReactElement {
 
   const dispatchHumanAction = useCallback(
     (action: PlayerAction) => {
-      if (action.type === 'discard') {
-        playSoundEffect(action.riichi ? 'riichi' : 'discard', soundEnabled);
-      } else if (
-        action.type === 'chi' ||
-        action.type === 'pon' ||
-        action.type === 'minkan' ||
-        action.type === 'ankan' ||
-        action.type === 'kakan'
-      ) {
-        playSoundEffect('call', soundEnabled);
-      } else if (action.type === 'tsumo' || action.type === 'ron') {
-        playSoundEffect('win', soundEnabled);
-      } else if (action.type === 'next_round') {
-        playSoundEffect('draw', soundEnabled);
-      }
+      playActionSound(action, soundEnabled);
       if (relayState !== null) {
         const relayRes = stepTeamRelay(relayState, 0, action);
         if (relayRes.ok) {
@@ -305,6 +307,8 @@ export function App(): ReactElement {
     () => (matchState ? observeMatch(matchState, 0) : null),
     [matchState]
   );
+
+  const { presentation, skip, showSettlement } = usePresentation(obs, soundEnabled, voiceEnabled, revealSpeed);
 
   // CPU & human automation loop
   useEffect(() => {
@@ -359,19 +363,7 @@ export function App(): ReactElement {
           if (relayState) {
             const relayRes = stepTeamRelay(relayState, s, action);
             if (relayRes.ok) {
-              if (action.type === 'discard') {
-                playSoundEffect(action.riichi ? 'riichi' : 'discard', soundEnabled);
-              } else if (
-                action.type === 'chi' ||
-                action.type === 'pon' ||
-                action.type === 'minkan' ||
-                action.type === 'ankan' ||
-                action.type === 'kakan'
-              ) {
-                playSoundEffect('call', soundEnabled);
-              } else if (action.type === 'tsumo' || action.type === 'ron') {
-                playSoundEffect('win', soundEnabled);
-              }
+              playActionSound(action, soundEnabled);
               setCpuPrng(currentPrng);
               setRelayState(relayRes.state);
               setMatchState(relayRes.state.currentMatch);
@@ -379,19 +371,7 @@ export function App(): ReactElement {
           } else {
             const res = stepMatch(curMatch, s, action);
             if (res.ok) {
-              if (action.type === 'discard') {
-                playSoundEffect(action.riichi ? 'riichi' : 'discard', soundEnabled);
-              } else if (
-                action.type === 'chi' ||
-                action.type === 'pon' ||
-                action.type === 'minkan' ||
-                action.type === 'ankan' ||
-                action.type === 'kakan'
-              ) {
-                playSoundEffect('call', soundEnabled);
-              } else if (action.type === 'tsumo' || action.type === 'ron') {
-                playSoundEffect('win', soundEnabled);
-              }
+              playActionSound(action, soundEnabled);
               setCpuPrng(currentPrng);
               setMatchState(res.state);
             }
@@ -551,6 +531,7 @@ export function App(): ReactElement {
           </div>
           <h1>프로젝트: 쯔모</h1>
           <p className="start-subtitle">4인 리치마작　·　나와 CPU 3명</p>
+          <small className="voice-credit">CPU 화료 선언에 AI 합성 음성을 사용합니다.</small>
           {saveError}
           {leaguePanel}
 
@@ -698,6 +679,7 @@ export function App(): ReactElement {
                 setSoundEnabled(!soundEnabled);
               },
             },
+            { name: '선언 음성', active: voiceEnabled, toggle: () => setVoiceEnabled(!voiceEnabled) },
             { name: '자동 이패', active: autoSort, toggle: () => setAutoSort(!autoSort) },
             ...quickOptions,
           ].map(({ name, active, toggle }) => (
@@ -712,6 +694,13 @@ export function App(): ReactElement {
               {name}
             </button>
           ))}
+          <select className="toggle-chip" aria-label="화료 동작" value={revealSpeed}
+            onChange={event => setRevealSpeed(Number(event.target.value))}>
+            <option value={0}>화료 동작 끄기</option>
+            <option value={0.65}>화료 동작 느림</option>
+            <option value={1}>화료 동작 보통</option>
+            <option value={1.6}>화료 동작 빠름</option>
+          </select>
           <select
             aria-label="CPU 속도"
             className="toggle-chip"
@@ -742,6 +731,7 @@ export function App(): ReactElement {
       {rank.playing && saveError}
       <main className="table-stage">
         <MahjongBoard
+          presentation={presentation}
           ranked={rank.playing}
           obs={obs}
           doraKinds={doraKinds}
@@ -821,7 +811,7 @@ export function App(): ReactElement {
             <span className="seat-score">{obs.seats[0].score.toLocaleString()}점</span>
           </div>
 
-          {obs.furiten.isFuriten && obs.furiten.reason && (
+          {!obs.roundResult && obs.furiten.isFuriten && obs.furiten.reason && (
             <div className="status-banner" role="status">
               <strong>후리텐:</strong> {obs.furiten.reason}
             </div>
@@ -1095,147 +1085,11 @@ export function App(): ReactElement {
         </aside>
       </main>
 
-      {/* Round Result Modal */}
-      {obs.roundResult && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="국 정산 결과">
-          <div className="modal-card">
-            <h2>
-              {obs.roundResult.kind === 'tsumo' && `${SEAT_NAMES[obs.roundResult.winnerSeat]} 쯔모 화료`}
-              {obs.roundResult.kind === 'ron' &&
-                `${obs.roundResult.winners.map((w) => SEAT_NAMES[w.seat]).join(', ')} 론 화료`}
-              {obs.roundResult.kind === 'exhaustive_draw' && '황패유국'}
-              {obs.roundResult.kind === 'abortive_draw' &&
-                `도중유국 (${obs.roundResult.reasonLabel})`}
-            </h2>
-
-            {obs.roundResult.kind === 'tsumo' && (
-              <div>
-                <ul className="yaku-list">
-                  {obs.roundResult.scoreResult.yaku.map((y) => (
-                    <li key={y.id} className="yaku-item">
-                      <span>{y.name}</span>
-                      <span>{y.yakuman > 0 ? `${y.yakuman}배 역만` : `${y.han}판`}</span>
-                    </li>
-                  ))}
-                  {obs.roundResult.scoreResult.dora > 0 && (
-                    <li className="yaku-item">
-                      <span>도라</span>
-                      <span>{obs.roundResult.scoreResult.dora}판</span>
-                    </li>
-                  )}
-                  {obs.roundResult.scoreResult.redDora > 0 && (
-                    <li className="yaku-item">
-                      <span>적도라</span>
-                      <span>{obs.roundResult.scoreResult.redDora}판</span>
-                    </li>
-                  )}
-                  {obs.roundResult.scoreResult.uraDora > 0 && (
-                    <li className="yaku-item">
-                      <span>우라도라</span>
-                      <span>{obs.roundResult.scoreResult.uraDora}판</span>
-                    </li>
-                  )}
-                </ul>
-                <p>
-                  <strong>
-                    {obs.roundResult.scoreResult.yakumanCount > 0
-                      ? obs.roundResult.scoreResult.limitLabel
-                      : `${obs.roundResult.scoreResult.han}판 ${obs.roundResult.scoreResult.fu}부${
-                          obs.roundResult.scoreResult.limitLabel
-                            ? ` (${obs.roundResult.scoreResult.limitLabel})`
-                            : ''
-                        }`}
-                  </strong>{' '}
-                  · 합계 +{obs.roundResult.scoreDeltas[obs.roundResult.winnerSeat].toLocaleString()}점
-                </p>
-              </div>
-            )}
-
-            {obs.roundResult.kind === 'ron' &&
-              obs.roundResult.winners.map((w) => (
-                <div key={w.seat}>
-                  <h3>{SEAT_NAMES[w.seat]}</h3>
-                  <ul className="yaku-list">
-                    {w.scoreResult.yaku.map((y) => (
-                      <li key={y.id} className="yaku-item">
-                        <span>{y.name}</span>
-                        <span>{y.yakuman > 0 ? `${y.yakuman}배 역만` : `${y.han}판`}</span>
-                      </li>
-                    ))}
-                    {w.scoreResult.dora > 0 && (
-                      <li className="yaku-item">
-                        <span>도라</span>
-                        <span>{w.scoreResult.dora}판</span>
-                      </li>
-                    )}
-                    {w.scoreResult.redDora > 0 && (
-                      <li className="yaku-item">
-                        <span>적도라</span>
-                        <span>{w.scoreResult.redDora}판</span>
-                      </li>
-                    )}
-                    {w.scoreResult.uraDora > 0 && (
-                      <li className="yaku-item">
-                        <span>우라도라</span>
-                        <span>{w.scoreResult.uraDora}판</span>
-                      </li>
-                    )}
-                  </ul>
-                  <p>
-                    <strong>
-                      {w.scoreResult.yakumanCount > 0
-                        ? w.scoreResult.limitLabel
-                        : `${w.scoreResult.han}판 ${w.scoreResult.fu}부${
-                            w.scoreResult.limitLabel ? ` (${w.scoreResult.limitLabel})` : ''
-                          }`}
-                    </strong>{' '}
-                    · +{w.scoreDelta.toLocaleString()}점
-                  </p>
-                </div>
-              ))}
-
-            {obs.roundResult.kind === 'exhaustive_draw' && (
-              <p>
-                텐파이:{' '}
-                {obs.roundResult.tenpaiSeats.length === 0
-                  ? '없음'
-                  : obs.roundResult.tenpaiSeats.map((s) => SEAT_NAMES[s]).join(', ')}
-              </p>
-            )}
-
-            <table className="score-table">
-              <thead>
-                <tr>
-                  <th>좌석</th>
-                  <th>현재 점수</th>
-                  <th>변동</th>
-                </tr>
-              </thead>
-              <tbody>
-                {obs.seats.map((s) => {
-                  const delta = obs.roundResult?.scoreDeltas[s.seat] ?? 0;
-                  return (
-                    <tr key={s.seat}>
-                      <td>{SEAT_NAMES[s.seat]}</td>
-                      <td>{s.score.toLocaleString()}점</td>
-                      <td>
-                        {delta > 0 ? `+${delta.toLocaleString()}` : delta.toLocaleString()}점
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => dispatchHumanAction({ type: 'next_round' })}
-            >
-              {obs.roundResult.matchEnds ? '최종 결과 보기' : '다음 국'}
-            </button>
-          </div>
-        </div>
+      {presentation && (
+        <button className="skip-reveal" autoFocus onClick={skip} aria-label="정산 보기" />
+      )}
+      {showSettlement && (
+        <Settlement obs={obs} onNext={() => dispatchHumanAction({ type: 'next_round' })} />
       )}
 
       {/* Match Result Modal */}

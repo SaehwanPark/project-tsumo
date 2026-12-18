@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { verifyWins } from './verify-wins.mjs';
 import { chromium } from 'playwright-core';
 
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -364,12 +365,13 @@ async function run() {
 
     await verifyTable(page);
     await verifyLeague(page);
+    await verifyWins(page);
 
     if (errors.length > 0) {
       throw new Error(`브라우저 콘솔/페이지 오류 발생: ${errors.join(' | ')}`);
     }
 
-    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전, 장기 랭크 11탁');
+    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전, 장기 랭크 11탁, 화료 공개와 선언');
   } finally {
     await browser.close();
     server.kill();

@@ -264,7 +264,20 @@ export interface PublicSeatObservation {
   readonly teamReservationActive: boolean;
 }
 
+export interface WinningHand {
+  readonly seat: SeatIndex;
+  readonly method: 'ron' | 'tsumo';
+  readonly concealed: readonly TileId[];
+  readonly winningTileId: TileId;
+  readonly melds: readonly Meld[];
+  readonly score: HandScoreResult;
+  readonly uraDoraIndicators: readonly TileKind[];
+  readonly paoSeat: SeatIndex | null;
+  readonly delta: number;
+}
+
 export interface SeatObservation {
+  readonly winningHands: readonly WinningHand[];
   readonly mySeat: SeatIndex;
   readonly myHand: readonly TileId[];
   readonly drawnTileId: TileId | null;
