@@ -5,11 +5,13 @@ import { choosePattern, revealTiming, type Presentation } from './reveal';
 
 export function usePresentation(obs: SeatObservation | null, sound: boolean, voice: boolean, speed: number) {
   const [presentation, setPresentation] = useState<Presentation | null>(null);
+  const [liveWin, setLiveWin] = useState(false);
   const [confirmed, setConfirmed] = useState<SeatObservation | null>(null);
   const previous = useRef<SeatObservation | null>(null);
   const pending = useRef<AbortController | null>(null);
   const skip = useCallback(() => {
     pending.current?.abort();
+    setLiveWin(false);
     setPresentation(null);
   }, []);
 
@@ -17,8 +19,10 @@ export function usePresentation(obs: SeatObservation | null, sound: boolean, voi
     const before = previous.current;
     previous.current = obs;
     setConfirmed(obs?.roundResult ? obs : null);
+    setLiveWin(false);
     // 로비에서 정산으로 곧장 복원하거나 설정만 변경할 때는 선언하지 않는다.
     if (!before || before.roundResult || !obs?.winningHands.length) return;
+    setLiveWin(true);
     const controller = new AbortController();
     const { signal } = controller;
     pending.current = controller;
@@ -76,5 +80,5 @@ export function usePresentation(obs: SeatObservation | null, sound: boolean, voi
     return () => window.removeEventListener('keydown', keydown);
   }, [presentation, skip]);
 
-  return { presentation, skip, showSettlement: !!obs?.roundResult && confirmed === obs && !presentation };
+  return { presentation, skip, liveWin, showSettlement: !!obs?.roundResult && confirmed === obs && !presentation };
 }

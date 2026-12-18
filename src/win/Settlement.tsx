@@ -1,52 +1,12 @@
 import { useLayoutEffect, useRef } from 'react';
 import { SEAT_NAMES } from '../components/MahjongBoard';
-import { TileView } from '../components/TileView';
-import { tileIdToLabel, windToLabelKo, type SeatObservation, type WinningHand } from '../engine';
+import { Winner } from './Winner';
+import { useNarration } from './useNarration';
+import { readingOrder } from './summary';
+import { windToLabelKo, type SeatObservation } from '../engine';
 
-const meldNames = { chi: '치', pon: '퐁', minkan: '명깡', kakan: '가깡', ankan: '안깡' };
-
-function Winner({ hand }: { hand: WinningHand }) {
-  const { score, winningTileId, delta } = hand;
-  const method = hand.method === 'tsumo' ? '쯔모' : '론';
-  const bonuses = [
-    { name: '도라', han: score.dora },
-    { name: '적도라', han: score.redDora },
-    { name: '우라도라', han: score.uraDora },
-  ];
-  return (
-    <section className="winner">
-      <header>
-        <h3>{SEAT_NAMES[hand.seat]} · {method}</h3>
-        <strong>{delta > 0 && '+'}{delta.toLocaleString()}점</strong>
-      </header>
-      <div className="completed-hand" role="group" aria-label="완성패">
-        <div>{hand.concealed.map(id => <TileView key={id} tileId={id} size="sm" />)}</div>
-        {hand.melds.map(meld => (
-          <div key={meld.tiles[0]} data-label={meldNames[meld.kind]} role="group" aria-label={meldNames[meld.kind]}>
-            {meld.tiles.map(id => <TileView key={id} tileId={id} size="sm" />)}
-          </div>
-        ))}
-        <div className="win-tile" data-label={method} role="group" aria-label={`화료패 ${tileIdToLabel(winningTileId)}`}>
-          <TileView tileId={winningTileId} size="sm" />
-        </div>
-      </div>
-      <ul className="yaku-list">
-        {score.yaku.map(y => (
-          <li key={y.id} className="yaku-item">
-            <span>{y.name}</span>
-            <span>{y.yakuman > 0 ? `${y.yakuman}배 역만` : `${y.han}판`}</span>
-          </li>
-        ))}
-        {bonuses.filter(b => b.han > 0).map(b => (
-          <li key={b.name} className="yaku-item"><span>{b.name}</span><span>{b.han}판</span></li>
-        ))}
-      </ul>
-      <strong>{score.yakumanCount === 0 && `${score.han}판 ${score.fu}부 `}{score.limitLabel}</strong>
-    </section>
-  );
-}
-
-export function Settlement({ obs, onNext }: { obs: SeatObservation; onNext: () => void }) {
+export function Settlement({ obs, onNext, autoRead }: { obs: SeatObservation; onNext: () => void; autoRead: boolean }) {
+  const { busy, cue, error, stop, play } = useNarration(obs, autoRead);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const modal = dialog.current;
@@ -58,7 +18,7 @@ export function Settlement({ obs, onNext }: { obs: SeatObservation; onNext: () =
   if (!result) return null;
   return (
     <dialog ref={dialog} className="modal-card settlement" aria-label="국 정산 결과"
-      onCancel={event => event.preventDefault()}>
+      onCancel={event => { event.preventDefault(); stop(); }}>
       <div className="settlement-scroll">
         <div className="round-caption">{windToLabelKo(obs.roundWind)} {obs.roundNumber + 1}국 · {obs.honba}본장</div>
         <h2 tabIndex={-1}>
@@ -67,9 +27,9 @@ export function Settlement({ obs, onNext }: { obs: SeatObservation; onNext: () =
           {result.kind === 'exhaustive_draw' && '황패유국'}
           {result.kind === 'abortive_draw' && `도중유국 (${result.reasonLabel})`}
         </h2>
-        {obs.winningHands.map(hand => <Winner key={hand.seat} hand={hand} />)}
+        {obs.winningHands.map(hand => <Winner key={hand.seat} hand={hand} obs={obs} cue={cue} stop={stop} play={play} />)}
         {result.kind === 'exhaustive_draw' && (
-          <p>텐파이　{result.tenpaiSeats.map(s => SEAT_NAMES[s]).join(', ') || '없음'}</p>
+          <p>텐파이　{result.tenpaiSeats.length ? result.tenpaiSeats.map(s => SEAT_NAMES[s]).join(', ') : '없음'}</p>
         )}
         <table className="score-table">
           <thead><tr><th>좌석</th><th>현재 점수</th><th>변동</th></tr></thead>
@@ -89,9 +49,15 @@ export function Settlement({ obs, onNext }: { obs: SeatObservation; onNext: () =
           </tbody>
         </table>
       </div>
+      {error && <div role="status" className="audio-error">음성을 재생하지 못했어요. 정산 내역은 그대로 확인할 수 있어요.</div>}
       <footer>
         <span>{result.matchEnds ? '대국 종료' : result.dealerContinues ? '친 연장' : '친 교대'}</span>
-        <button className="btn btn-primary" onClick={onNext}>
+        {obs.winningHands.length > 0 && (
+          <button className="btn listen" onClick={() => busy ? stop() : play(readingOrder(obs))}>
+            {busy ? '읽기 중단' : '정산 듣기'}
+          </button>
+        )}
+        <button className="btn btn-primary" onClick={() => { stop(); onNext(); }}>
           {result.matchEnds ? '최종 결과 보기' : '다음 국'}
         </button>
       </footer>

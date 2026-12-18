@@ -103,8 +103,21 @@ export interface WinContext {
   readonly isDealer: boolean;
 }
 
+export type YakuId =
+  | 'tenhou' | 'chiihou' | 'kokushi' | 'tsuuiisou'
+  | 'suuankou' | 'daisangen' | 'daisuushii' | 'shousuushii'
+  | 'ryuuiisou' | 'chinroutou' | 'chuuren' | 'suukantsu'
+  | 'double_riichi' | 'riichi' | 'ippatsu' | 'menzen_tsumo'
+  | 'rinshan' | 'chankan' | 'haitei' | 'houtei'
+  | 'chiitoitsu' | 'tanyao' | 'honroutou' | 'honitsu'
+  | 'chinitsu' | 'pinfu' | 'ryanpeikou' | 'iipeikou'
+  | 'yakuhai_haku' | 'yakuhai_hatsu' | 'yakuhai_chun' | 'yakuhai_seat'
+  | 'yakuhai_round' | 'sanshoku_doujun' | 'ittsu' | 'toitoi'
+  | 'sanankou' | 'sanshoku_doukou' | 'sankantsu' | 'shousangen'
+  | 'junchan' | 'chanta';
+
 export interface YakuEntry {
-  readonly id: string;
+  readonly id: YakuId;
   readonly name: string;
   readonly han: number;
   readonly yakuman: number;

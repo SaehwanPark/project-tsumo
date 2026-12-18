@@ -142,6 +142,7 @@ export function App(): ReactElement {
   const [flatTable, setFlatTable] = useState(false);
   const [oneClickDiscard, setOneClickDiscard] = useState(true);
   const [tileAssistLabels, setTileAssistLabels] = useState(false);
+  const [autoRead, setAutoRead] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [revealSpeed, setRevealSpeed] = useState(1);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -308,7 +309,7 @@ export function App(): ReactElement {
     [matchState]
   );
 
-  const { presentation, skip, showSettlement } = usePresentation(obs, soundEnabled, voiceEnabled, revealSpeed);
+  const { presentation, skip, liveWin, showSettlement } = usePresentation(obs, soundEnabled, voiceEnabled, revealSpeed);
 
   // CPU & human automation loop
   useEffect(() => {
@@ -531,7 +532,7 @@ export function App(): ReactElement {
           </div>
           <h1>프로젝트: 쯔모</h1>
           <p className="start-subtitle">4인 리치마작　·　나와 CPU 3명</p>
-          <small className="voice-credit">CPU 화료 선언에 AI 합성 음성을 사용합니다.</small>
+          <small className="voice-credit">화료 선언과 정산 해설에 AI 합성 음성을 사용합니다.</small>
           {saveError}
           {leaguePanel}
 
@@ -679,6 +680,7 @@ export function App(): ReactElement {
                 setSoundEnabled(!soundEnabled);
               },
             },
+            { name: '정산 자동 읽기', active: autoRead, toggle: () => setAutoRead(!autoRead) },
             { name: '선언 음성', active: voiceEnabled, toggle: () => setVoiceEnabled(!voiceEnabled) },
             { name: '자동 이패', active: autoSort, toggle: () => setAutoSort(!autoSort) },
             ...quickOptions,
@@ -1089,7 +1091,7 @@ export function App(): ReactElement {
         <button className="skip-reveal" autoFocus onClick={skip} aria-label="정산 보기" />
       )}
       {showSettlement && (
-        <Settlement obs={obs} onNext={() => dispatchHumanAction({ type: 'next_round' })} />
+        <Settlement obs={obs} autoRead={autoRead && liveWin} onNext={() => dispatchHumanAction({ type: 'next_round' })} />
       )}
 
       {/* Match Result Modal */}
