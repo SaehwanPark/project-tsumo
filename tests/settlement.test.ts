@@ -160,12 +160,18 @@ describe('표시와 읽기 순서', () => {
 
   it('모든 역과 바람의 이어 읽기, 끝맺음, 등급과 강조 시각을 갖춘다', () => {
     const entries = Object.entries(narration);
-    const names = entries.map(([key]) => key).filter(key => key.endsWith(',') && !key.includes(', '));
-    expect(names).toHaveLength(48);
-    for (const name of names) {
-      const word = name.slice(0, -1);
-      expect(Object.hasOwn(narration, word + '!') || Object.hasOwn(narration, word + ', 역만!') || word === '청일색').toBe(true);
+    const yakuman = ['천화', '지화', '국사무쌍', '자일색', '사암각', '대삼원', '대사희', '소사희', '녹일색', '청노두', '구련보등', '사깡즈'];
+    const ordinary = [
+      '더블 리치', '리치', '일발', '멘젠', '영상개화', '창깡', '해저로월', '하저로어', '치또이츠',
+      '탕야오', '혼노두', '혼일색', '핑후', '량페코', '이페코', '역패(백)', '역패(발)', '역패(중)',
+      '삼색동순', '일기통관', '또이또이', '산암각', '삼색동각', '산깡즈', '소삼원', '준찬타', '찬타',
+      ...['동', '남', '서', '북'].flatMap(wind => ['자풍(' + wind + ')', '장풍(' + wind + ')']),
+    ];
+    for (const word of [...ordinary, ...yakuman, '청일색']) {
+      expect(Object.hasOwn(narration, word + ','), word).toBe(true);
     }
+    // 청일색과 역만은 반드시 등급이 따라온다.
+    for (const word of ordinary) expect(Object.hasOwn(narration, word + '!'), word).toBe(true);
     for (const grade of ['만관', '하네만', '배만', '삼배만', '역만', '헤아림 역만', '2배 역만', '3배 역만',
       '4배 역만', '5배 역만', '6배 역만', '7배 역만', '8배 역만']) {
       expect(Object.hasOwn(narration, grade + '!'), grade).toBe(true);

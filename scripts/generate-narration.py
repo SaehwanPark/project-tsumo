@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 import mlx.core as mx
@@ -12,16 +13,33 @@ from huggingface_hub import snapshot_download
 from mlx_audio.tts.utils import load_model
 
 revision = '41d3337e8b7f2843a75841595fc14e4b9a7a4b96'
-instruction = ('Announce a mahjong victory in crisp, native Korean, like a cheerful, energetic game announcer. '
+announcement = ('Announce a mahjong victory in crisp, native Korean, like a cheerful, energetic game announcer. '
                'Read quickly and rhythmically. A slight lift in pitch on each name, with a bright, decisive finish!')
+explanation = ('Explain how this mahjong hand won to a friend playing for the first time. '
+               'Use natural, modern Seoul Korean, like a friendly and cheerful Korean game guide. '
+               'Keep it conversational, clear, and brisk. Read exactly as written.')
 rate = 24000
 frame = rate // 100  # 원본의 강조 시각과 무음 편집 단위는 10ms
 cache = Path('_workspace/narration')
 cache.mkdir(parents=True, exist_ok=True)
 
 
-def synthesize(model, text, seed):
-  settings = dict(text=text, speaker='Sohee', language='Korean', temperature=0.68, max_tokens=150, instruct=instruction)
+def explanation_takes():
+  guide = dict(re.findall(r"  (\w+): '([^']+)'", Path('src/win/guide.ts').read_text()))
+  if len(guide) != 45:
+    raise ValueError('역과 보너스 설명 목록을 확인하세요.')
+  # 문장마다 수사와 역 이름의 발음, 들숨 위치를 비교해 고른 시드.
+  alternate = {
+    'riichi', 'pinfu', 'houtei', 'iipeikou', 'ryanpeikou', 'yakuhai_seat', 'yakuhai_round',
+    'ittsu', 'sanankou', 'sankantsu', 'shousangen', 'junchan', 'honitsu', 'suuankou', 'daisangen',
+    'ryuuiisou', 'chinroutou', 'chuuren', 'redDora', 'uraDora',
+  }
+  return {key: (text, 63 if key in alternate else 48) for key, text in guide.items()}
+
+
+def synthesize(model, text, seed, guide):
+  settings = dict(text=text, speaker='Sohee', language='Korean', temperature=0.68,
+                  max_tokens=250 if guide else 150, instruct=explanation if guide else announcement)
   key = json.dumps([revision, settings, seed])
   path = cache / (hashlib.sha256(key.encode()).hexdigest() + '.wav')
   if not path.exists():
@@ -32,7 +50,7 @@ def synthesize(model, text, seed):
   return sf.read(path)[0]
 
 
-def edit(audio, marks):
+def edit(audio, marks, guide):
   rms = np.sqrt(np.mean(audio.reshape(-1, frame) ** 2, axis=1))
   active = np.flatnonzero(rms >= 0.008)
   if not len(active) or any(mark <= active[0] or mark >= active[-1] for mark in marks):
@@ -40,6 +58,9 @@ def edit(audio, marks):
   keep = np.zeros(len(rms), dtype=bool)
   keep[max(0, active[0] - 4):] = True
   # 발화 속도와 높이는 유지하고 긴 쉼만 줄인다. 말이 붙어 있는 곳은 자르지 않는다.
+  if guide:
+    for i in np.flatnonzero(np.diff(active) > 34):
+      keep[active[i] + 17:active[i + 1] - 17] = False
   for mark in marks:
     left = active[active < mark][-1] + 1
     right = active[active >= mark][0]
@@ -54,14 +75,15 @@ def edit(audio, marks):
   return np.pad(samples, (0, 3 * frame)), times
 
 
-def pack(model, takes):
+def pack(model, name, takes):
+  guide = name == 'explanations'
   index = {}
   chunks = []
   position = 0
   for key, (text, seed, *marks) in takes.items():
-    if not key.endswith('!') or len(marks) != key.count(', ') or marks != sorted(set(marks)):
+    if not guide and (not key.endswith('!') or len(marks) != key.count(', ') or marks != sorted(set(marks))):
       raise ValueError(f'강조할 낱말과 시각을 확인하세요. {key}')
-    samples, times = edit(synthesize(model, text, seed), marks)
+    samples, times = edit(synthesize(model, text, seed, guide), marks, guide)
     start = position / 100
     seconds = [time / 100 for time in times]
     index[key] = [start, len(samples) / rate, *seconds]
@@ -75,11 +97,12 @@ def pack(model, takes):
         raise ValueError(f'이어 읽기가 발화 도중 잘립니다. {prefix}')
     chunks.extend([samples, np.zeros(10 * frame)])
     position += len(samples) // frame + 10
-  source = cache / 'narration.wav'
+  source = cache / f'{name}.wav'
   sf.write(source, np.concatenate(chunks), rate)
-  subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', source, '-b:a', '80k', 'public/voices/narration.mp3'], check=True)
+  bitrate = '64k' if guide else '80k'
+  subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', source, '-b:a', bitrate, f'public/voices/{name}.mp3'], check=True)
   lines = [f'  {json.dumps(key, ensure_ascii=False)}: {bounds}' for key, bounds in index.items()]
-  Path('src/data/narration.json').write_text('{\n' + ',\n'.join(lines) + '\n}\n')
+  Path(f'src/data/{name}.json').write_text('{\n' + ',\n'.join(lines) + '\n}\n')
 
 
 if __name__ == '__main__':
@@ -88,4 +111,5 @@ if __name__ == '__main__':
   model = load_model(location)
   if model.sample_rate != rate:
     raise ValueError('24 kHz 모델이 필요합니다.')
-  pack(model, json.loads(Path('scripts/narration-takes.json').read_text()))
+  pack(model, 'narration', json.loads(Path('scripts/narration-takes.json').read_text()))
+  pack(model, 'explanations', explanation_takes())

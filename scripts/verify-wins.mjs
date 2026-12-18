@@ -8,6 +8,7 @@ const { observeMatch, tileIdToLabel } = await tsImport('../src/engine/index.ts',
 const { readingForHand } = await tsImport('../src/win/summary.ts', import.meta.url);
 const { phrasesFor } = await tsImport('../src/audio/narration.ts', import.meta.url);
 const narration = JSON.parse(readFileSync(new URL('../src/data/narration.json', import.meta.url), 'utf8'));
+const explanations = JSON.parse(readFileSync(new URL('../src/data/explanations.json', import.meta.url), 'utf8'));
 const key = 'project-tsumo:active-match:v1';
 
 export async function verifyWins(page) {
@@ -19,7 +20,8 @@ export async function verifyWins(page) {
       path: process.env.WIN_SCREENSHOTS + '/' + name + '.jpg', quality: 93,
     });
   };
-  await page.addInitScript(offsets => {
+  await page.addInitScript(packs => {
+    window.silentWords = {};
     window.clips = [];
     window.speech = [];
     window.opened = [];
@@ -45,11 +47,14 @@ export async function verifyWins(page) {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (args.length === 3) {
-        const word = Object.keys(offsets).find(k => offsets[k][0] === args[1] && offsets[k][1] === args[2]);
-        if (word && window.silentWords === undefined) {
+        for (const [pack, offsets] of Object.entries(packs)) {
+          const phrase = Object.keys(offsets).find(k => offsets[k][0] === args[1] && offsets[k][1] === args[2]);
+          if (!phrase) continue;
+          track(this, phrase);
+          if (window.silentWords[pack]) break;
           const data = this.buffer.getChannelData(0);
           const rate = this.buffer.sampleRate;
-          window.silentWords = Object.keys(offsets).filter(key => {
+          window.silentWords[pack] = Object.keys(offsets).filter(key => {
             const [offset, length, ...marks] = offsets[key];
             // 한 호흡 안에서도 각 역과 등급마다 실제 음성이 있어야 한다.
             return [...marks, length].some((mark, i) => {
@@ -58,8 +63,8 @@ export async function verifyWins(page) {
               return end > data.length || !data.subarray(from, end).some(v => Math.abs(v) > 0.01);
             });
           });
+          break;
         }
-        track(this, word);
       }
       return start.apply(this, args);
     };
@@ -76,12 +81,12 @@ export async function verifyWins(page) {
         }
       }
     }).observe(document, { childList: true, subtree: true, attributeFilter: ['class'] });
-  }, narration);
+  }, { narration, explanations });
   const voices = () => page.evaluate(() => window.clips.map(clip => clip.src.split('/').pop()));
   async function checkAutomatic(after, tones = []) {
     const obs = observeMatch(after, 0);
     await button('정산 듣기').waitFor({ timeout: 45000 });
-    assert.deepEqual(await page.evaluate(() => window.silentWords), []);
+    assert.deepEqual(await page.evaluate(() => window.silentWords.narration), []);
     const sequence = obs.winningHands.flatMap((hand, index) => [
       (tones[index] ?? 'F2') + '-' + hand.method + '.wav',
       ...phrasesFor(readingForHand(hand)).map(phrase => phrase.key),
@@ -181,6 +186,8 @@ export async function verifyWins(page) {
   await button('정산 듣기').waitFor();
   await button('설명 듣기').click();
   await page.locator('.score-items .speaking').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.silentWords.explanations), []);
+  assert.deepEqual(await page.evaluate(() => window.speech.at(-1)), ['start', 'sanshoku_doujun']);
   await button('읽기 중단').click();
   assert.equal(await page.locator('.speaking').count(), 0);
   await button('정산 듣기').click();
