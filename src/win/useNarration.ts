@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { narrate } from '../audio/narration';
 import type { SeatObservation } from '../engine';
+import { winGrade } from './style';
 import { readingOrder, type Cue } from './summary';
 
 export function useNarration(obs: SeatObservation, auto: boolean) {
@@ -40,7 +41,10 @@ export function useNarration(obs: SeatObservation, auto: boolean) {
   }, [stop]);
 
   useEffect(() => {
-    if (auto && obs.winningHands.length) play(readingOrder(obs), 700);
+    if (auto && obs.winningHands.length) {
+      const yakuman = obs.winningHands.some(h => winGrade(h.score) === 'yakuman');
+      play(readingOrder(obs), yakuman ? 1050 : 700);
+    }
     window.addEventListener('pagehide', stop);
     return () => {
       window.removeEventListener('pagehide', stop);

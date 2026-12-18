@@ -630,22 +630,6 @@ button {
   flex-wrap: wrap;
 }
 
-.yaku-list {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0;
-  display: grid;
-  gap: 6px;
-}
-
-.yaku-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
-}
-
 .score-table {
   width: 100%;
   border-collapse: collapse;

@@ -5,7 +5,12 @@ import { useNarration } from './useNarration';
 import { readingOrder } from './summary';
 import { windToLabelKo, type SeatObservation } from '../engine';
 
-export function Settlement({ obs, onNext, autoRead }: { obs: SeatObservation; onNext: () => void; autoRead: boolean }) {
+export function Settlement({ obs, onNext, autoRead, animate }: {
+  obs: SeatObservation;
+  onNext: () => void;
+  autoRead: boolean;
+  animate: boolean;
+}) {
   const { busy, cue, error, stop, play } = useNarration(obs, autoRead);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -17,12 +22,12 @@ export function Settlement({ obs, onNext, autoRead }: { obs: SeatObservation; on
   const result = obs.roundResult;
   if (!result) return null;
   return (
-    <dialog ref={dialog} className="modal-card settlement" aria-label="국 정산 결과"
+    <dialog ref={dialog} className="modal-card settlement" data-animate={animate} aria-label="국 정산 결과"
       onCancel={event => { event.preventDefault(); stop(); }}>
       <div className="settlement-scroll">
         <div className="round-caption">{windToLabelKo(obs.roundWind)} {obs.roundNumber + 1}국 · {obs.honba}본장</div>
         <h2 tabIndex={-1}>
-          {result.kind === 'tsumo' && `${SEAT_NAMES[result.winnerSeat]} 쯔모 화료`}
+          {result.kind === 'tsumo' && '쯔모 화료'}
           {result.kind === 'ron' && `${result.winners.length === 2 ? '더블론' : '론 화료'} · ${SEAT_NAMES[result.fromSeat]} 방총`}
           {result.kind === 'exhaustive_draw' && '황패유국'}
           {result.kind === 'abortive_draw' && `도중유국 (${result.reasonLabel})`}

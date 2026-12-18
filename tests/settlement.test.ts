@@ -4,7 +4,7 @@ import {
   type Meld, type WinContext, type WinningHand,
 } from '../src/engine';
 import { highlightFor, scoredGroups } from '../src/win/groups';
-import { guide } from '../src/win/guide';
+import { guide, opennessHint } from '../src/win/guide';
 import { paymentLines, pointWords, readingOrder, scoreItems, scoreWords } from '../src/win/summary';
 import explanations from '../src/data/explanations.json';
 import narration from '../src/data/narration.json';
@@ -50,6 +50,18 @@ describe('채점 분해와 패 강조', () => {
     expect(highlightFor('riichi', groups, hand, obs).condition).toContain('리치');
   });
 
+  it('부로 삼색동순의 실제 판수와 세 수종을 표시한다', () => {
+    const hand = scored('345p345s789s22z', {}, [
+      { kind: 'chi', tiles: [17, 8, 12], calledTileId: 17, fromRelative: 3 },
+    ]);
+    const groups = scoredGroups(hand);
+    expect(scoreItems(hand.score).find(item => item.id === 'sanshoku_doujun')?.value).toBe('1판');
+    expect(highlightFor('sanshoku_doujun', groups, hand, obs).groups.map(g => g.ids))
+      .toEqual([[8, 12, 17], [44, 48, 53], [80, 84, 89]]);
+    expect(opennessHint('sanshoku_doujun', false)).toContain('한 판');
+    expect(opennessHint('tanyao', false)).toBeNull();
+  });
+
   it('동일한 5만 두 장 가운데 적5로 완성한 묶음을 채점 결과와 맞춘다', () => {
     const hand = scored('34546m234p678s22z0m', { isRiichi: true });
     const d = hand.score.decomposition;
@@ -89,9 +101,20 @@ describe('표시와 읽기 순서', () => {
     const result = { kind: 'tsumo', winnerSeat: child.seat, scoreResult: child.score, winningTileId: child.winningTileId,
       dealerContinues: false, matchEnds: false, paoSeat: null, scoreDeltas: [-4000, 10200, -2100, -2100] } as const;
     expect(paymentLines(child, { ...obs, honba: 1, winningHands: [child], roundResult: result }).map(l => l.words))
-      .toEqual([['친', '3900점'], ['자 두 명이 각각', '2000점'], ['본장', '300점'], ['공탁', '2000점'],
-        ['실제 증감', '플러스', '10000', '200점']]);
+      .toEqual([['친', '3900점'], ['자 한 명당', '2000점'], ['본장', '300점'], ['공탁', '2000점'],
+        ['최종 증감', '플러스', '10000', '200점']]);
     expect(paymentLines(parent, obs)[0]?.words).toEqual(['세 명이 각각', '3900점']);
+  });
+
+  it('책임지불과 지급 보호에 따른 감소를 쯔모 분담 또는 공탁으로 읽지 않는다', () => {
+    const hand = scored('55566677711122z', { isTsumo: true });
+    expect(paymentLines({ ...hand, paoSeat: 2 }, obs).map(line => line.label))
+      .toEqual(['책임지불', '최종 증감']);
+    const ron = scored('112233m445566p77s');
+    const lines = paymentLines({ ...ron, delta: 100 }, obs);
+    expect(lines.map(line => line.label)).toEqual(['론 금액', '지급 조정', '최종 증감']);
+    expect(lines[1]?.words).toContain('마이너스');
+    expect(lines[2]?.words).toEqual(['최종 증감', '플러스', '100점']);
   });
 
   it('복수 역만은 판·부나 도라를 더하지 않고 배수를 읽는다', () => {
@@ -101,7 +124,7 @@ describe('표시와 읽기 순서', () => {
     expect(pointWords(96000)).toEqual(['90000', '6000점']);
   });
 
-  it('더블론은 한 명씩 읽고 실제 증감과 공탁을 중복하지 않는다', () => {
+  it('더블론은 한 명씩 읽고 최종 증감과 공탁을 중복하지 않는다', () => {
     const view = observeMatch(winScene(184).after, 0);
     const cues = readingOrder(view);
     expect(cues.filter(c => c.target === 'seat').map(c => c.words)).toEqual([['나 론'], ['하가 론']]);
@@ -109,7 +132,7 @@ describe('표시와 읽기 순서', () => {
     expect(cues.map(c => c.seat)).toEqual([...cues].map(c => c.seat).sort());
     for (const hand of view.winningHands) {
       expect(cues.filter(c => c.seat === hand.seat).at(-1)?.words)
-        .toEqual(['실제 증감', '플러스', ...pointWords(hand.delta)]);
+        .toEqual(['최종 증감', '플러스', ...pointWords(hand.delta)]);
     }
   });
 

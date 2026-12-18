@@ -1091,7 +1091,8 @@ export function App(): ReactElement {
         <button className="skip-reveal" autoFocus onClick={skip} aria-label="정산 보기" />
       )}
       {showSettlement && (
-        <Settlement obs={obs} autoRead={autoRead && liveWin} onNext={() => dispatchHumanAction({ type: 'next_round' })} />
+        <Settlement obs={obs} autoRead={autoRead && liveWin} animate={liveWin && revealSpeed > 0}
+          onNext={() => dispatchHumanAction({ type: 'next_round' })} />
       )}
 
       {/* Match Result Modal */}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { declareWin, playChime, playLandings } from '../audio/win';
 import type { SeatObservation } from '../engine';
+import { winGrade, winStyle } from './style';
 import { choosePattern, revealTiming, type Presentation } from './reveal';
 
 export function usePresentation(obs: SeatObservation | null, sound: boolean, voice: boolean, speed: number) {
@@ -31,21 +32,23 @@ export function usePresentation(obs: SeatObservation | null, sound: boolean, voi
       signal.addEventListener('abort', () => clearTimeout(id), { once: true });
     };
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const yakuman = obs.winningHands.some(hand => winGrade(hand.score) === 'yakuman');
     const reveals = obs.winningHands.filter(hand => hand.seat !== obs.mySeat).map(hand => {
-      const pattern = choosePattern(Math.random());
+      const style = winStyle(obs.abilityEnabled ? obs.seats[hand.seat].characterId : 'none');
+      const pattern = choosePattern(Math.random(), style.preferred);
       const timing = revealTiming(hand.concealed.length + 1, pattern, reduced ? 0 : speed);
-      return { hand, pattern, timing };
+      return { hand, pattern, timing, voice: style.voice };
     });
     if (reveals.length === 0) {
-      if (sound) playChime(signal);
+      if (sound) playChime(signal, yakuman);
     } else {
       const wait = reveals[0]?.hand.method === 'tsumo' ? 250 : 0;
-      const interval = voice ? 690 : 380;
+      const interval = voice ? 790 : 380;
       setPresentation({ reveals, announced: 0, open: false });
-      reveals.forEach(({ hand }, index) => {
+      reveals.forEach(({ hand, voice: tone }, index) => {
         later(wait + index * interval, () => {
           setPresentation({ reveals, announced: index + 1, open: false });
-          if (voice) declareWin(hand.method, signal, interval);
+          if (voice) declareWin(tone, hand.method, signal, interval);
         });
       });
       const start = wait + reveals.length * interval;
@@ -58,8 +61,8 @@ export function usePresentation(obs: SeatObservation | null, sound: boolean, voi
         }
       });
       const end = start + Math.max(...reveals.map(r => r.timing.end));
-      if (sound) later(end + 60, () => playChime(signal));
-      later(end + 1050, () => setPresentation(null));
+      if (sound) later(end + 60, () => playChime(signal, yakuman));
+      later(end + (yakuman ? 1400 : 1050), () => setPresentation(null));
     }
     window.addEventListener('pagehide', skip, { signal });
     return () => {

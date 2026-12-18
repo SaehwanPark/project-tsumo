@@ -50,3 +50,17 @@ export const guide: Record<ItemId, string> = {
   redDora: '빨간 오 한 장마다 한 판을 더해요. 일반 도라와 겹쳐도 둘 다 세요. 적도라만으로는 날 수 없어요.',
   uraDora: '리치하고 나면 표시패 아래의 뒷도라도 확인해요. 해당 패마다 한 판을 더하지만 도라만으로는 날 수 없어요.',
 };
+
+// 판수 자체는 채점 결과를 쓰고, 문을 열었을 때의 차이만 덧붙인다.
+export function opennessHint(id: ItemId, closed: boolean) {
+  switch (id) {
+    case 'sanshoku_doujun':
+    case 'ittsu':
+    case 'chanta':
+    case 'junchan':
+    case 'honitsu':
+    case 'chinitsu':
+      return closed ? '멘젠으로 완성했어요. 울면 한 판 줄어요.' : '울어서 멘젠보다 한 판 줄었어요.';
+    default: return null;
+  }
+}

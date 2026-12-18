@@ -365,7 +365,12 @@ async function run() {
 
     await verifyTable(page);
     await verifyLeague(page);
-    await verifyWins(page);
+    const touch = await browser.newPage({ hasTouch: true });
+    touch.setDefaultTimeout(10000);
+    touch.on('pageerror', err => errors.push(err.message));
+    touch.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    await touch.goto(URL);
+    await verifyWins(touch);
 
     if (errors.length > 0) {
       throw new Error(`브라우저 콘솔/페이지 오류 발생: ${errors.join(' | ')}`);

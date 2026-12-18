@@ -52,7 +52,7 @@ export function paymentLines(hand: WinningHand, obs: SeatObservation) {
     lines.push(payment('책임지불', payments.totalFromLosers));
   } else if (payments.tsumoNonDealer !== null) {
     if (payments.tsumoDealer !== null) {
-      lines.push(payment('친', payments.tsumoDealer), payment('자 두 명이 각각', payments.tsumoNonDealer));
+      lines.push(payment('친', payments.tsumoDealer), payment('자 한 명당', payments.tsumoNonDealer));
     } else {
       lines.push(payment('세 명이 각각', payments.tsumoNonDealer));
     }
@@ -66,7 +66,7 @@ export function paymentLines(hand: WinningHand, obs: SeatObservation) {
   if (honba) lines.push(payment('본장', honba));
   if (sticks) lines.push(payment('공탁', sticks));
   if (adjustment) lines.push(payment('지급 조정', adjustment, true));
-  lines.push(payment('실제 증감', hand.delta, true));
+  lines.push(payment('최종 증감', hand.delta, true));
   return lines;
 }
 
