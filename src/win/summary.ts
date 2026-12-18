@@ -82,15 +82,22 @@ export interface Cue {
   readonly explanation?: boolean;
 }
 
-export function readingOrder(obs: SeatObservation): Cue[] {
-  return obs.winningHands.flatMap((hand): Cue[] => {
-    const { seat, method, score } = hand;
+export function readingForHand(obs: SeatObservation, hand: WinningHand): Cue[] {
+  const { seat, score } = hand;
+  return [
+    ...scoreItems(score).map(item => ({ seat, target: item.id, words: [item.name, item.value] })),
+    { seat, target: 'total', words: scoreWords(score) },
+    ...paymentLines(hand, obs).map(({ words }): Cue => ({ seat, target: 'payment', words })),
+  ];
+}
+
+export function readingOrder(obs: SeatObservation, hands = obs.winningHands): Cue[] {
+  return hands.flatMap((hand): Cue[] => {
+    const { seat, method } = hand;
     const place = ['나', '하가', '대면', '상가'][seat];
     return [
       { seat, target: 'seat', words: [`${place} ${method === 'ron' ? '론' : '쯔모'}`] },
-      ...scoreItems(score).map(item => ({ seat, target: item.id, words: [item.name, item.value] })),
-      { seat, target: 'total', words: scoreWords(score) },
-      ...paymentLines(hand, obs).map(({ words }): Cue => ({ seat, target: 'payment', words })),
+      ...readingForHand(obs, hand),
     ];
   });
 }

@@ -16,6 +16,9 @@
   border-radius: inherit;
   box-shadow: 0 0 20px #ffac4299;
 }
+@media (max-aspect-ratio: 7/5) {
+  .my-area .seat-header:has(.declaration) { position: relative; left: auto; }
+}
 .declaration small {
   color: var(--gold);
   font-size: clamp(11px, .9vw, 15px);
@@ -47,6 +50,7 @@
   transform-origin: center bottom;
   animation: tile-fall ease-in both;
 }
+.revealed-tiles[data-still="true"] > span { animation: none; }
 .revealed-tiles > span::before {
   content: '';
   position: absolute;
@@ -325,7 +329,7 @@
   text-shadow: 0 2px 5px #351009;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .settlement[data-animate="true"] .winner[data-grade="yakuman"] .grade-banner span {
+  .settlement[data-animate="true"] .winner[data-current="true"][data-grade="yakuman"] .grade-banner span {
     animation: write-yakuman .68s ease-out;
   }
   @keyframes write-yakuman {

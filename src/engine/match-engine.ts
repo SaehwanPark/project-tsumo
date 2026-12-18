@@ -2830,10 +2830,8 @@ export function stepMatch(
 }
 
 // 응답 도중에는 론을 선택한 좌석도 비공개다. 확정된 순서로만 공개한다.
-function observeWinningHands(state: MatchState): readonly WinningHand[] {
-  if (state.phase.type !== 'round_result') return [];
-  const result = state.phase.result;
-  if (result.kind !== 'ron' && result.kind !== 'tsumo') return [];
+function observeWinningHands(state: MatchState, result: RoundResult | undefined): readonly WinningHand[] {
+  if (result?.kind !== 'ron' && result?.kind !== 'tsumo') return [];
   const winners = result.kind === 'ron' ? result.winners : [{
     seat: result.winnerSeat,
     scoreResult: result.scoreResult,
@@ -2856,6 +2854,9 @@ function observeWinningHands(state: MatchState): readonly WinningHand[] {
 }
 
 export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservation {
+  // 최종 순위에서도 마지막 탁을 유지한다. 새 국이 시작되면 이전 기록을 참조하지 않는다.
+  const settled = state.phase.type === 'round_result' ? state.phase.result :
+    state.phase.type === 'match_result' ? state.roundHistory.at(-1)?.result : undefined;
   const mySeatState = state.seats[seat];
   const catalog = getStateCatalog(state);
   const abilityEnabled = state.config.abilityEnabled === true;
@@ -3036,7 +3037,10 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
 
   return {
     mySeat: seat,
-    winningHands: observeWinningHands(state),
+    winningHands: observeWinningHands(state, settled),
+    drawHands: settled?.kind === 'exhaustive_draw' || settled?.kind === 'abortive_draw'
+      ? state.seats.filter(s => s.seat !== seat).map(s => ({ seat: s.seat, concealed: sortTileIds(s.hand) }))
+      : [],
     myHand: mySeatState.hand,
     drawnTileId,
     mode: state.config.mode,

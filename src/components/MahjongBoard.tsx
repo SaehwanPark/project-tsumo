@@ -45,7 +45,9 @@ export function MahjongBoard({ presentation, ranked, obs, doraKinds, beginnerGui
     vertical: boolean
   ) => {
     const seat = obs.seats[seatIdx];
-    const reveal = presentation?.reveals.slice(0, presentation.announced).find(r => r.hand.seat === seatIdx);
+    const reveal = presentation?.reveals.find(r => r.seat === seatIdx);
+    const declaration = presentation?.mode === 'table' && presentation.winner?.seat === seatIdx
+      ? presentation.winner : null;
     const isTurn = obs.turnSeat === seatIdx;
     return (
       <article key={seatIdx} className={areaClass} aria-label={SEAT_NAMES[seatIdx]}>
@@ -80,16 +82,16 @@ export function MahjongBoard({ presentation, ranked, obs, doraKinds, beginnerGui
             );
           })()}
           <span className="seat-score">{seat.score.toLocaleString()}점</span>
-          {reveal && <strong role="status" className="declaration">
+          {declaration && <strong role="status" className="declaration">
             <small>{obs.abilityEnabled ? getCharacterMeta(seat.characterId).name : SEAT_NAMES[seatIdx]}</small>
-            {reveal.hand.method === 'tsumo' ? '쯔모!' : '론!'}
+            {declaration.method === 'tsumo' ? '쯔모!' : '론!'}
           </strong>}
         </div>
 
         <div className={`opponent-tiles${reveal ? ' declared' : ''}`}>
           <div
             className={vertical ? 'standing-hand-v' : 'standing-hand-h'}
-            aria-label={reveal && presentation?.open ? '공개한 손패' : `${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
+            aria-label={reveal ? '공개한 손패' : `${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
           >
             {Array.from({ length: seat.handCount }).map((_, idx) =>
               vertical ? (
@@ -98,7 +100,7 @@ export function MahjongBoard({ presentation, ranked, obs, doraKinds, beginnerGui
                 <TileView key={idx} faceDown size="xs" />
               )
             )}
-            {reveal && presentation?.open && <RevealedTiles reveal={reveal} />}
+            {reveal && <RevealedTiles reveal={reveal} />}
           </div>
 
           {seat.melds.length > 0 && (
@@ -143,7 +145,7 @@ export function MahjongBoard({ presentation, ranked, obs, doraKinds, beginnerGui
       <section className="table-center-arena" aria-label="탁 중앙 정보">
         <div className="center-compass">
           <div className="compass-core">
-            {presentation ? <span className="skip-label">정산 보기<kbd>Space</kbd></span> : <>
+            {presentation && presentation.mode !== 'score' ? <span className="skip-label">정산 보기<kbd>Space</kbd></span> : <>
               <strong>{windToLabelKo(obs.roundWind)} {obs.roundNumber + 1}국</strong>
               <span>남은 패 <b>{obs.remainingWallCount}</b></span>
             </>}

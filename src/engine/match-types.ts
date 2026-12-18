@@ -278,6 +278,10 @@ export interface WinningHand {
 
 export interface SeatObservation {
   readonly winningHands: readonly WinningHand[];
+  readonly drawHands: readonly {
+    readonly seat: SeatIndex;
+    readonly concealed: readonly TileId[];
+  }[];
   readonly mySeat: SeatIndex;
   readonly myHand: readonly TileId[];
   readonly drawnTileId: TileId | null;

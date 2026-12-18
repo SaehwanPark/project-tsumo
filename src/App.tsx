@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Settlement } from './win/Settlement';
 import { usePresentation } from './win/usePresentation';
-import { playSoundEffect } from './audio/sound-effects';
+import { getAudioContext, playSoundEffect } from './audio/sound-effects';
 import { MeldView } from './components/MeldView';
 import { ReplayModal } from './components/ReplayModal';
 import { RuleGuideModal } from './components/RuleGuideModal';
@@ -142,7 +142,7 @@ export function App(): ReactElement {
   const [flatTable, setFlatTable] = useState(false);
   const [oneClickDiscard, setOneClickDiscard] = useState(true);
   const [tileAssistLabels, setTileAssistLabels] = useState(false);
-  const [autoRead, setAutoRead] = useState(false);
+  const [autoRead, setAutoRead] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [revealSpeed, setRevealSpeed] = useState(1);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -309,7 +309,13 @@ export function App(): ReactElement {
     [matchState]
   );
 
-  const { presentation, skip, liveWin, showSettlement } = usePresentation(obs, soundEnabled, voiceEnabled, revealSpeed);
+  const { presentation, skip, onTable, inspect, nextWinner } =
+    usePresentation(obs, soundEnabled, voiceEnabled, revealSpeed);
+  const myReveal = presentation?.reveals.find(hand => hand.seat === obs?.mySeat);
+  const myWinningTile = myReveal?.winningTileId ??
+    obs?.winningHands.find(hand => hand.seat === obs.mySeat && hand.method === 'tsumo')?.winningTileId;
+  const myDeclaration = presentation?.mode === 'table' && presentation.winner?.seat === obs?.mySeat
+    ? presentation.winner : null;
 
   // CPU & human automation loop
   useEffect(() => {
@@ -399,8 +405,12 @@ export function App(): ReactElement {
   // Display hand: sorted closed tiles + drawn tile separated at the end
   const displayHand = useMemo(() => {
     if (!obs) return [];
+    if (myWinningTile !== undefined) {
+      const rest = obs.myHand.filter(id => id !== myWinningTile);
+      return [...(autoSort ? rest.sort((a, b) => a - b) : rest), myWinningTile];
+    }
     return autoSort ? sortedHand(obs) : obs.myHand;
-  }, [obs, autoSort]);
+  }, [obs, autoSort, myWinningTile]);
 
   const riichiDiscardCandidates = useMemo(() => {
     if (!obs) return new Map<TileId, TileKind[]>();
@@ -525,7 +535,7 @@ export function App(): ReactElement {
 
   if (!matchState || !obs) {
     return (
-      <div className="app-shell">
+      <div className="app-shell" onClickCapture={() => { getAudioContext(); }}>
         <main className="start-screen">
           <div className="lobby-tiles" aria-hidden="true">
             {[27, 28, 29, 30].map((kind) => <TileView key={kind} kind={kind} size="md" />)}
@@ -748,6 +758,10 @@ export function App(): ReactElement {
           aria-label="내 좌석"
         >
           <div className="seat-header">
+            {myDeclaration && <strong role="status" className="declaration">
+              <small>{obs.abilityEnabled ? getCharacterMeta(obs.seats[0].characterId).name : '나'}</small>
+              {myDeclaration.method === 'tsumo' ? '쯔모!' : '론!'}
+            </strong>}
             <div className="seat-badges">
               {noCallToggle && <span className="badge auto-badge">울기 없음</span>}
               {autoWinToggle && <span className="badge auto-badge">자동 화료</span>}
@@ -905,7 +919,7 @@ export function App(): ReactElement {
                 const isDiscardable = obs.legalActions.some(
                   (a) => a.type === 'discard' && a.tileId === tileId && a.riichi === riichiMode
                 );
-                const isDrawn = obs.drawnTileId === tileId && idx === displayHand.length - 1;
+                const isDrawn = (myWinningTile ?? obs.drawnTileId) === tileId && idx === displayHand.length - 1;
                 const guide = handGuidance?.discardGuides.get(tileId);
                 return (
                   <TileView
@@ -1087,11 +1101,12 @@ export function App(): ReactElement {
         </aside>
       </main>
 
-      {presentation && (
+      {onTable && (
         <button className="skip-reveal" autoFocus onClick={skip} aria-label="정산 보기" />
       )}
-      {showSettlement && (
-        <Settlement obs={obs} autoRead={autoRead && liveWin} animate={liveWin && revealSpeed > 0}
+      {obs.roundResult && presentation?.mode === 'score' && (
+        <Settlement obs={obs} autoRead={autoRead} animate={revealSpeed > 0}
+          winner={presentation.winner} nextWinner={nextWinner} inspect={inspect} skip={skip}
           onNext={() => dispatchHumanAction({ type: 'next_round' })} />
       )}
 
