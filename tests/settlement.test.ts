@@ -5,7 +5,8 @@ import {
 } from '../src/engine';
 import { highlightFor, scoredGroups } from '../src/win/groups';
 import { guide, opennessHint } from '../src/win/guide';
-import { paymentLines, pointWords, readingForHand, readingOrder, scoreItems, scoreWords } from '../src/win/summary';
+import { phrasesFor } from '../src/audio/narration';
+import { paymentLines, readingForHand, readingOrder, scoreItems, scoreWords } from '../src/win/summary';
 import explanations from '../src/data/explanations.json';
 import narration from '../src/data/narration.json';
 import { winScene } from './win-scene';
@@ -100,80 +101,98 @@ describe('표시와 읽기 순서', () => {
     const parent = scored('234m234p234s66677s', { isTsumo: true, isDealer: true });
     const result = { kind: 'tsumo', winnerSeat: child.seat, scoreResult: child.score, winningTileId: child.winningTileId,
       dealerContinues: false, matchEnds: false, paoSeat: null, scoreDeltas: [-4000, 10200, -2100, -2100] } as const;
-    expect(paymentLines(child, { ...obs, honba: 1, winningHands: [child], roundResult: result }).map(l => l.words))
-      .toEqual([['친', '3900점'], ['자 한 명당', '2000점'], ['본장', '300점'], ['공탁', '2000점'],
-        ['최종 증감', '플러스', '10000', '200점']]);
-    expect(paymentLines(parent, obs)[0]?.words).toEqual(['세 명이 각각', '3900점']);
+    expect(paymentLines(child, { ...obs, honba: 1, winningHands: [child], roundResult: result }))
+      .toEqual([
+        { label: '친', value: '3,900점' }, { label: '자 한 명당', value: '2,000점' },
+        { label: '본장', value: '300점' }, { label: '공탁', value: '2,000점' },
+        { label: '최종 증감', value: '+10,200점' },
+      ]);
+    expect(paymentLines(parent, obs)[0]).toEqual({ label: '세 명이 각각', value: '3,900점' });
   });
 
-  it('책임지불과 지급 보호에 따른 감소를 쯔모 분담 또는 공탁으로 읽지 않는다', () => {
+  it('책임지불과 지급 보호에 따른 감소를 분담 또는 공탁과 구분한다', () => {
     const hand = scored('55566677711122z', { isTsumo: true });
     expect(paymentLines({ ...hand, paoSeat: 2 }, obs).map(line => line.label))
       .toEqual(['책임지불', '최종 증감']);
     const ron = scored('112233m445566p77s');
     const lines = paymentLines({ ...ron, delta: 100 }, obs);
     expect(lines.map(line => line.label)).toEqual(['론 금액', '지급 조정', '최종 증감']);
-    expect(lines[1]?.words).toContain('마이너스');
-    expect(lines[2]?.words).toEqual(['최종 증감', '플러스', '100점']);
+    expect(lines[1]?.value).toMatch(/^-/);
+    expect(lines[2]?.value).toBe('+100점');
   });
 
-  it('복수 역만은 판·부나 도라를 더하지 않고 배수를 읽는다', () => {
+  it('복수 역만은 역 이름을 모두 읽은 뒤 마지막에 배수만 한 번 읽는다', () => {
     const hand = scored('55566677711122z', { isTsumo: true });
     expect(scoreWords(hand.score)).toEqual(['3배 역만']);
     expect(scoreItems(hand.score).map(i => i.value)).toEqual(['역만', '역만', '역만']);
-    expect(readingForHand(obs, hand).slice(0, 3).map(c => c.words))
-      .toEqual(hand.score.yaku.map(y => [y.name, '역만']));
-    expect(pointWords(96000)).toEqual(['90000', '6000점']);
+    const cues = readingForHand(hand);
+    expect(cues.map(c => c.word)).toEqual([...hand.score.yaku.map(y => y.name), '3배 역만']);
+    expect(phrasesFor(cues).flatMap(p => p.cues)).toEqual(cues);
   });
 
-  it('자동 읽기는 첫 역부터 시작하고 모든 역과 보너스를 판수와 함께 한 번씩 읽는다', () => {
-    const characters = ['c02_nodoka', 'c20_kuro', 'c01_saki', 'c37_awai'] as const;
-    const scenes = [
-      winScene(101), winScene(103, 1), winScene(105), winScene(160, 2), winScene(184),
-      winScene(19, 0, { seed: 19, mode: 'east', abilityEnabled: true, characters }),
+  it('리치부터 만관까지 한 호흡으로 읽으며 강조 순서를 표시와 맞춘다', () => {
+    const hand = scored('234678m23466p678s', { isRiichi: true, isIppatsu: true, isTsumo: true });
+    const cues = readingForHand(hand);
+    expect(scoreItems(hand.score).map(i => i.name)).toEqual(['리치', '일발', '멘젠쯔모', '핑후', '탕야오']);
+    expect(cues.map(c => c.target)).toEqual(['riichi', 'ippatsu', 'menzen_tsumo', 'pinfu', 'tanyao', 'total']);
+    expect(phrasesFor(cues)).toEqual([{ key: '리치, 일발, 멘젠, 핑후, 탕야오, 만관!', cues }]);
+  });
+
+  it('만관 미만은 마지막 역에서 끝나고 도라와 판·부·점수는 화면에만 남긴다', () => {
+    const hand = scored('345345m345p34s22z0s', { isRiichi: true, uraDoraIndicators: [21] });
+    expect(scoreItems(hand.score).filter(item => item.bonus).map(i => i.id)).toEqual(['redDora', 'uraDora']);
+    expect(readingForHand(hand).map(c => c.word)).toEqual(['리치', '이페코', '삼색동순', '하네만']);
+    const small = observeMatch(winScene(101).after, 0);
+    expect(readingOrder(small.winningHands).map(c => c.word)).toEqual(['리치', '삼색동순']);
+    expect(phrasesFor(readingOrder(small.winningHands)).map(p => p.key)).toEqual(['리치, 삼색동순!']);
+  });
+
+  it('더블론의 앞 손에서 뒷 손으로 구절을 이어 붙이지 않는다', () => {
+    const view = observeMatch(winScene(184).after, 0);
+    const cues = readingOrder(view.winningHands);
+    expect(cues.map(c => [c.seat, c.word])).toEqual([
+      [0, '하저로어'], [1, '리치'], [1, '하저로어'], [1, '치또이츠'], [1, '하네만'],
+    ]);
+    expect(phrasesFor(cues)).toEqual(view.winningHands.flatMap(hand => phrasesFor(readingForHand(hand))));
+    expect(phrasesFor(cues)[0]?.key).toBe('하저로어!');
+    expect(readingOrder(observeMatch(winScene(100).after, 0).winningHands)).toEqual([]);
+  });
+
+  it('모든 역과 바람의 이어 읽기, 끝맺음, 등급과 강조 시각을 갖춘다', () => {
+    const entries = Object.entries(narration);
+    const yakuman = ['천화', '지화', '국사무쌍', '자일색', '사암각', '대삼원', '대사희', '소사희', '녹일색', '청노두', '구련보등', '사깡즈'];
+    const ordinary = [
+      '더블 리치', '리치', '일발', '멘젠', '영상개화', '창깡', '해저로월', '하저로어', '치또이츠',
+      '탕야오', '혼노두', '혼일색', '핑후', '량페코', '이페코', '역패(백)', '역패(발)', '역패(중)',
+      '삼색동순', '일기통관', '또이또이', '산암각', '삼색동각', '산깡즈', '소삼원', '준찬타', '찬타',
+      ...['동', '남', '서', '북'].flatMap(wind => ['자풍(' + wind + ')', '장풍(' + wind + ')']),
     ];
-    for (const { after } of scenes) {
-      const view = observeMatch(after, 0);
-      for (const hand of view.winningHands) {
-        const cues = readingForHand(view, hand);
-        const { yaku, dora, redDora, uraDora } = hand.score;
-        const expected = [
-          ...yaku.map(y => [y.name, `${y.han}판`]),
-          ...(dora ? [['도라', `${dora}판`]] : []),
-          ...(redDora ? [['적도라', `${redDora}판`]] : []),
-          ...(uraDora ? [['우라도라', `${uraDora}판`]] : []),
-        ];
-        expect(cues.slice(0, cues.findIndex(c => c.target === 'total')).map(c => c.words)).toEqual(expected);
-        expect(cues.every(c => c.seat === hand.seat)).toBe(true);
-        for (const word of cues.flatMap(c => c.words)) expect(narration).toHaveProperty(word);
-        expect(readingOrder(view, [hand]).slice(1)).toEqual(cues);
+    for (const word of [...ordinary, ...yakuman, '청일색']) {
+      expect(Object.hasOwn(narration, word + ','), word).toBe(true);
+    }
+    // 청일색과 역만은 반드시 등급이 따라온다.
+    for (const word of ordinary) expect(Object.hasOwn(narration, word + '!'), word).toBe(true);
+    for (const grade of ['만관', '하네만', '배만', '삼배만', '역만', '헤아림 역만', '2배 역만', '3배 역만',
+      '4배 역만', '5배 역만', '6배 역만', '7배 역만', '8배 역만']) {
+      expect(Object.hasOwn(narration, grade + '!'), grade).toBe(true);
+    }
+    for (const [key, bounds] of entries) {
+      const [start = -1, duration = 0, ...marks] = bounds;
+      expect(start, key).toBeGreaterThanOrEqual(0);
+      expect(marks, key).toHaveLength(key.split(', ').length - 1);
+      expect(duration, key).toBeGreaterThan(0);
+      for (const [i, mark] of marks.entries()) {
+        expect(mark, key).toBeGreaterThan(marks[i - 1] ?? 0);
+        expect(mark, key).toBeLessThan(duration);
       }
     }
   });
 
-  it('더블론은 한 명씩 읽고 최종 증감과 공탁을 중복하지 않는다', () => {
-    const view = observeMatch(winScene(184).after, 0);
-    const cues = readingOrder(view);
-    expect(cues.filter(c => c.target === 'seat').map(c => c.words)).toEqual([['나 론'], ['하가 론']]);
-    expect(cues.filter(c => c.words[0] === '공탁')).toHaveLength(1);
-    expect(cues.map(c => c.seat)).toEqual([...cues].map(c => c.seat).sort());
-    for (const hand of view.winningHands) {
-      expect(cues.filter(c => c.seat === hand.seat).at(-1)?.words)
-        .toEqual(['최종 증감', '플러스', ...pointWords(hand.delta)]);
-    }
-  });
-
-  it('역 42종과 보너스 3종의 설명·음성 및 일반전 읽기 구간이 빠지지 않는다', () => {
+  it('역 42종과 보너스 3종의 설명과 음성이 빠지지 않는다', () => {
     expect(Object.keys(guide)).toHaveLength(45);
     expect(Object.keys(explanations).sort()).toEqual(Object.keys(guide).sort());
     for (const [key, text] of Object.entries(guide)) {
       expect(text.length, key).toBeGreaterThan(10);
-    }
-    for (const seed of [100, 101, 105, 135, 184, 212]) {
-      const view = observeMatch(winScene(seed).after, 0);
-      const words = readingOrder(view).flatMap(c => c.words);
-      for (const word of words) expect(narration).toHaveProperty(word);
-      if (seed === 100) expect(words).toEqual([]);
     }
   });
 });

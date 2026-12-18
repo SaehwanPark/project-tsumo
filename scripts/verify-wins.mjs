@@ -6,7 +6,9 @@ const { winScene } = await tsImport('../tests/win-scene.ts', import.meta.url);
 const { fixture, roster } = await tsImport('../src/league/league.ts', import.meta.url);
 const { observeMatch, tileIdToLabel } = await tsImport('../src/engine/index.ts', import.meta.url);
 const { readingForHand } = await tsImport('../src/win/summary.ts', import.meta.url);
+const { phrasesFor } = await tsImport('../src/audio/narration.ts', import.meta.url);
 const narration = JSON.parse(readFileSync(new URL('../src/data/narration.json', import.meta.url), 'utf8'));
+const explanations = JSON.parse(readFileSync(new URL('../src/data/explanations.json', import.meta.url), 'utf8'));
 const key = 'project-tsumo:active-match:v1';
 
 export async function verifyWins(page) {
@@ -18,10 +20,12 @@ export async function verifyWins(page) {
       path: process.env.WIN_SCREENSHOTS + '/' + name + '.jpg', quality: 93,
     });
   };
-  await page.addInitScript(offsets => {
+  await page.addInitScript(packs => {
+    window.silentWords = {};
     window.clips = [];
     window.speech = [];
     window.opened = [];
+    window.highlights = [];
     const track = (source, text) => {
       window.speech.push(['start', text]);
       // 재생 완료 콜백이 다음 구간을 시작하기 전에 같은 이벤트를 기록한다.
@@ -43,36 +47,49 @@ export async function verifyWins(page) {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (args.length === 3) {
-        const word = Object.keys(offsets).find(k => offsets[k][0] === args[1] && offsets[k][1] === args[2]);
-        if (word && window.silentWords === undefined) {
+        for (const [pack, offsets] of Object.entries(packs)) {
+          const phrase = Object.keys(offsets).find(k => offsets[k][0] === args[1] && offsets[k][1] === args[2]);
+          if (!phrase) continue;
+          track(this, phrase);
+          if (window.silentWords[pack]) break;
           const data = this.buffer.getChannelData(0);
           const rate = this.buffer.sampleRate;
-          window.silentWords = Object.keys(offsets).filter(key => {
-            const [offset, length] = offsets[key];
-            const end = Math.floor((offset + length) * rate);
-            return end > data.length || !data.subarray(Math.floor(offset * rate), end).some(v => Math.abs(v) > 0.01);
+          window.silentWords[pack] = Object.keys(offsets).filter(key => {
+            const [offset, length, ...marks] = offsets[key];
+            // 한 호흡 안에서도 각 역과 등급마다 실제 음성이 있어야 한다.
+            return [...marks, length].some((mark, i) => {
+              const from = Math.floor((offset + (marks[i - 1] ?? 0)) * rate);
+              const end = Math.floor((offset + mark) * rate);
+              return end > data.length || !data.subarray(from, end).some(v => Math.abs(v) > 0.01);
+            });
           });
+          break;
         }
-        track(this, word);
       }
       return start.apply(this, args);
     };
     new MutationObserver(records => {
-      for (const record of records) for (const node of record.addedNodes) {
-        if (node instanceof Element && node.matches('.revealed-tiles')) {
-          window.opened.push(node.closest('article').className);
+      for (const record of records) {
+        if (record.type === 'attributes' && record.target.matches('.winner .speaking')) {
+          const item = record.target;
+          window.highlights.push(item.matches('.score-total') ? item.textContent : item.firstChild.textContent.trim());
+        }
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && node.matches('.revealed-tiles')) {
+            window.opened.push(node.closest('article').className);
+          }
         }
       }
-    }).observe(document, { childList: true, subtree: true });
-  }, narration);
+    }).observe(document, { childList: true, subtree: true, attributeFilter: ['class'] });
+  }, { narration, explanations });
   const voices = () => page.evaluate(() => window.clips.map(clip => clip.src.split('/').pop()));
   async function checkAutomatic(after, tones = []) {
     const obs = observeMatch(after, 0);
     await button('정산 듣기').waitFor({ timeout: 45000 });
-    assert.deepEqual(await page.evaluate(() => window.silentWords), []);
+    assert.deepEqual(await page.evaluate(() => window.silentWords.narration), []);
     const sequence = obs.winningHands.flatMap((hand, index) => [
       (tones[index] ?? 'F2') + '-' + hand.method + '.wav',
-      ...readingForHand(obs, hand).flatMap(cue => cue.words),
+      ...phrasesFor(readingForHand(hand)).map(phrase => phrase.key),
     ]);
     assert.deepEqual(await page.evaluate(() => window.speech),
       sequence.flatMap(text => [['start', text], ['end', text]]));
@@ -169,10 +186,12 @@ export async function verifyWins(page) {
   await button('정산 듣기').waitFor();
   await button('설명 듣기').click();
   await page.locator('.score-items .speaking').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.silentWords.explanations), []);
+  assert.deepEqual(await page.evaluate(() => window.speech.at(-1)), ['start', 'sanshoku_doujun']);
   await button('읽기 중단').click();
   assert.equal(await page.locator('.speaking').count(), 0);
   await button('정산 듣기').click();
-  await page.locator('.winner header.speaking').waitFor();
+  await page.locator('.score-items .speaking').first().waitFor();
   await button('다음 국').click();
   await settlement.waitFor({ state: 'hidden' });
 
@@ -183,6 +202,30 @@ export async function verifyWins(page) {
   await screenshot('player-tsumo');
   await settlement.waitFor();
   await checkAutomatic(playerTsumo.after);
+
+  const five = winScene(1882);
+  await resume(five.record);
+  await button('쯔모!').click();
+  await settlement.waitFor();
+  await checkAutomatic(five.after);
+  assert.deepEqual(await page.evaluate(() => window.highlights),
+    ['리치', '일발', '멘젠쯔모', '핑후', '탕야오', '5판 20부 만관']);
+  await button('정산 듣기').click();
+  await button('읽기 중단').waitFor();
+  await button('정산 듣기').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.speech.slice(-2)), [
+    ['start', '리치, 일발, 멘젠, 핑후, 탕야오, 만관!'],
+    ['end', '리치, 일발, 멘젠, 핑후, 탕야오, 만관!'],
+  ]);
+
+  // 별도 문장이 없는 여섯 역 조합은 다섯 역을 이어 읽은 뒤 삼색동순과 배만까지 마친다.
+  const six = winScene(1015);
+  await resume(six.record);
+  await button('쯔모!').click();
+  await settlement.waitFor();
+  await checkAutomatic(six.after);
+  assert.deepEqual(await page.evaluate(() => window.speech.filter(([event]) => event === 'start').map(([, name]) => name)),
+    ['F2-tsumo.wav', '리치, 일발, 멘젠, 핑후, 탕야오,', '삼색동순,', '배만!']);
 
   const double = winScene(184);
   await resume(double.record);

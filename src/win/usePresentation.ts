@@ -42,7 +42,7 @@ async function presentWinner(
   { obs, sound, voice, speed, signal, show }: Scene, winner: WinningHand, previous: readonly Reveal[],
 ) {
   const style = winStyle(obs.abilityEnabled ? obs.seats[winner.seat].characterId : 'none');
-  // 앞 화료자의 마지막 점수와 다음 론이 붙어 들리지 않게 탁에서 한 박자 쉰다.
+  // 앞 화료자의 마지막 음성과 다음 론이 붙어 들리지 않게 탁에서 한 박자 쉰다.
   if (previous.length || winner.method === 'tsumo') {
     show({ mode: 'table', reveals: previous, winner: null });
     await pause(previous.length ? 360 : 250, signal);

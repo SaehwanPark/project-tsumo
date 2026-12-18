@@ -1,4 +1,4 @@
-import type { HandScoreResult, SeatObservation, WinningHand } from '../engine';
+import type { HandScoreResult, SeatObservation, WinningHand, YakuId } from '../engine';
 import type { Bonus, ItemId } from './guide';
 
 export interface ScoreItem {
@@ -12,9 +12,18 @@ const bonuses: readonly [Bonus, string][] = [
   ['dora', '도라'], ['redDora', '적도라'], ['uraDora', '우라도라'],
 ];
 
+function orderedYaku(score: HandScoreResult) {
+  // 표시와 낭독만 ‘핑후, 탕야오’ 순서로 맞추고 채점 결과는 그대로 둔다.
+  const index = score.yaku.findIndex(y => y.id === 'pinfu');
+  const pinfu = score.yaku[index];
+  const tanyao = score.yaku[index - 1];
+  if (!pinfu || tanyao?.id !== 'tanyao') return score.yaku;
+  return [...score.yaku.slice(0, index - 1), pinfu, tanyao, ...score.yaku.slice(index + 1)];
+}
+
 export function scoreItems(score: HandScoreResult): ScoreItem[] {
   return [
-    ...score.yaku.map(({ id, name, han, yakuman }) => ({
+    ...orderedYaku(score).map(({ id, name, han, yakuman }) => ({
       id, name, bonus: false,
       value: yakuman > 1 ? `${yakuman}배 역만` : yakuman === 1 ? '역만' : `${han}판`,
     })),
@@ -23,23 +32,14 @@ export function scoreItems(score: HandScoreResult): ScoreItem[] {
   ];
 }
 
-export function pointWords(points: number) {
-  const amount = Math.abs(points);
-  const rest = amount % 10000;
-  if (amount < 10000 || rest === 0) return [`${amount}점`];
-  return [String(amount - rest), `${rest}점`];
-}
-
 export function signedPoints(points: number) {
   return `${points > 0 ? '+' : ''}${points.toLocaleString('ko-KR')}점`;
 }
 
 function payment(label: string, amount: number, signed = false) {
-  const sign = signed && amount !== 0 ? [amount > 0 ? '플러스' : '마이너스'] : [];
   return {
     label,
     value: signed ? signedPoints(amount) : `${amount.toLocaleString('ko-KR')}점`,
-    words: [label, ...sign, ...pointWords(amount)],
   };
 }
 
@@ -75,29 +75,27 @@ export function scoreWords(score: HandScoreResult) {
   return score.limitLabel ? [...count, score.limitLabel] : count;
 }
 
-export interface Cue {
+export interface SpokenCue {
   readonly seat: WinningHand['seat'];
-  readonly target: ItemId | 'seat' | 'total' | 'payment';
-  readonly words: readonly string[];
-  readonly explanation?: boolean;
+  readonly target: YakuId | 'total';
+  readonly word: string;
+  readonly explanation?: false;
 }
 
-export function readingForHand(obs: SeatObservation, hand: WinningHand): Cue[] {
-  const { seat, score } = hand;
-  return [
-    ...scoreItems(score).map(item => ({ seat, target: item.id, words: [item.name, item.value] })),
-    { seat, target: 'total', words: scoreWords(score) },
-    ...paymentLines(hand, obs).map(({ words }): Cue => ({ seat, target: 'payment', words })),
-  ];
+export type Cue = SpokenCue | {
+  readonly seat: WinningHand['seat'];
+  readonly target: ItemId;
+  readonly explanation: true;
+};
+
+export function readingForHand({ seat, score }: WinningHand): SpokenCue[] {
+  const cues: SpokenCue[] = orderedYaku(score).map(({ id, name }) => ({
+    seat, target: id, word: id === 'menzen_tsumo' ? '멘젠' : name,
+  }));
+  if (score.limitLabel) cues.push({ seat, target: 'total', word: score.limitLabel });
+  return cues;
 }
 
-export function readingOrder(obs: SeatObservation, hands = obs.winningHands): Cue[] {
-  return hands.flatMap((hand): Cue[] => {
-    const { seat, method } = hand;
-    const place = ['나', '하가', '대면', '상가'][seat];
-    return [
-      { seat, target: 'seat', words: [`${place} ${method === 'ron' ? '론' : '쯔모'}`] },
-      ...readingForHand(obs, hand),
-    ];
-  });
+export function readingOrder(hands: readonly WinningHand[]) {
+  return hands.flatMap(readingForHand);
 }

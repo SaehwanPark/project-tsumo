@@ -17,8 +17,13 @@
 - `public/voices/*.wav`는 [Supertonic 2](https://huggingface.co/Supertone/supertonic-2) 공용 음색 F1~F5와 M1~M3으로 직접 합성한 한국어 ‘론!’, ‘쯔모!’입니다. 앞뒤 무음과 음량을 조정한 24 kHz 모노 파일만 포함합니다. 실제 인물이나 성우의 녹음이 아닙니다.
 - [모델 라이선스](https://huggingface.co/Supertone/supertonic-2/blob/main/LICENSE) 제6조와 부록 A에 따라 합성 음성임을 알리고 사칭 등 금지된 용도로 사용하지 않습니다. 위 CC0 목록에서 제외합니다.
 - 패 착지와 화료 차임은 프로젝트에서 Web Audio로 직접 합성합니다. 외부 샘플을 사용하지 않습니다.
-- 정산 읽기와 개별 설명은 같은 모델의 F3 음색으로 한국어 문장을 합성했습니다. `public/voices/narration.mp3`와 `explanations.mp3`의 각 구간은 `src/data/`의 같은 이름 JSON에 초 단위 시작점과 길이로 기록합니다. 위 합성 음성 사용 조건이 동일하게 적용됩니다.
+- 정산 안내(`public/voices/narration.mp3`)와 개별 역·보너스 해설(`public/voices/explanations.mp3`)은 [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)의 기본 한국어 음색 Sohee로 합성했습니다. [MLX 8비트 모델](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit/tree/41d3337e8b7f2843a75841595fc14e4b9a7a4b96)은 Apache-2.0으로 배포됩니다. 게임은 미리 합성한 음원만 재생합니다.
 
 ### 음성 파일을 다시 만들 때
 
-평소에는 저장소에 포함된 파일을 그대로 사용합니다. 문구를 바꿀 때만 Python 3.11 가상 환경에 `supertonic==1.3.1`, `numpy`, `soundfile`을 설치하고 FFmpeg를 준비합니다. 루트에서 `python scripts/generate-voices.py`를 실행하면 모델을 내려받아 로컬에서 합성하고 음성 파일과 두 구간 목록을 갱신합니다. 중간 WAV는 `_workspace/supertonic-2/`에 남깁니다. 모델이나 제작 설정을 바꾸면 이 캐시 경로도 바꿔 주세요. 보이스별 발음과 구간 경계, 크기를 확인한 뒤 파일과 JSON을 함께 반영합니다.
+저장소의 파일을 그대로 사용하면 별도 설치가 필요 없습니다. 음성을 새로 합성할 때는 FFmpeg와 용도별 Python 3.11 가상 환경을 준비하고 저장소 루트에서 실행합니다.
+
+- 론·쯔모 선언은 `supertonic==1.3.1`, `numpy`, `soundfile`을 설치하고 `python scripts/generate-voices.py`를 실행합니다. 중간 WAV는 `_workspace/supertonic-2/`에 남깁니다.
+- 정산 안내와 개별 해설은 Apple Silicon에서 `mlx-audio==0.6.12`, `mlx==0.33.0`, `transformers==5.27.1`, `numpy==2.4.6`, `soundfile==0.14.0`을 설치하고 `python scripts/generate-narration.py`를 실행합니다. 지정된 모델을 내려받거나 `TSUMO_TTS_MODEL`의 로컬 경로를 사용합니다. 개별 해설 문구는 [정산 설명](src/win/guide.ts)에서 가져옵니다. 중간 WAV는 `_workspace/narration/`에 남깁니다.
+- [정산 제작 목록](scripts/narration-takes.json)의 값은 합성 문구, 난수 시드, 두 번째 낱말부터 강조를 바꾸는 원본 시각(10ms 단위)입니다. 새 문구는 발음을 직접 듣고 경계를 정합니다. 등급 앞에서 마침표로 쉰 부분은 이어 읽기에도 씁니다. 억양과 잘린 음절이 없는지 확인한 뒤 음원과 재생 목록을 함께 반영합니다.
+- `src/data/explanations.json`과 `src/data/narration.json`에는 재생 시작점, 길이, 구절 안에서 강조가 바뀌는 상대 시각을 초 단위로 적습니다. 정산 구절 끝의 쉼표는 이어 읽기, 느낌표는 끝맺음입니다.
