@@ -45,6 +45,7 @@ function CompletedHand({ hand, groups, selected }: {
 }
 
 interface WinnerProps {
+  current: boolean;
   obs: SeatObservation;
   hand: WinningHand;
   cue: Cue | null;
@@ -52,7 +53,7 @@ interface WinnerProps {
   play: (cues: readonly Cue[]) => void;
 }
 
-export function Winner({ obs, hand, cue, stop, play }: WinnerProps) {
+export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
   const { score, seat, method, delta } = hand;
   const grade = winGrade(score);
   const player = obs.seats[seat];
@@ -90,7 +91,7 @@ export function Winner({ obs, hand, cue, stop, play }: WinnerProps) {
   }, [chosen, reading, active?.id]);
 
   return (
-    <section className="winner" data-grade={grade} ref={card} aria-label={`${SEAT_NAMES[seat]} 정산`}>
+    <section className="winner" data-grade={grade} data-current={current} ref={card} aria-label={`${SEAT_NAMES[seat]} 정산`}>
       <header className={reading?.target === 'seat' ? 'speaking' : ''}>
         <h3>{SEAT_NAMES[seat]} · {method === 'tsumo' ? '쯔모' : '론'}</h3>
         <strong>{delta > 0 && '+'}{delta.toLocaleString()}점</strong>

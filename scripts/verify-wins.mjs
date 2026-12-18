@@ -1,27 +1,82 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { tsImport } from 'tsx/esm/api';
 
 const { winScene } = await tsImport('../tests/win-scene.ts', import.meta.url);
 const { fixture, roster } = await tsImport('../src/league/league.ts', import.meta.url);
+const { observeMatch, tileIdToLabel } = await tsImport('../src/engine/index.ts', import.meta.url);
+const { readingForHand } = await tsImport('../src/win/summary.ts', import.meta.url);
+const narration = JSON.parse(readFileSync(new URL('../src/data/narration.json', import.meta.url), 'utf8'));
 const key = 'project-tsumo:active-match:v1';
 
 export async function verifyWins(page) {
   const button = name => page.getByRole('button', { name, exact: true });
   const settlement = page.getByLabel('국 정산 결과');
+  const interim = page.getByLabel('화료자 정산');
   const screenshot = async name => {
     if (process.env.WIN_SCREENSHOTS) await page.screenshot({
       path: process.env.WIN_SCREENSHOTS + '/' + name + '.jpg', quality: 93,
     });
   };
-  await page.addInitScript(() => {
+  await page.addInitScript(offsets => {
     window.clips = [];
+    window.speech = [];
+    window.opened = [];
+    const track = (source, text) => {
+      window.speech.push(['start', text]);
+      // 재생 완료 콜백이 다음 구간을 시작하기 전에 같은 이벤트를 기록한다.
+      const ended = source.onended;
+      source.onended = function (event) {
+        window.speech.push(['end', text]);
+        ended?.call(this, event);
+      };
+    };
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
-      if (this.src.includes('/voices/')) window.clips.push(this);
+      if (this.src.includes('/voices/')) {
+        window.clips.push(this);
+        track(this, this.src.split('/').pop());
+      }
       return play.call(this);
     };
-  });
+    // 실제 디코딩과 재생을 거친 음성 구간의 시작과 끝을 기록한다.
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (args.length === 3) {
+        const word = Object.keys(offsets).find(k => offsets[k][0] === args[1] && offsets[k][1] === args[2]);
+        if (word && window.silentWords === undefined) {
+          const data = this.buffer.getChannelData(0);
+          const rate = this.buffer.sampleRate;
+          window.silentWords = Object.keys(offsets).filter(key => {
+            const [offset, length] = offsets[key];
+            const end = Math.floor((offset + length) * rate);
+            return end > data.length || !data.subarray(Math.floor(offset * rate), end).some(v => Math.abs(v) > 0.01);
+          });
+        }
+        track(this, word);
+      }
+      return start.apply(this, args);
+    };
+    new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof Element && node.matches('.revealed-tiles')) {
+          window.opened.push(node.closest('article').className);
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  }, narration);
   const voices = () => page.evaluate(() => window.clips.map(clip => clip.src.split('/').pop()));
+  async function checkAutomatic(after, tones = []) {
+    const obs = observeMatch(after, 0);
+    await button('정산 듣기').waitFor({ timeout: 45000 });
+    assert.deepEqual(await page.evaluate(() => window.silentWords), []);
+    const sequence = obs.winningHands.flatMap((hand, index) => [
+      (tones[index] ?? 'F2') + '-' + hand.method + '.wav',
+      ...readingForHand(obs, hand).flatMap(cue => cue.words),
+    ]);
+    assert.deepEqual(await page.evaluate(() => window.speech),
+      sequence.flatMap(text => [['start', text], ['end', text]]));
+  }
   async function resume(record, sample = 0.1) {
     await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [key, record]);
     await page.reload();
@@ -46,7 +101,17 @@ export async function verifyWins(page) {
     const melds = page.locator('.opp-' + position + ' .melds-row');
     const before = await melds.count() ? await melds.boundingBox() : null;
     const revealed = page.locator('.opp-' + position + ' .revealed-tiles');
-    await page.waitForFunction(() => document.querySelector('.revealed-tiles'));
+    if (seed === 160) {
+      await interim.waitFor();
+      assert.equal(await interim.locator('.winner').count(), 1);
+      assert.equal(await page.locator('.revealed-tiles').count(), 1);
+      assert.equal(await revealed.count(), 0);
+      assert.deepEqual(await voices(), ['F2-ron.wav']);
+      await page.locator('.opp-left .declaration').waitFor({ timeout: 35000 });
+      assert.equal(await page.locator('.opp-top .revealed-tiles').count(), 1);
+      await screenshot('second-declaration');
+    }
+    await revealed.waitFor();
     if (before) assert.deepEqual(await melds.boundingBox(), before);
     assert.equal(await revealed.getAttribute('data-pattern'), pattern);
     const expected = seed === 160 ? 2 : 1;
@@ -61,19 +126,33 @@ export async function verifyWins(page) {
     if (seed === 102) await page.keyboard.press('Space');
     if (seed === 110) await page.locator('.skip-reveal').click();
     await settlement.waitFor();
+    assert.equal(await page.locator('.revealed-tiles').count(), expected);
     assert.equal(await settlement.locator('.completed-hand .win-tile').count(), expected);
     await screenshot('settle-' + seed);
+    if (seed === 160) {
+      await checkAutomatic(after);
+      await button('탁 보기').click();
+      assert.equal(await page.locator('.revealed-tiles').count(), 2);
+      await page.keyboard.press('Space');
+      await settlement.waitFor();
+      await checkAutomatic(after);
+    }
     assert.ok(await settlement.evaluate(el => [...el.querySelectorAll('.settlement-scroll, .winner')].every(node =>
       node.scrollWidth <= node.clientWidth + 1)));
     assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).actionLog, key), after.actionLog);
     await resume({ ...record, actionLog: after.actionLog });
     await settlement.waitFor();
+    assert.equal(await page.locator('.revealed-tiles').count(), expected);
+    assert.equal(await page.locator('.revealed-tiles > span').first().evaluate(n => n.getAnimations().length), 0);
     assert.deepEqual(await voices(), []);
   }
-  await resume(winScene(101).record);
+  const playerRon = winScene(101);
+  await resume(playerRon.record);
   await button('론!').click();
+  await page.locator('.my-area .declaration').filter({ hasText: '론!' }).waitFor();
   await settlement.waitFor();
-  assert.deepEqual(await voices(), []);
+  await checkAutomatic(playerRon.after);
+  assert.equal(await page.locator('.hand-row .tile-drawn').count(), 1);
   await screenshot('human');
   await page.setViewportSize({ width: 390, height: 844 });
   const runs = settlement.locator('button').filter({ hasText: '삼색동순' });
@@ -97,7 +176,22 @@ export async function verifyWins(page) {
   await button('다음 국').click();
   await settlement.waitFor({ state: 'hidden' });
 
+  const playerTsumo = winScene(103, 1);
+  await resume(playerTsumo.record);
+  await button('쯔모!').click();
+  await page.locator('.my-area .declaration').filter({ hasText: '쯔모!' }).waitFor();
+  await screenshot('player-tsumo');
+  await settlement.waitFor();
+  await checkAutomatic(playerTsumo.after);
+
   const double = winScene(184);
+  await resume(double.record);
+  await interim.waitFor();
+  assert.equal(await page.locator('.revealed-tiles').count(), 0);
+  assert.equal(await page.locator('.hand-row .tile-drawn').count(), 1);
+  await settlement.waitFor({ timeout: 32000 });
+  await checkAutomatic(double.after);
+  assert.equal(await page.locator('.opp-right .revealed-tiles').count(), 1);
   await resume({ ...double.record, actionLog: double.after.actionLog });
   const cards = settlement.locator('.winner');
   assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(n => n.dataset.grade)), ['regular', 'haneman']);
@@ -112,6 +206,30 @@ export async function verifyWins(page) {
   await screenshot('double-guide');
 
   const characters = ['c02_nodoka', 'c20_kuro', 'c01_saki', 'c37_awai'];
+  const abilityRon = winScene(19, 0, { seed: 19, characters, mode: 'east', abilityEnabled: true });
+  await resume(abilityRon.record);
+  await button('론!').click();
+  await settlement.waitFor();
+  await checkAutomatic(abilityRon.after, ['F3']);
+  const second = winScene(22, 0, { seed: 22, characters, mode: 'east', abilityEnabled: true });
+  await resume(second.record);
+  await interim.waitFor();
+  assert.equal(await page.locator('.hand-row .tile-drawn').count(), 0);
+  await page.locator('.my-area .declaration').waitFor({ timeout: 32000 });
+  assert.equal(await page.locator('.opp-left .revealed-tiles').count(), 1);
+  await settlement.waitFor();
+  assert.equal(await page.locator('.hand-row .tile-drawn').count(), 1);
+  await checkAutomatic(second.after, ['F2', 'F3']);
+
+  // 읽기 도중 전체 정산을 열면 두 번째 선언과 읽기가 새로 시작되지 않는다.
+  await resume(second.record);
+  await interim.locator('.speaking').first().waitFor();
+  await button('전체 정산').click();
+  await settlement.waitFor();
+  assert.equal(await settlement.locator('.winner').count(), 2);
+  await button('정산 듣기').waitFor();
+  assert.deepEqual(await voices(), ['F2-ron.wav']);
+  assert.equal(await page.locator('.hand-row .tile-drawn').count(), 1);
   for (const [seed, grade, voice] of [
     [37, 'baiman', 'F1'], [38, 'haneman', 'F2'], [504, 'sanbaiman', 'F1'], [383, 'yakuman', 'F1'],
   ]) {
@@ -155,7 +273,7 @@ export async function verifyWins(page) {
   });
   await resume(winScene(101).record);
   await button('대국 설정').click();
-  await button('정산 자동 읽기').click();
+  assert.equal(await button('정산 자동 읽기').getAttribute('aria-pressed'), 'true');
   await page.keyboard.press('Escape');
   await button('론!').click();
   await settlement.locator('.speaking').first().waitFor();
@@ -178,27 +296,65 @@ export async function verifyWins(page) {
   await resume(winScene(105).record);
   await button('대국 설정').click();
   await button('선언 음성').click();
+  await button('정산 자동 읽기').click();
   await button('효과음').click();
   await page.keyboard.press('Escape');
   await page.locator('.revealed-tiles').waitFor();
   assert.equal(await page.locator('.revealed-tiles > span').first().evaluate(n => n.getAnimations().length), 0);
   assert.deepEqual(await voices(), []);
   await settlement.waitFor();
+  await button('정산 듣기').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.speech), []);
   await settlement.getByRole('button', { name: /탕야오/ }).tap();
   assert.equal(await settlement.locator('.marked').count(), 14);
   assert.equal(await settlement.locator('.marked-group').count(), 5);
   assert.equal(await settlement.locator('.marked .tile').first().evaluate(el => getComputedStyle(el).transform), 'none');
   assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).actionLog, key), winScene(105).after.actionLog);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const draw = winScene(100, 2);
+  await resume(draw.record);
+  await page.locator('.opp-left .revealed-tiles').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.opened), ['opp-right', 'opp-top', 'opp-left']);
+  for (const hand of observeMatch(draw.after, 0).drawHands) {
+    const side = ['', 'right', 'top', 'left'][hand.seat];
+    const revealed = page.locator('.opp-' + side + ' .revealed-tiles');
+    assert.equal(await revealed.getAttribute('data-pattern'), 'together');
+    assert.deepEqual(await revealed.locator('.tile').evaluateAll(tiles => tiles.map(t => t.getAttribute('aria-label'))),
+      hand.concealed.map(tileIdToLabel));
+    assert.ok(await revealed.locator('span').evaluateAll(nodes => nodes.every(n => getComputedStyle(n).animationDelay === '0s')));
+  }
+  await settlement.waitFor();
+  await button('탁 보기').click();
+  await screenshot('draw');
+  await page.locator('.skip-reveal').tap();
+  assert.equal(await page.locator('.revealed-tiles').count(), 3);
+  assert.deepEqual(await page.evaluate(() => window.speech), []);
+  await button('다음 국').click();
+  await settlement.waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('.revealed-tiles').count(), 0);
+  await resume({ ...draw.record, actionLog: draw.after.actionLog });
+  await settlement.getByText('황패유국').waitFor();
+  assert.equal(await page.locator('.revealed-tiles').count(), 3);
+  assert.equal(await settlement.locator('.winner').count(), 0);
+  assert.deepEqual(await voices(), []);
+  await resume({ config: { seed: 895, mode: 'east' }, cpuPrng: { state: 895 }, actionLog: [] });
+  await button('구종구패 유국').click();
+  await page.locator('.opp-right .revealed-tiles').waitFor();
+  await page.keyboard.press('Space');
+  await settlement.getByText('도중유국 (구종구패)').waitFor();
+  assert.equal(await page.locator('.revealed-tiles').count(), 3);
+  assert.deepEqual(await page.evaluate(() => window.speech), []);
+
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('재생 차단', 'NotAllowedError'));
   });
   await resume(winScene(109).record);
   await page.locator('.declaration').filter({ hasText: '론!' }).waitFor();
   await settlement.waitFor();
-  const draw = winScene(100);
-  await resume({ ...draw.record, actionLog: draw.after.actionLog });
-  await settlement.getByText('황패유국').waitFor();
-  assert.equal(await settlement.locator('.winner').count(), 0);
-  assert.deepEqual(await voices(), []);
+  await page.route('**/voices/narration.mp3', route => route.fulfill({ body: 'invalid' }));
+  await resume(second.record);
+  await interim.locator('.audio-error').waitFor();
+  await settlement.locator('.audio-error').waitFor();
+  assert.equal(await settlement.locator('.winner').count(), 2);
+  await page.unroute('**/voices/narration.mp3');
 }

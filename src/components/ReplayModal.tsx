@@ -13,7 +13,8 @@ import {
   type RoundRecord,
   getWaits,
 } from '../engine';
-import { MahjongBoard, SEAT_NAMES, sortedHand } from './MahjongBoard';
+import { settledTable } from '../win/reveal';
+import { MahjongBoard, SEAT_NAMES, playerHand } from './MahjongBoard';
 import { formatSuitKo } from './ability-labels';
 import { MeldView } from './MeldView';
 import { TileView } from './TileView';
@@ -72,7 +73,7 @@ export function ReplayModal({ ranked, finalState, flatTable, onClose }: ReplayMo
   const clampedStep = Math.min(stepIdx, Math.max(0, roundStates.length - 1));
   const currentSnap = roundStates[clampedStep];
   const obs = currentSnap ? observeMatch(currentSnap.state, 0) : null;
-  const waits = obs && obs.myHand.length % 3 === 1
+  const waits = obs && !obs.roundResult && obs.myHand.length % 3 === 1
     ? getWaits(obs.myHand.map(tileIdToKind), obs.seats[0].melds.length)
     : [];
 
@@ -81,6 +82,8 @@ export function ReplayModal({ ranked, finalState, flatTable, onClose }: ReplayMo
   }
 
   const doraKinds = obs.doraIndicators.map(doraFromIndicator);
+  const presentation = obs.roundResult ? settledTable(obs) : null;
+  const { tiles, drawn } = playerHand(obs, presentation, true);
   return (
     <div
       className={`app-shell in-match replay${flatTable ? ' flat-table' : ''}`}
@@ -109,6 +112,7 @@ export function ReplayModal({ ranked, finalState, flatTable, onClose }: ReplayMo
       </header>
       <main className="table-stage">
         <MahjongBoard ranked={ranked}
+          presentation={presentation}
           obs={obs}
           doraKinds={doraKinds}
           beginnerGuide
@@ -157,12 +161,12 @@ export function ReplayModal({ ranked, finalState, flatTable, onClose }: ReplayMo
           </div>
           <div className="my-hand-melds">
             <div className="hand-row" aria-label="내 손패">
-              {sortedHand(obs).map((tileId) => (
+              {tiles.map((tileId) => (
                 <TileView
                   key={tileId}
                   tileId={tileId}
                   size="lg"
-                  isDrawn={tileId === obs.drawnTileId}
+                  isDrawn={tileId === drawn}
                   isDora={doraKinds.includes(tileIdToKind(tileId))}
                   highlighted={highlight === tileIdToKind(tileId)}
                   onHover={setHighlight}

@@ -10,7 +10,9 @@ const decoded = new Map<Pack, AudioBuffer>();
 async function loadPack(pack: Pack, signal: AbortSignal) {
   const cached = decoded.get(pack);
   if (cached) return cached;
-  const response = await fetch(`/voices/${pack}.mp3`, { signal });
+  // 응답이 끊긴 파일 하나 때문에 다음 화료자까지 기다리게 하지 않는다.
+  const loading = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
+  const response = await fetch(`/voices/${pack}.mp3`, { signal: loading });
   if (!response.ok) throw new Error('음성 파일을 열 수 없습니다.');
   // 기기의 출력 주파수와 관계없이 원본 모노 24kHz 크기로만 보관한다.
   const decoder = new OfflineAudioContext(1, 1, 24000);

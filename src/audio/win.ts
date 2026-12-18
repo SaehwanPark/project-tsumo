@@ -1,19 +1,24 @@
 import type { Voice } from '../win/style';
 import { getAudioContext } from './sound-effects';
 
-export function declareWin(voice: Voice, method: 'ron' | 'tsumo', signal: AbortSignal, windowMs: number) {
-  try {
+export function declareWin(voice: Voice, method: 'ron' | 'tsumo', signal: AbortSignal) {
+  return new Promise<void>(resolve => {
     const clip = new Audio(`/voices/${voice}-${method}.wav`);
-    // 느린 네트워크에서 뒤늦게 시작한 음성이 다음 선언과 겹치지 않게 한다.
-    const deadline = window.setTimeout(() => clip.pause(), windowMs);
-    signal.addEventListener('abort', () => {
+    const finish = () => {
       clearTimeout(deadline);
+      signal.removeEventListener('abort', finish);
+      clip.onended = null;
+      clip.onerror = null;
       clip.pause();
-    }, { once: true });
-    void clip.play().catch(() => {});
-  } catch {
-    // 재생할 수 없어도 자막과 공개 시계는 계속 간다.
-  }
+      resolve();
+    };
+    // 정상 재생은 실제 끝까지 기다린다. 파일을 못 불러올 때만 대기를 제한한다.
+    const deadline = window.setTimeout(finish, 5000);
+    signal.addEventListener('abort', finish, { once: true });
+    clip.onended = finish;
+    clip.onerror = finish;
+    void clip.play().catch(finish);
+  });
 }
 
 function tone(ctx: AudioContext, signal: AbortSignal, start: number, frequency: number,

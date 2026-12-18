@@ -70,6 +70,7 @@ function makeBaseObs(overrides: Partial<SeatObservation> = {}): SeatObservation 
     legalActions: [],
     furiten: { isFuriten: false, reason: null },
     winningHands: [],
+    drawHands: [],
     roundResult: null,
     matchResult: null,
     ...overrides,

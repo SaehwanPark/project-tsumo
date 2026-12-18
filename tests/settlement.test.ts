@@ -5,7 +5,7 @@ import {
 } from '../src/engine';
 import { highlightFor, scoredGroups } from '../src/win/groups';
 import { guide, opennessHint } from '../src/win/guide';
-import { paymentLines, pointWords, readingOrder, scoreItems, scoreWords } from '../src/win/summary';
+import { paymentLines, pointWords, readingForHand, readingOrder, scoreItems, scoreWords } from '../src/win/summary';
 import explanations from '../src/data/explanations.json';
 import narration from '../src/data/narration.json';
 import { winScene } from './win-scene';
@@ -121,7 +121,34 @@ describe('표시와 읽기 순서', () => {
     const hand = scored('55566677711122z', { isTsumo: true });
     expect(scoreWords(hand.score)).toEqual(['3배 역만']);
     expect(scoreItems(hand.score).map(i => i.value)).toEqual(['역만', '역만', '역만']);
+    expect(readingForHand(obs, hand).slice(0, 3).map(c => c.words))
+      .toEqual(hand.score.yaku.map(y => [y.name, '역만']));
     expect(pointWords(96000)).toEqual(['90000', '6000점']);
+  });
+
+  it('자동 읽기는 첫 역부터 시작하고 모든 역과 보너스를 판수와 함께 한 번씩 읽는다', () => {
+    const characters = ['c02_nodoka', 'c20_kuro', 'c01_saki', 'c37_awai'] as const;
+    const scenes = [
+      winScene(101), winScene(103, 1), winScene(105), winScene(160, 2), winScene(184),
+      winScene(19, 0, { seed: 19, mode: 'east', abilityEnabled: true, characters }),
+    ];
+    for (const { after } of scenes) {
+      const view = observeMatch(after, 0);
+      for (const hand of view.winningHands) {
+        const cues = readingForHand(view, hand);
+        const { yaku, dora, redDora, uraDora } = hand.score;
+        const expected = [
+          ...yaku.map(y => [y.name, `${y.han}판`]),
+          ...(dora ? [['도라', `${dora}판`]] : []),
+          ...(redDora ? [['적도라', `${redDora}판`]] : []),
+          ...(uraDora ? [['우라도라', `${uraDora}판`]] : []),
+        ];
+        expect(cues.slice(0, cues.findIndex(c => c.target === 'total')).map(c => c.words)).toEqual(expected);
+        expect(cues.every(c => c.seat === hand.seat)).toBe(true);
+        for (const word of cues.flatMap(c => c.words)) expect(narration).toHaveProperty(word);
+        expect(readingOrder(view, [hand]).slice(1)).toEqual(cues);
+      }
+    }
   });
 
   it('더블론은 한 명씩 읽고 최종 증감과 공탁을 중복하지 않는다', () => {

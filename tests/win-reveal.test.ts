@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { observeMatch, replayMatch, sortTileIds } from '../src/engine';
-import { choosePattern, revealTiming } from '../src/win/reveal';
+import { createMatch, observeMatch, replayMatch, sortTileIds, stepMatch } from '../src/engine';
+import { choosePattern, revealDraw, revealTiming, settledTable } from '../src/win/reveal';
 import { winScene } from './win-scene';
 
 describe('화료 확정 전후의 관찰', () => {
@@ -16,8 +16,10 @@ describe('화료 확정 전후의 관찰', () => {
     const { before, after } = winScene(seed, round);
     for (const viewer of [0, 1, 2, 3] as const) {
       expect(observeMatch(before, viewer).winningHands).toEqual([]);
+      expect(observeMatch(before, viewer).drawHands).toEqual([]);
       const obs = observeMatch(after, viewer);
       expect(obs.winningHands.map(w => w.seat)).toEqual(seats);
+      if (seats.length) expect(obs.drawHands).toEqual([]);
       for (const w of obs.winningHands) {
         const player = after.seats[w.seat];
         const ids = [...w.concealed, w.winningTileId, ...w.melds.flatMap(m => m.tiles)];
@@ -30,6 +32,43 @@ describe('화료 확정 전후의 관찰', () => {
     }
     const replay = replayMatch(after.config, after.actionLog);
     expect(replay.ok && replay.state).toEqual(after);
+  });
+
+  it('황패유국과 구종구패에서 각 관찰자에게 나머지 세 손만 공개하고 다음 국에서 거둔다', () => {
+    const start = createMatch({ seed: 895, mode: 'east' });
+    const abort = stepMatch(start, 0, { type: 'kyuushu' });
+    if (!abort.ok) throw new Error(abort.reason);
+    expect(observeMatch(start, 0).drawHands).toEqual([]);
+    expect(observeMatch(abort.state, 0).roundResult?.kind).toBe('abortive_draw');
+    for (const state of [winScene(100, 2).after, abort.state]) {
+      for (const viewer of [0, 1, 2, 3] as const) {
+        const obs = observeMatch(state, viewer);
+        expect(obs.winningHands).toEqual([]);
+        expect(obs.drawHands).toEqual(state.seats.filter(s => s.seat !== viewer).map(s => ({
+          seat: s.seat, concealed: sortTileIds(s.hand),
+        })));
+        for (const hand of obs.drawHands) {
+          const reveal = revealDraw(hand, true);
+          expect(reveal.timing.end).toBe(200);
+          expect(reveal.timing.delays.every(delay => delay === 0)).toBe(true);
+          expect(reveal.winningTileId).toBeNull();
+        }
+        expect(settledTable(obs).reveals.every(r => r.timing.end === 0)).toBe(true);
+      }
+      const next = stepMatch(state, 0, { type: 'next_round' });
+      if (!next.ok) throw new Error(next.reason);
+      expect(observeMatch(next.state, 0).drawHands).toEqual([]);
+    }
+  });
+
+  it('최종 순위로 넘어가도 공개한 마지막 손을 유지한다', () => {
+    const { after } = winScene(101, 5);
+    const final = stepMatch(after, 0, { type: 'next_round' });
+    if (!final.ok) throw new Error(final.reason);
+    expect(final.state.phase.type).toBe('match_result');
+    const last = settledTable(observeMatch(after, 0));
+    expect(last.reveals.length).toBeGreaterThan(0);
+    expect(settledTable(observeMatch(final.state, 0))).toEqual(last);
   });
 });
 

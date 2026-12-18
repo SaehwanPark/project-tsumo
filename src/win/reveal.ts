@@ -1,5 +1,4 @@
-import type { Voice } from './style';
-import type { WinningHand } from '../engine';
+import type { SeatIndex, SeatObservation, TileId, WinningHand } from '../engine';
 
 export type Pattern = 'sweep' | 'together' | 'outward';
 
@@ -26,14 +25,40 @@ export function revealTiming(count: number, pattern: Pattern, speed: number) {
 }
 
 export interface Reveal {
-  readonly hand: WinningHand;
+  readonly seat: SeatIndex;
+  readonly tiles: readonly TileId[];
+  readonly winningTileId: TileId | null;
   readonly pattern: Pattern;
-  readonly voice: Voice;
   readonly timing: ReturnType<typeof revealTiming>;
 }
 
 export interface Presentation {
+  readonly mode: 'table' | 'score' | 'inspect';
   readonly reveals: readonly Reveal[];
-  readonly announced: number;
-  readonly open: boolean;
+  readonly winner: WinningHand | null;
+}
+
+export function revealWin(hand: WinningHand, pattern: Pattern, speed: number): Reveal {
+  const tiles = [...hand.concealed, hand.winningTileId];
+  return {
+    seat: hand.seat, tiles, winningTileId: hand.winningTileId,
+    pattern, timing: revealTiming(tiles.length, pattern, speed),
+  };
+}
+
+export function revealDraw(hand: SeatObservation['drawHands'][number], motion: boolean): Reveal {
+  return {
+    seat: hand.seat, tiles: hand.concealed, winningTileId: null,
+    pattern: 'together', timing: revealTiming(hand.concealed.length, 'together', motion ? 2 : 0),
+  };
+}
+
+export function settledTable(obs: SeatObservation): Presentation {
+  return {
+    mode: 'score', winner: null,
+    reveals: [
+      ...obs.winningHands.map(hand => revealWin(hand, 'together', 0)),
+      ...obs.drawHands.map(hand => revealDraw(hand, false)),
+    ],
+  };
 }
