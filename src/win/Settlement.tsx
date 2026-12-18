@@ -15,7 +15,7 @@ export function Settlement({ obs, onNext, autoRead, animate, winner, nextWinner,
   autoRead: boolean;
   animate: boolean;
 }) {
-  const { busy, cue, error, stop, play } = useNarration(obs, autoRead ? winner : null, nextWinner);
+  const { busy, cue, error, stop, play } = useNarration(autoRead ? winner : null, nextWinner);
   const hands = nextWinner && winner ? [winner] : obs.winningHands;
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -72,7 +72,7 @@ export function Settlement({ obs, onNext, autoRead, animate, winner, nextWinner,
           {nextWinner ? '전체 정산' : '탁 보기'}
         </button>
         {obs.winningHands.length > 0 && (
-          <button className="btn listen" onClick={() => busy ? stop() : play(readingOrder(obs, hands))}>
+          <button className="btn listen" onClick={() => busy ? stop() : play(readingOrder(hands))}>
             {busy ? '읽기 중단' : '정산 듣기'}
           </button>
         )}

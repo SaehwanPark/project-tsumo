@@ -92,7 +92,7 @@ export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
 
   return (
     <section className="winner" data-grade={grade} data-current={current} ref={card} aria-label={`${SEAT_NAMES[seat]} 정산`}>
-      <header className={reading?.target === 'seat' ? 'speaking' : ''}>
+      <header>
         <h3>{SEAT_NAMES[seat]} · {method === 'tsumo' ? '쯔모' : '론'}</h3>
         <strong>{delta > 0 && '+'}{delta.toLocaleString()}점</strong>
       </header>
@@ -128,7 +128,7 @@ export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
           <div className="reason">
             <header>
               <strong>{active.name} · {active.value}</strong>
-              <button type="button" onClick={() => play([{ seat, target: active.id, words: [active.id], explanation: true }])}>
+              <button type="button" onClick={() => play([{ seat, target: active.id, explanation: true }])}>
                 설명 듣기
               </button>
             </header>
@@ -162,7 +162,7 @@ export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
       </div>
       <dl className="payment-lines" aria-label="기본 지급액과 추가 점수">
         {paymentLines(hand, obs).map(line => (
-          <div key={line.label} className={reading?.target === 'payment' && reading.words[0] === line.label ? 'speaking' : ''}>
+          <div key={line.label}>
             <dt>{line.label}</dt><dd>{line.value}</dd>
           </div>
         ))}

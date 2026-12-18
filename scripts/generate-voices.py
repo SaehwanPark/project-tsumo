@@ -17,20 +17,6 @@ tts = TTS(model='supertonic-2', intra_op_num_threads=4)
 rate = tts.sample_rate
 
 
-def number(n):
-  if n == 0:
-    return '영'
-  if n >= 10000:
-    return (number(n // 10000) if n >= 20000 else '') + '만' + (number(n % 10000) if n % 10000 else '')
-  result = ''
-  for i, unit in enumerate(['', '십', '백', '천']):
-    digit = n // 10**i % 10
-    if digit:
-      word = '' if digit == 1 and unit else '영일이삼사오육칠팔구'[digit]
-      result = word + unit + result
-  return result
-
-
 def clip(text, voice='F3', call=False):
   key = f'{voice}/{call}/{text}'
   path = cache / (hashlib.sha256(key.encode()).hexdigest() + '.wav')
@@ -71,40 +57,10 @@ def pack(name, words):
   Path(f'src/data/{name}.json').write_text('{\n' + ',\n'.join(index) + '\n}\n')
 
 
-def narration():
-  source = Path('src/engine/yaku.ts').read_text()
-  words = {name: name + '.' for name in re.findall("name: '([^']+)'", source)}
-  for label, kinds in [('역패', '백발중'), ('장풍', '동남서북'), ('자풍', '동남서북')]:
-    for kind in kinds:
-      words[f'{label}({kind})'] = f'{label}, {kind}.'
-  for seat in ['나', '하가', '대면', '상가']:
-    for method in ['론', '쯔모']:
-      words[f'{seat} {method}'] = f'{seat}, {method}.'
-  for label in ['도라', '적도라', '우라도라', '만관', '하네만', '배만', '삼배만', '역만', '헤아림 역만',
-                '론 금액', '친', '자 한 명당', '세 명이 각각', '책임지불', '본장', '공탁', '지급 조정', '최종 증감', '플러스', '마이너스']:
-    words[label] = label + '.'
-  for i, word in enumerate(['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟'], 1):
-    words[f'{i}배 역만'] = word + ' 배 역만.'
-  for i in range(1, 71):
-    words[f'{i}판'] = number(i) + ' 판.'
-  for i in [25, *range(20, 181, 10)]:
-    words[f'{i}부'] = number(i) + ' 부.'
-  for i in range(0, 10000, 100):
-    words[f'{i}점'] = number(i) + ' 점.'
-  for i in range(10000, 310000, 10000):
-    words[str(i)] = number(i) + '.'
-    words[f'{i}점'] = number(i) + ' 점.'
-  # 짧은 고유명사의 중간 음절이 생략되지 않도록 억양을 바꾼다.
-  words['대면 론'] = '대면, 론!'
-  words['치또이츠'] = '치또이츠!'
-  return words
-
-
 profiles = json.loads(Path('src/data/win-styles.json').read_text())
 for voice in sorted({profile['voice'] for profile in profiles.values()}):
   for method, text in [('ron', '론!'), ('tsumo', '쯔모!')]:
     encode(f'{voice}-{method}', clip(text, voice, True), '.wav')
-pack('narration', narration())
 guide = dict(re.findall(r"  (\w+): '([^']+)'", Path('src/win/guide.ts').read_text()))
 if len(guide) != 45:
   raise ValueError('역과 보너스 설명 목록을 확인하세요.')

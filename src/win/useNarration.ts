@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { narrate } from '../audio/narration';
-import type { SeatObservation, WinningHand } from '../engine';
+import type { WinningHand } from '../engine';
 import { winGrade } from './style';
 import { readingForHand, type Cue } from './summary';
 
-export function useNarration(obs: SeatObservation, automatic: WinningHand | null, nextWinner?: () => void) {
+export function useNarration(automatic: WinningHand | null, nextWinner?: () => void) {
   const [cue, setCue] = useState<Cue | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ export function useNarration(obs: SeatObservation, automatic: WinningHand | null
   useEffect(() => {
     if (automatic) {
       // 탁에서 이미 선언했으므로 첫 역부터 읽고 마지막 음성이 끝나야 다음 좌석을 부른다.
-      play(readingForHand(obs, automatic), winGrade(automatic.score) === 'yakuman' ? 750 : 350, nextWinner);
+      play(readingForHand(automatic), winGrade(automatic.score) === 'yakuman' ? 750 : 350, nextWinner);
     } else if (nextWinner) {
       play([], 1800, nextWinner);
     }
@@ -64,7 +64,7 @@ export function useNarration(obs: SeatObservation, automatic: WinningHand | null
       window.removeEventListener('pagehide', stop);
       pending.current?.abort();
     };
-  }, [obs, automatic, nextWinner, play, stop]);
+  }, [automatic, nextWinner, play, stop]);
 
   return { busy, cue, error, stop, play };
 }
