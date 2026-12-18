@@ -1,7 +1,7 @@
 import { RevealedTiles } from '../win/RevealedTiles';
 import type { Presentation } from '../win/reveal';
 import { gameMode, modes } from './rosters';
-import { formatPublicAbility } from './ability-labels';
+import { formatPublicAbility, getCharacterMeta } from './ability-labels';
 import { MeldView } from './MeldView';
 import {
   tileIdToKind,
@@ -81,6 +81,7 @@ export function MahjongBoard({ presentation, ranked, obs, doraKinds, beginnerGui
           })()}
           <span className="seat-score">{seat.score.toLocaleString()}점</span>
           {reveal && <strong role="status" className="declaration">
+            <small>{obs.abilityEnabled ? getCharacterMeta(seat.characterId).name : SEAT_NAMES[seatIdx]}</small>
             {reveal.hand.method === 'tsumo' ? '쯔모!' : '론!'}
           </strong>}
         </div>

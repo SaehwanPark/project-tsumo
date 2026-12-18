@@ -35,7 +35,7 @@ describe('화료 확정 전후의 관찰', () => {
 
 describe('공개 시계', () => {
   it('왼쪽부터, 동시에, 중앙부터 착지하는 세 패턴을 재현한다', () => {
-    expect([0, .45, .9].map(choosePattern)).toEqual(['sweep', 'together', 'outward']);
+    expect([0, .45, .9].map(sample => choosePattern(sample))).toEqual(['sweep', 'together', 'outward']);
     expect(revealTiming(14, 'sweep', 1).end).toBe(832);
     expect(revealTiming(14, 'together', 1).landingTimes).toEqual([304]);
     expect(revealTiming(6, 'outward', 1).delays).toEqual([104, 52, 0, 0, 52, 104]);

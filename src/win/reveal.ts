@@ -1,8 +1,14 @@
+import type { Voice } from './style';
 import type { WinningHand } from '../engine';
 
 export type Pattern = 'sweep' | 'together' | 'outward';
 
-export function choosePattern(sample: number): Pattern {
+export function choosePattern(sample: number, preferred?: Pattern): Pattern {
+  // 40%를 선호 동작에 먼저 배정하고, 나머지 60%를 세 동작에 균등 배정한다.
+  if (preferred) {
+    if (sample < 0.4) return preferred;
+    sample = (sample - 0.4) / 0.6;
+  }
   return sample < 1 / 3 ? 'sweep' : sample < 2 / 3 ? 'together' : 'outward';
 }
 
@@ -22,6 +28,7 @@ export function revealTiming(count: number, pattern: Pattern, speed: number) {
 export interface Reveal {
   readonly hand: WinningHand;
   readonly pattern: Pattern;
+  readonly voice: Voice;
   readonly timing: ReturnType<typeof revealTiming>;
 }
 

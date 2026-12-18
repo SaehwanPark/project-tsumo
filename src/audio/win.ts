@@ -1,8 +1,9 @@
+import type { Voice } from '../win/style';
 import { getAudioContext } from './sound-effects';
 
-export function declareWin(method: 'ron' | 'tsumo', signal: AbortSignal, windowMs: number) {
+export function declareWin(voice: Voice, method: 'ron' | 'tsumo', signal: AbortSignal, windowMs: number) {
   try {
-    const clip = new Audio(`/voices/F2-${method}.wav`);
+    const clip = new Audio(`/voices/${voice}-${method}.wav`);
     // 느린 네트워크에서 뒤늦게 시작한 음성이 다음 선언과 겹치지 않게 한다.
     const deadline = window.setTimeout(() => clip.pause(), windowMs);
     signal.addEventListener('abort', () => {
@@ -62,10 +63,13 @@ export function playLandings(times: readonly number[], heavy: boolean, signal: A
   });
 }
 
-export function playChime(signal: AbortSignal) {
+export function playChime(signal: AbortSignal, yakuman: boolean) {
   const ctx = getAudioContext();
   if (!ctx) return;
   const now = ctx.currentTime;
-  [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) =>
-    tone(ctx, signal, now + i * 0.08, freq, 0.36, 0.13, 0.02));
+  const notes = yakuman
+    ? [293.66, 440, 587.33, 739.99, 880, 1174.66, 1479.98]
+    : [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((freq, i) =>
+    tone(ctx, signal, now + i * 0.08, freq, yakuman ? 0.48 : 0.36, 0.13, 0.02));
 }
