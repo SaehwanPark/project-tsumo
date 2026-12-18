@@ -5,7 +5,7 @@ import { getAudioContext, playSoundEffect } from './audio/sound-effects';
 import { MeldView } from './components/MeldView';
 import { ReplayModal } from './components/ReplayModal';
 import { RuleGuideModal } from './components/RuleGuideModal';
-import { MahjongBoard, SEAT_NAMES, sortedHand } from './components/MahjongBoard';
+import { MahjongBoard, SEAT_NAMES, playerHand } from './components/MahjongBoard';
 import { formatPublicAbility, formatSuitKo, getCharacterMeta } from './components/ability-labels';
 import { TileView } from './components/TileView';
 import { chooseCpuAction } from './cpu/cpu';
@@ -311,9 +311,6 @@ export function App(): ReactElement {
 
   const { presentation, skip, onTable, inspect, nextWinner } =
     usePresentation(obs, soundEnabled, voiceEnabled, revealSpeed);
-  const myReveal = presentation?.reveals.find(hand => hand.seat === obs?.mySeat);
-  const myWinningTile = myReveal?.winningTileId ??
-    obs?.winningHands.find(hand => hand.seat === obs.mySeat && hand.method === 'tsumo')?.winningTileId;
   const myDeclaration = presentation?.mode === 'table' && presentation.winner?.seat === obs?.mySeat
     ? presentation.winner : null;
 
@@ -402,15 +399,10 @@ export function App(): ReactElement {
     dispatchHumanAction,
   ]);
 
-  // Display hand: sorted closed tiles + drawn tile separated at the end
-  const displayHand = useMemo(() => {
-    if (!obs) return [];
-    if (myWinningTile !== undefined) {
-      const rest = obs.myHand.filter(id => id !== myWinningTile);
-      return [...(autoSort ? rest.sort((a, b) => a - b) : rest), myWinningTile];
-    }
-    return autoSort ? sortedHand(obs) : obs.myHand;
-  }, [obs, autoSort, myWinningTile]);
+  const { tiles: displayHand, drawn } = useMemo(
+    () => obs ? playerHand(obs, presentation, autoSort) : { tiles: [], drawn: null },
+    [obs, presentation, autoSort],
+  );
 
   const riichiDiscardCandidates = useMemo(() => {
     if (!obs) return new Map<TileId, TileKind[]>();
@@ -428,13 +420,13 @@ export function App(): ReactElement {
   }, [obs]);
 
   const currentWaits = useMemo(() => {
-    if (!obs) return [];
+    if (!obs || obs.roundResult || obs.matchResult) return [];
     if (obs.myHand.length % 3 !== 1) return [];
     return getWaits(obs.myHand.map(tileIdToKind), obs.seats[0].melds.length);
   }, [obs]);
 
   const handGuidance = useMemo(
-    () => (obs && beginnerGuide ? analyzeHandGuidance(obs, riichiMode) : null),
+    () => (obs && !obs.roundResult && !obs.matchResult && beginnerGuide ? analyzeHandGuidance(obs, riichiMode) : null),
     [obs, beginnerGuide, riichiMode]
   );
 
@@ -919,7 +911,7 @@ export function App(): ReactElement {
                 const isDiscardable = obs.legalActions.some(
                   (a) => a.type === 'discard' && a.tileId === tileId && a.riichi === riichiMode
                 );
-                const isDrawn = (myWinningTile ?? obs.drawnTileId) === tileId && idx === displayHand.length - 1;
+                const isDrawn = drawn === tileId && idx === displayHand.length - 1;
                 const guide = handGuidance?.discardGuides.get(tileId);
                 return (
                   <TileView

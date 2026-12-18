@@ -140,7 +140,16 @@ async function verifyTable(page) {
   await page.locator('.replay .river .tile').first().waitFor();
   await button('이전 수').click();
   await button('다음 수').click();
+  if (await page.locator('.replay .revealed-tiles').count()) throw new Error('복기에서 정산 전 손패 공개');
+  await button('다음 수').click();
+  await page.locator('.replay .hand-row .tile-drawn').waitFor();
   await page.getByLabel('복기할 국').selectOption({ index: 1 });
+  await button('결말 직전').click();
+  if (await page.locator('.replay .revealed-tiles').count()) throw new Error('복기에서 론 확정 전 손패 공개');
+  await button('다음 수').click();
+  await page.locator('.replay .revealed-tiles').first().waitFor();
+  await button('이전 수').click();
+  if (await page.locator('.replay .revealed-tiles').count()) throw new Error('복기에서 공개한 이전 손패가 남음');
   await button('닫기').click();
   await page.getByLabel('최종 순위').waitFor();
 }
@@ -376,7 +385,7 @@ async function run() {
       throw new Error(`브라우저 콘솔/페이지 오류 발생: ${errors.join(' | ')}`);
     }
 
-    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전, 장기 랭크 11탁, 화료 공개와 선언');
+    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전, 장기 랭크 11탁, 플레이어 선언·더블론·정산 음성 순서, 유국 손패 공개');
   } finally {
     await browser.close();
     server.kill();

@@ -14,10 +14,15 @@ import { TileView } from './TileView';
 
 export const SEAT_NAMES = ['나', '하가 (CPU 1)', '대면 (CPU 2)', '상가 (CPU 3)'] as const;
 
-export function sortedHand(obs: SeatObservation) {
-  const drawn = obs.drawnTileId;
-  const rest = obs.myHand.filter((id) => id !== drawn).sort((a, b) => a - b);
-  return drawn === null ? rest : [...rest, drawn];
+export function playerHand(obs: SeatObservation, presentation: Presentation | null, autoSort: boolean) {
+  // 쯔모패는 원래 내 손에 있고, 론패는 내 공개 차례에만 맨 끝에 붙인다.
+  const winningTile = presentation?.reveals.find(hand => hand.seat === obs.mySeat)?.winningTileId ??
+    obs.winningHands.find(hand => hand.seat === obs.mySeat && hand.method === 'tsumo')?.winningTileId;
+  const drawn = winningTile ?? obs.drawnTileId;
+  if (!autoSort && winningTile === undefined) return { tiles: obs.myHand, drawn };
+  const rest = obs.myHand.filter(id => id !== drawn);
+  if (autoSort) rest.sort((a, b) => a - b);
+  return { tiles: drawn === null ? rest : [...rest, drawn], drawn };
 }
 
 interface BoardProps {
