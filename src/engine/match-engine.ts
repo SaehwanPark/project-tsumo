@@ -40,6 +40,7 @@ import type {
   SeatObservation,
   SeatState,
   StepResult,
+  WinningHand,
 } from './match-types';
 import { createPrng, shuffleArray } from './rng';
 import { evaluateWinningHand } from './scoring';
@@ -2828,6 +2829,32 @@ export function stepMatch(
   }
 }
 
+// 응답 도중에는 론을 선택한 좌석도 비공개다. 확정된 순서로만 공개한다.
+function observeWinningHands(state: MatchState): readonly WinningHand[] {
+  if (state.phase.type !== 'round_result') return [];
+  const result = state.phase.result;
+  if (result.kind !== 'ron' && result.kind !== 'tsumo') return [];
+  const winners = result.kind === 'ron' ? result.winners : [{
+    seat: result.winnerSeat,
+    scoreResult: result.scoreResult,
+    paoSeat: result.paoSeat,
+  }];
+  return winners.map(({ seat, scoreResult, paoSeat }) => {
+    const player = state.seats[seat];
+    return {
+      seat,
+      method: result.kind,
+      concealed: sortTileIds(player.hand.filter(id => id !== result.winningTileId)),
+      winningTileId: result.winningTileId,
+      melds: player.melds,
+      score: scoreResult,
+      uraDoraIndicators: player.isRiichi ? getUraDoraIndicators(state) : [],
+      paoSeat,
+      delta: result.scoreDeltas[seat],
+    };
+  });
+}
+
 export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservation {
   const mySeatState = state.seats[seat];
   const catalog = getStateCatalog(state);
@@ -3009,6 +3036,7 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
 
   return {
     mySeat: seat,
+    winningHands: observeWinningHands(state),
     myHand: mySeatState.hand,
     drawnTileId,
     mode: state.config.mode,

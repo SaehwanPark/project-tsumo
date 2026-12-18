@@ -11,3 +11,9 @@
 - **출처:** [Kenney UI Audio](https://kenney.nl/assets/ui-audio) (via [Calinou/kenney-ui-audio](https://github.com/Calinou/kenney-ui-audio))
 - **라이선스:** [CC0 1.0 Universal (Public Domain)](https://creativecommons.org/publicdomain/zero/1.0/)
 - **구성:** 타패·배패·부로·리치·조작음 5종 WAV (브라우저 정책상 재생이 제한될 경우 Web Audio API 합성음으로 안전하게 대체)
+
+## 화료 연출
+
+- `public/voices/F2-*.wav`는 [Supertonic 2](https://huggingface.co/Supertone/supertonic-2) 기본 음색 F2로 직접 합성한 한국어 ‘론!’, ‘쯔모!’입니다. 앞뒤 무음과 음량을 조정한 24 kHz 모노 파일만 포함합니다. 실제 인물이나 성우의 녹음이 아닙니다.
+- [모델 라이선스](https://huggingface.co/Supertone/supertonic-2/blob/main/LICENSE) 제6조와 부록 A에 따라 합성 음성임을 알리고 사칭 등 금지된 용도로 사용하지 않습니다. 위 CC0 목록에서 제외합니다.
+- 패 착지와 화료 차임은 프로젝트에서 Web Audio로 직접 합성합니다. 외부 샘플을 사용하지 않습니다.

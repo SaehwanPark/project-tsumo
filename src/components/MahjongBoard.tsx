@@ -1,3 +1,5 @@
+import { RevealedTiles } from '../win/RevealedTiles';
+import type { Presentation } from '../win/reveal';
 import { gameMode, modes } from './rosters';
 import { formatPublicAbility } from './ability-labels';
 import { MeldView } from './MeldView';
@@ -19,6 +21,7 @@ export function sortedHand(obs: SeatObservation) {
 }
 
 interface BoardProps {
+  readonly presentation?: Presentation | null;
   readonly ranked: boolean;
   readonly obs: SeatObservation;
   readonly doraKinds: readonly TileKind[];
@@ -35,13 +38,14 @@ const sides = [
   { seat: 3, position: 'left', offset: 72, stacks: 11 },
 ] as const;
 
-export function MahjongBoard({ ranked, obs, doraKinds, beginnerGuide, highlight, onHover }: BoardProps) {
+export function MahjongBoard({ presentation, ranked, obs, doraKinds, beginnerGuide, highlight, onHover }: BoardProps) {
   const renderOpponentArea = (
     seatIdx: 1 | 2 | 3,
     areaClass: string,
     vertical: boolean
   ) => {
     const seat = obs.seats[seatIdx];
+    const reveal = presentation?.reveals.slice(0, presentation.announced).find(r => r.hand.seat === seatIdx);
     const isTurn = obs.turnSeat === seatIdx;
     return (
       <article key={seatIdx} className={areaClass} aria-label={SEAT_NAMES[seatIdx]}>
@@ -76,12 +80,15 @@ export function MahjongBoard({ ranked, obs, doraKinds, beginnerGuide, highlight,
             );
           })()}
           <span className="seat-score">{seat.score.toLocaleString()}점</span>
+          {reveal && <strong role="status" className="declaration">
+            {reveal.hand.method === 'tsumo' ? '쯔모!' : '론!'}
+          </strong>}
         </div>
 
-        <div className="opponent-tiles">
+        <div className={`opponent-tiles${reveal ? ' declared' : ''}`}>
           <div
             className={vertical ? 'standing-hand-v' : 'standing-hand-h'}
-            aria-label={`${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
+            aria-label={reveal && presentation?.open ? '공개한 손패' : `${SEAT_NAMES[seatIdx]} 손패 (${seat.handCount}장)`}
           >
             {Array.from({ length: seat.handCount }).map((_, idx) =>
               vertical ? (
@@ -90,6 +97,7 @@ export function MahjongBoard({ ranked, obs, doraKinds, beginnerGuide, highlight,
                 <TileView key={idx} faceDown size="xs" />
               )
             )}
+            {reveal && presentation?.open && <RevealedTiles reveal={reveal} />}
           </div>
 
           {seat.melds.length > 0 && (
@@ -134,8 +142,10 @@ export function MahjongBoard({ ranked, obs, doraKinds, beginnerGuide, highlight,
       <section className="table-center-arena" aria-label="탁 중앙 정보">
         <div className="center-compass">
           <div className="compass-core">
-            <strong>{windToLabelKo(obs.roundWind)} {obs.roundNumber + 1}국</strong>
-            <span>남은 패 <b>{obs.remainingWallCount}</b></span>
+            {presentation ? <span className="skip-label">정산 보기<kbd>Space</kbd></span> : <>
+              <strong>{windToLabelKo(obs.roundWind)} {obs.roundNumber + 1}국</strong>
+              <span>남은 패 <b>{obs.remainingWallCount}</b></span>
+            </>}
           </div>
         </div>
         {sides.map(({ seat, position, offset, stacks }) => {
