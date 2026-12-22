@@ -1,7 +1,7 @@
 import { RevealedTiles } from '../win/RevealedTiles';
 import type { Presentation } from '../win/reveal';
 import { gameMode, modes } from './rosters';
-import { formatPublicAbility, getCharacterMeta } from './ability-labels';
+import { formatPublicAbility, getCharacterMeta, SEAT_NAMES } from './ability-labels';
 import { MeldView } from './MeldView';
 import {
   tileIdToKind,
@@ -12,7 +12,7 @@ import {
 } from '../engine';
 import { TileView } from './TileView';
 
-export const SEAT_NAMES = ['나', '하가 (CPU 1)', '대면 (CPU 2)', '상가 (CPU 3)'] as const;
+export { SEAT_NAMES };
 
 export function playerHand(obs: SeatObservation, presentation: Presentation | null, autoSort: boolean) {
   // 쯔모패는 원래 내 손에 있고, 론패는 내 공개 차례에만 맨 끝에 붙인다.

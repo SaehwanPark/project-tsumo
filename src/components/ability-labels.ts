@@ -1,5 +1,15 @@
 import { getCharacterPlan, type CharacterId, type SeatObservation } from '../engine';
 
+export const SEAT_NAMES = ['나', '하가 (CPU 1)', '대면 (CPU 2)', '상가 (CPU 3)'] as const;
+export const SEAT_POSITIONS = ['나', '하가', '대면', '상가'] as const;
+
+export function formatSeatName(obs: SeatObservation, seat: 0 | 1 | 2 | 3): string {
+  if (!obs.abilityEnabled) return SEAT_NAMES[seat];
+  const characterId = obs.seats[seat].characterId;
+  if (characterId === 'none') return SEAT_NAMES[seat];
+  return `${getCharacterMeta(characterId).name} (${SEAT_POSITIONS[seat]})`;
+}
+
 export function getCharacterMeta(charId: CharacterId): { readonly name: string; readonly summary: string } {
   const plan = getCharacterPlan(charId);
   return {

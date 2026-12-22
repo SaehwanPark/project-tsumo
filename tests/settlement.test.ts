@@ -6,7 +6,8 @@ import {
 import { highlightFor, scoredGroups } from '../src/win/groups';
 import { guide, opennessHint } from '../src/win/guide';
 import { phrasesFor } from '../src/audio/narration';
-import { paymentLines, readingForHand, readingOrder, scoreItems, scoreWords } from '../src/win/summary';
+import { formatSeatName } from '../src/components/ability-labels';
+import { hanToReadingKo, paymentLines, readingForHand, readingOrder, scoreItems, scoreWords } from '../src/win/summary';
 import explanations from '../src/data/explanations.json';
 import narration from '../src/data/narration.json';
 import { winScene } from './win-scene';
@@ -130,32 +131,60 @@ describe('표시와 읽기 순서', () => {
     expect(phrasesFor(cues).flatMap(p => p.cues)).toEqual(cues);
   });
 
-  it('리치부터 만관까지 한 호흡으로 읽으며 강조 순서를 표시와 맞춘다', () => {
+  it('리치부터 만관까지 한 호흡으로 읽은 뒤 판수와 등급을 함께 읽는다', () => {
     const hand = scored('234678m23466p678s', { isRiichi: true, isIppatsu: true, isTsumo: true });
     const cues = readingForHand(hand);
     expect(scoreItems(hand.score).map(i => i.name)).toEqual(['리치', '일발', '멘젠쯔모', '핑후', '탕야오']);
-    expect(cues.map(c => c.target)).toEqual(['riichi', 'ippatsu', 'menzen_tsumo', 'pinfu', 'tanyao', 'total']);
-    expect(phrasesFor(cues)).toEqual([{ key: '리치, 일발, 멘젠, 핑후, 탕야오, 만관!', cues }]);
+    expect(cues.map(c => c.target)).toEqual(['riichi', 'ippatsu', 'menzen_tsumo', 'pinfu', 'tanyao', 'total', 'total']);
+    expect(cues.map(c => c.word)).toEqual(['리치', '일발', '멘젠', '핑후', '탕야오', '5판', '만관']);
+    expect(cues.find(c => c.word === '5판')?.spokenText).toBe('오 판');
+    expect(phrasesFor(cues).map(p => [p.key, p.spokenText ?? null])).toEqual([
+      ['리치, 일발, 멘젠, 핑후, 탕야오,', null],
+      ['5판', '오 판'],
+      ['만관!', null],
+    ]);
   });
 
-  it('만관 미만은 마지막 역에서 끝나고 도라와 판·부·점수는 화면에만 남긴다', () => {
+  it('한자어 수사로 판수를 읽고 만관 미만은 판수로 끝맺으며 등급이 있으면 함께 읽는다', () => {
+    expect([1, 2, 5, 10, 11, 13, 20, 21].map(hanToReadingKo))
+      .toEqual(['일 판', '이 판', '오 판', '십 판', '십일 판', '십삼 판', '이십 판', '이십일 판']);
     const hand = scored('345345m345p34s22z0s', { isRiichi: true, uraDoraIndicators: [21] });
     expect(scoreItems(hand.score).filter(item => item.bonus).map(i => i.id)).toEqual(['redDora', 'uraDora']);
-    expect(readingForHand(hand).map(c => c.word)).toEqual(['리치', '이페코', '삼색동순', '하네만']);
+    expect(readingForHand(hand).map(c => c.word)).toEqual(['리치', '이페코', '삼색동순', '6판', '하네만']);
     const small = observeMatch(winScene(101).after, 0);
-    expect(readingOrder(small.winningHands).map(c => c.word)).toEqual(['리치', '삼색동순']);
-    expect(phrasesFor(readingOrder(small.winningHands)).map(p => p.key)).toEqual(['리치, 삼색동순!']);
+    const smallCues = readingOrder(small.winningHands);
+    expect(smallCues.map(c => c.word)).toEqual(['리치', '삼색동순', '3판']);
+    expect(phrasesFor(smallCues).map(p => [p.key, p.spokenText ?? null])).toEqual([
+      ['리치,', null],
+      ['삼색동순,', null],
+      ['3판', '삼 판'],
+    ]);
   });
 
   it('더블론의 앞 손에서 뒷 손으로 구절을 이어 붙이지 않는다', () => {
     const view = observeMatch(winScene(184).after, 0);
     const cues = readingOrder(view.winningHands);
     expect(cues.map(c => [c.seat, c.word])).toEqual([
-      [0, '하저로어'], [1, '리치'], [1, '하저로어'], [1, '치또이츠'], [1, '하네만'],
+      [0, '하저로어'], [0, '1판'], [1, '리치'], [1, '하저로어'], [1, '치또이츠'], [1, '7판'], [1, '하네만'],
     ]);
     expect(phrasesFor(cues)).toEqual(view.winningHands.flatMap(hand => phrasesFor(readingForHand(hand))));
-    expect(phrasesFor(cues)[0]?.key).toBe('하저로어!');
+    expect(phrasesFor(cues)[0]?.key).toBe('하저로어,');
     expect(readingOrder(observeMatch(winScene(100).after, 0).winningHands)).toEqual([]);
+  });
+
+  it('캐릭터 모드에서는 캐릭터 이름과 위치를 함께 표시하고 일반전·무능력은 기존 좌석명을 쓴다', () => {
+    expect([0, 1, 2, 3].map(s => formatSeatName(obs, s as 0 | 1 | 2 | 3)))
+      .toEqual(['나', '하가 (CPU 1)', '대면 (CPU 2)', '상가 (CPU 3)']);
+    const abilityObs = observeMatch(createMatch({
+      seed: 19,
+      mode: 'east',
+      abilityEnabled: true,
+      characters: ['c02_nodoka', 'c20_kuro', 'c01_saki', 'none'],
+    }), 0);
+    expect(formatSeatName(abilityObs, 0)).toBe('하라무라 노도카 (나)');
+    expect(formatSeatName(abilityObs, 1)).toBe('마츠미 쿠로 (하가)');
+    expect(formatSeatName(abilityObs, 2)).toBe('미야나가 사키 (대면)');
+    expect(formatSeatName(abilityObs, 3)).toBe('상가 (CPU 3)');
   });
 
   it('모든 역과 바람의 이어 읽기, 끝맺음, 등급과 강조 시각을 갖춘다', () => {

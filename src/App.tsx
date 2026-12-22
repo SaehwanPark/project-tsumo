@@ -6,7 +6,7 @@ import { MeldView } from './components/MeldView';
 import { ReplayModal } from './components/ReplayModal';
 import { RuleGuideModal } from './components/RuleGuideModal';
 import { MahjongBoard, SEAT_NAMES, playerHand } from './components/MahjongBoard';
-import { formatPublicAbility, formatSuitKo, getCharacterMeta } from './components/ability-labels';
+import { formatPublicAbility, formatSeatName, formatSuitKo, getCharacterMeta } from './components/ability-labels';
 import { TileView } from './components/TileView';
 import { chooseCpuAction } from './cpu/cpu';
 import {
@@ -1121,7 +1121,7 @@ export function App(): ReactElement {
                 {obs.matchResult.rankings.map((r) => (
                   <tr key={r.seat}>
                     <td>{r.rank}위</td>
-                    <td>{rank.playing ? getCharacterMeta(obs.seats[r.seat].characterId).name : SEAT_NAMES[r.seat]}</td>
+                    <td>{formatSeatName(obs, r.seat)}</td>
                     <td>{r.rawScore.toLocaleString()}점</td>
                     <td>{r.finalPoints > 0 ? `+${r.finalPoints}` : r.finalPoints}pt</td>
                   </tr>

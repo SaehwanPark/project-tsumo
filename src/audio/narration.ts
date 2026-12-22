@@ -23,9 +23,10 @@ async function loadPack(pack: Pack, signal: AbortSignal) {
   return buffer;
 }
 
-interface Phrase {
+export interface Phrase {
   readonly key: string;
   readonly cues: readonly Cue[];
+  readonly spokenText?: string;
 }
 
 export function phrasesFor(cues: readonly Cue[]): Phrase[] {
@@ -50,11 +51,69 @@ export function phrasesFor(cues: readonly Cue[]): Phrase[] {
       const key = words.join(', ') + ending;
       if (Object.hasOwn(narration, key)) match = { key, cues: cues.slice(i, j + 1) };
     }
-    if (!match) throw new Error(`정산 음성 구간이 없습니다. ${first.word}`);
+    if (!match) {
+      // 사전 녹음 파일에 아직 없는 판수 등은 브라우저 한국어 음성 폴백으로 넘긴다.
+      if (first.spokenText !== undefined) {
+        phrases.push({ key: first.word, cues: [first], spokenText: first.spokenText });
+        i++;
+        continue;
+      }
+      throw new Error(`정산 음성 구간이 없습니다. ${first.word}`);
+    }
     phrases.push(match);
     i += match.cues.length;
   }
   return phrases;
+}
+
+function playSpokenFallback(phrase: Phrase, signal: AbortSignal, focus: (cue: Cue) => void) {
+  const cue = phrase.cues[0];
+  if (cue) focus(cue);
+  const text = phrase.spokenText;
+  if (!text || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    return Promise.resolve();
+  }
+  const synth = window.speechSynthesis;
+  const koVoice = synth.getVoices().find(voice => voice.lang.toLowerCase().startsWith('ko'));
+  // 한국어 음성이 없는 환경(예: 헤드리스 검증)에서는 외국어 음성으로 읽지 않고 건너뛴다.
+  if (!koVoice) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = koVoice;
+    utterance.lang = koVoice.lang;
+    utterance.rate = 1.08;
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', stop);
+      utterance.onend = null;
+      utterance.onerror = null;
+    };
+    const stop = () => {
+      cleanup();
+      synth.cancel();
+      reject(signal.reason);
+    };
+    const timer = window.setTimeout(() => {
+      cleanup();
+      synth.cancel();
+      resolve();
+    }, 1800);
+    utterance.onend = () => {
+      cleanup();
+      resolve();
+    };
+    utterance.onerror = () => {
+      cleanup();
+      resolve();
+    };
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      synth.speak(utterance);
+    } catch {
+      cleanup();
+      resolve();
+    }
+  });
 }
 
 function playPhrase(ctx: AudioContext, buffer: AudioBuffer, pack: Pack, phrase: Phrase,
@@ -99,18 +158,23 @@ function playPhrase(ctx: AudioContext, buffer: AudioBuffer, pack: Pack, phrase: 
 }
 
 export async function narrate(cues: readonly Cue[], signal: AbortSignal, focus: (cue: Cue) => void) {
-  const ctx = getAudioContext();
-  if (!ctx) throw new Error('소리를 재생할 수 없습니다.');
-  const pack = cues[0]?.explanation ? 'explanations' : 'narration';
   const phrases = phrasesFor(cues);
-  const buffer = await loadPack(pack, signal);
-  if (ctx.state !== 'running') throw new Error('음성 재생이 차단되었습니다.');
+  const needsPack = phrases.some(phrase => phrase.spokenText === undefined);
+  const ctx = needsPack ? getAudioContext() : null;
+  if (needsPack && !ctx) throw new Error('소리를 재생할 수 없습니다.');
+  const pack = cues[0]?.explanation ? 'explanations' : 'narration';
+  const buffer = needsPack ? await loadPack(pack, signal) : null;
+  if (needsPack && ctx?.state !== 'running') throw new Error('음성 재생이 차단되었습니다.');
   let previous: Cue['seat'] | undefined;
   for (const phrase of phrases) {
     signal.throwIfAborted();
     const seat = phrase.cues[0]?.seat;
     const pause = previous !== undefined && previous !== seat ? 0.36 : 0;
-    await playPhrase(ctx, buffer, pack, phrase, signal, focus, pause);
+    if (phrase.spokenText !== undefined) {
+      await playSpokenFallback(phrase, signal, focus);
+    } else if (ctx && buffer) {
+      await playPhrase(ctx, buffer, pack, phrase, signal, focus, pause);
+    }
     previous = seat;
   }
 }
