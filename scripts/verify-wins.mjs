@@ -89,7 +89,7 @@ export async function verifyWins(page) {
     assert.deepEqual(await page.evaluate(() => window.silentWords.narration), []);
     const sequence = obs.winningHands.flatMap((hand, index) => [
       (tones[index] ?? 'F2') + '-' + hand.method + '.wav',
-      ...phrasesFor(readingForHand(hand)).map(phrase => phrase.key),
+      ...phrasesFor(readingForHand(hand)).filter(phrase => phrase.spokenText === undefined).map(phrase => phrase.key),
     ]);
     assert.deepEqual(await page.evaluate(() => window.speech),
       sequence.flatMap(text => [['start', text], ['end', text]]));
@@ -213,12 +213,19 @@ export async function verifyWins(page) {
   await button('정산 듣기').click();
   await button('읽기 중단').waitFor();
   await button('정산 듣기').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.speech.slice(-2)), [
-    ['start', '리치, 일발, 멘젠, 핑후, 탕야오, 만관!'],
-    ['end', '리치, 일발, 멘젠, 핑후, 탕야오, 만관!'],
+  assert.deepEqual(await page.evaluate(() => window.speech.slice(-4)), [
+    ['start', '리치, 일발, 멘젠, 핑후, 탕야오,'],
+    ['end', '리치, 일발, 멘젠, 핑후, 탕야오,'],
+    ['start', '만관!'],
+    ['end', '만관!'],
+  ]);
+  assert.deepEqual(phrasesFor(readingForHand(observeMatch(five.after, 0).winningHands[0])).map(p => [p.key, p.spokenText ?? null]), [
+    ['리치, 일발, 멘젠, 핑후, 탕야오,', null],
+    ['5판', '오 판'],
+    ['만관!', null],
   ]);
 
-  // 별도 문장이 없는 여섯 역 조합은 다섯 역을 이어 읽은 뒤 삼색동순과 배만까지 마친다.
+  // 별도 문장이 없는 여섯 역 조합은 다섯 역을 이어 읽은 뒤 삼색동순과 판수·배만까지 마친다.
   const six = winScene(1015);
   await resume(six.record);
   await button('쯔모!').click();
@@ -254,6 +261,12 @@ export async function verifyWins(page) {
   await button('론!').click();
   await settlement.waitFor();
   await checkAutomatic(abilityRon.after, ['F3']);
+  assert.ok(await settlement.locator('td').filter({ hasText: '하라무라 노도카 (나)' }).count() === 1);
+  assert.ok(await settlement.locator('td').filter({ hasText: '마츠미 쿠로 (하가)' }).count() === 1);
+  assert.ok(await settlement.locator('td').filter({ hasText: '미야나가 사키 (대면)' }).count() === 1);
+  assert.ok(await settlement.locator('td').filter({ hasText: '오오호시 아와이 (상가)' }).count() === 1);
+  assert.ok((await settlement.locator('h3').first().textContent())?.includes('하라무라 노도카 (나)'));
+  assert.equal(await settlement.locator('td').filter({ hasText: /CPU [1-3]/ }).count(), 0);
   const second = winScene(22, 0, { seed: 22, characters, mode: 'east', abilityEnabled: true });
   await resume(second.record);
   await interim.waitFor();

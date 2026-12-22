@@ -75,10 +75,24 @@ export function scoreWords(score: HandScoreResult) {
   return score.limitLabel ? [...count, score.limitLabel] : count;
 }
 
+const HAN_DIGITS = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'] as const;
+
+export function hanToReadingKo(han: number): string {
+  if (!Number.isInteger(han) || han <= 0) return `${han}판`;
+  if (han < 10) return `${HAN_DIGITS[han]} 판`;
+  if (han < 100) {
+    const tens = Math.floor(han / 10);
+    const ones = han % 10;
+    return `${tens === 1 ? '' : HAN_DIGITS[tens]}십${HAN_DIGITS[ones]} 판`;
+  }
+  return `${han}판`;
+}
+
 export interface SpokenCue {
   readonly seat: WinningHand['seat'];
   readonly target: YakuId | 'total';
   readonly word: string;
+  readonly spokenText?: string;
   readonly explanation?: false;
 }
 
@@ -92,6 +106,15 @@ export function readingForHand({ seat, score }: WinningHand): SpokenCue[] {
   const cues: SpokenCue[] = orderedYaku(score).map(({ id, name }) => ({
     seat, target: id, word: id === 'menzen_tsumo' ? '멘젠' : name,
   }));
+  // 역만(yakumanCount > 0)은 엔진에서 han이 0이므로 판수 대신 등급·배수만 읽는다.
+  if (score.yakumanCount === 0 && score.han > 0) {
+    cues.push({
+      seat,
+      target: 'total',
+      word: `${score.han}판`,
+      spokenText: hanToReadingKo(score.han),
+    });
+  }
   if (score.limitLabel) cues.push({ seat, target: 'total', word: score.limitLabel });
   return cues;
 }

@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { SEAT_NAMES } from '../components/MahjongBoard';
 import { TileView } from '../components/TileView';
-import { getCharacterMeta } from '../components/ability-labels';
+import { formatSeatName } from '../components/ability-labels';
 import { doraFromIndicator, tileIdToLabel, type SeatObservation, type WinningHand } from '../engine';
 import { winGrade } from './style';
 import { guide, opennessHint, type ItemId } from './guide';
@@ -56,7 +55,6 @@ interface WinnerProps {
 export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
   const { score, seat, method, delta } = hand;
   const grade = winGrade(score);
-  const player = obs.seats[seat];
   const items = scoreItems(score);
   const [chosen, choose] = useState<{ id: ItemId } | null>(null);
   const reading = cue?.seat === seat ? cue : null;
@@ -91,9 +89,9 @@ export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
   }, [chosen, reading, active?.id]);
 
   return (
-    <section className="winner" data-grade={grade} data-current={current} ref={card} aria-label={`${SEAT_NAMES[seat]} 정산`}>
+    <section className="winner" data-grade={grade} data-current={current} ref={card} aria-label={`${formatSeatName(obs, seat)} 정산`}>
       <header>
-        <h3>{SEAT_NAMES[seat]} · {method === 'tsumo' ? '쯔모' : '론'}</h3>
+        <h3>{formatSeatName(obs, seat)} · {method === 'tsumo' ? '쯔모' : '론'}</h3>
         <strong>{delta > 0 && '+'}{delta.toLocaleString()}점</strong>
       </header>
       {score.limitLabel && (
@@ -103,7 +101,6 @@ export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
         </div>
       )}
       <div className="hand-caption">
-        {obs.abilityEnabled && `${getCharacterMeta(player.characterId).name} · `}
         {closed ? '멘젠' : '부로'} · 화료패 {tileIdToLabel(hand.winningTileId)}
       </div>
       <div className="hand-details">
@@ -167,7 +164,7 @@ export function Winner({ obs, hand, current, cue, stop, play }: WinnerProps) {
           </div>
         ))}
       </dl>
-      {hand.paoSeat !== null && <small>책임지불 · {SEAT_NAMES[hand.paoSeat]}</small>}
+      {hand.paoSeat !== null && <small>책임지불 · {formatSeatName(obs, hand.paoSeat)}</small>}
     </section>
   );
 }

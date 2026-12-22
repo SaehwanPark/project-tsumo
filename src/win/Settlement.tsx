@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { SEAT_NAMES } from '../components/MahjongBoard';
+import { formatSeatName } from '../components/ability-labels';
 import { Winner } from './Winner';
 import { useNarration } from './useNarration';
 import { readingOrder } from './summary';
@@ -39,14 +39,14 @@ export function Settlement({ obs, onNext, autoRead, animate, winner, nextWinner,
         </div>
         <h2 tabIndex={-1}>
           {result.kind === 'tsumo' && '쯔모 화료'}
-          {result.kind === 'ron' && `${result.winners.length === 2 ? '더블론' : '론 화료'} · ${SEAT_NAMES[result.fromSeat]} 방총`}
+          {result.kind === 'ron' && `${result.winners.length === 2 ? '더블론' : '론 화료'} · ${formatSeatName(obs, result.fromSeat)} 방총`}
           {result.kind === 'exhaustive_draw' && '황패유국'}
           {result.kind === 'abortive_draw' && `도중유국 (${result.reasonLabel})`}
         </h2>
         {hands.map(hand => <Winner key={hand.seat} hand={hand} current={winner === hand}
           obs={obs} cue={cue} stop={stop} play={play} />)}
         {result.kind === 'exhaustive_draw' && (
-          <p>텐파이　{result.tenpaiSeats.length ? result.tenpaiSeats.map(s => SEAT_NAMES[s]).join(', ') : '없음'}</p>
+          <p>텐파이　{result.tenpaiSeats.length ? result.tenpaiSeats.map(s => formatSeatName(obs, s)).join(', ') : '없음'}</p>
         )}
         {!nextWinner && <table className="score-table">
           <thead><tr><th>좌석</th><th>현재 점수</th><th>변동</th></tr></thead>
@@ -55,7 +55,7 @@ export function Settlement({ obs, onNext, autoRead, animate, winner, nextWinner,
               const delta = result.scoreDeltas[s.seat];
               return (
                 <tr key={s.seat}>
-                  <td>{SEAT_NAMES[s.seat]}</td>
+                  <td>{formatSeatName(obs, s.seat)}</td>
                   <td>{s.score.toLocaleString()}점</td>
                   <td className={delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''}>
                     {delta > 0 && '+'}{delta.toLocaleString()}점
