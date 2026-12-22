@@ -131,7 +131,7 @@ describe('표시와 읽기 순서', () => {
     expect(phrasesFor(cues).flatMap(p => p.cues)).toEqual(cues);
   });
 
-  it('리치부터 만관까지 한 호흡으로 읽은 뒤 판수와 등급을 함께 읽는다', () => {
+  it('다섯 역을 이어 읽은 뒤 판수와 만관을 한 호흡으로 읽는다', () => {
     const hand = scored('234678m23466p678s', { isRiichi: true, isIppatsu: true, isTsumo: true });
     const cues = readingForHand(hand);
     expect(scoreItems(hand.score).map(i => i.name)).toEqual(['리치', '일발', '멘젠쯔모', '핑후', '탕야오']);
@@ -140,8 +140,7 @@ describe('표시와 읽기 순서', () => {
     expect(cues.find(c => c.word === '5판')?.spokenText).toBe('오 판');
     expect(phrasesFor(cues).map(p => [p.key, p.spokenText ?? null])).toEqual([
       ['리치, 일발, 멘젠, 핑후, 탕야오,', null],
-      ['5판', '오 판'],
-      ['만관!', null],
+      ['5판, 만관!', null],
     ]);
   });
 
@@ -157,8 +156,23 @@ describe('표시와 읽기 순서', () => {
     expect(phrasesFor(smallCues).map(p => [p.key, p.spokenText ?? null])).toEqual([
       ['리치,', null],
       ['삼색동순,', null],
-      ['3판', '삼 판'],
+      ['3판!', null],
     ]);
+  });
+
+  it('1~20판의 모든 정산 조합을 브라우저 음성 없이 한 구절로 읽는다', () => {
+    const endings = [
+      [1, 4, null], [3, 5, '만관'], [6, 7, '하네만'], [8, 10, '배만'],
+      [11, 12, '삼배만'], [13, 20, '헤아림 역만'],
+    ] as const;
+    for (const [first, last, grade] of endings) {
+      for (let han = first; han <= last; han++) {
+        const total = { seat: 0, target: 'total' } as const;
+        const cues = [{ ...total, word: `${han}판`, spokenText: hanToReadingKo(han) }];
+        const words = grade ? [...cues, { ...total, word: grade }] : cues;
+        expect(phrasesFor(words)).toEqual([{ key: words.map(cue => cue.word).join(', ') + '!', cues: words }]);
+      }
+    }
   });
 
   it('더블론의 앞 손에서 뒷 손으로 구절을 이어 붙이지 않는다', () => {

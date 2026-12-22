@@ -89,7 +89,7 @@ export async function verifyWins(page) {
     assert.deepEqual(await page.evaluate(() => window.silentWords.narration), []);
     const sequence = obs.winningHands.flatMap((hand, index) => [
       (tones[index] ?? 'F2') + '-' + hand.method + '.wav',
-      ...phrasesFor(readingForHand(hand)).filter(phrase => phrase.spokenText === undefined).map(phrase => phrase.key),
+      ...phrasesFor(readingForHand(hand)).map(phrase => phrase.key),
     ]);
     assert.deepEqual(await page.evaluate(() => window.speech),
       sequence.flatMap(text => [['start', text], ['end', text]]));
@@ -216,13 +216,12 @@ export async function verifyWins(page) {
   assert.deepEqual(await page.evaluate(() => window.speech.slice(-4)), [
     ['start', '리치, 일발, 멘젠, 핑후, 탕야오,'],
     ['end', '리치, 일발, 멘젠, 핑후, 탕야오,'],
-    ['start', '만관!'],
-    ['end', '만관!'],
+    ['start', '5판, 만관!'],
+    ['end', '5판, 만관!'],
   ]);
   assert.deepEqual(phrasesFor(readingForHand(observeMatch(five.after, 0).winningHands[0])).map(p => [p.key, p.spokenText ?? null]), [
     ['리치, 일발, 멘젠, 핑후, 탕야오,', null],
-    ['5판', '오 판'],
-    ['만관!', null],
+    ['5판, 만관!', null],
   ]);
 
   // 별도 문장이 없는 여섯 역 조합은 다섯 역을 이어 읽은 뒤 삼색동순과 판수·배만까지 마친다.
@@ -232,7 +231,7 @@ export async function verifyWins(page) {
   await settlement.waitFor();
   await checkAutomatic(six.after);
   assert.deepEqual(await page.evaluate(() => window.speech.filter(([event]) => event === 'start').map(([, name]) => name)),
-    ['F2-tsumo.wav', '리치, 일발, 멘젠, 핑후, 탕야오,', '삼색동순,', '배만!']);
+    ['F2-tsumo.wav', '리치, 일발, 멘젠, 핑후, 탕야오,', '삼색동순,', '10판, 배만!']);
 
   const double = winScene(184);
   await resume(double.record);
