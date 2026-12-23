@@ -154,6 +154,17 @@ function evaluateDiscardUtility(
     utility -= 80;
   }
 
+  // Toyone (c53_toyone): prefer chasing riichi to trigger senbu against first riichi opponent
+  if (
+    obs.abilityEnabled &&
+    effectiveId === 'c53_toyone' &&
+    riichi &&
+    obs.firstRiichiSeat !== null &&
+    obs.firstRiichiSeat !== obs.mySeat
+  ) {
+    utility += 120;
+  }
+
   // Prefer discarding isolated terminals/honors slightly on ties
   if (isTerminalOrHonor(kind)) {
     utility += 6;
@@ -245,6 +256,28 @@ export function chooseCpuAction(
     ) {
       const match = declareActions.find((a) => a.suit === bestSuit);
       if (match) return { action: match, nextPrng: prng };
+    }
+  }
+
+  // Target seal guided by opponent ability threat & score (e.g. c52_sae)
+  const sealActions = actions.filter(
+    (a): a is Extract<PlayerAction, { type: 'seal_target' }> => a.type === 'seal_target'
+  );
+  if (sealActions.length > 0 && obs.abilityEnabled) {
+    const candidates = sealActions
+      .map((action) => {
+        const opp = obs.seats[action.targetSeat];
+        const oppPlan = getCharacterPlan(opp.copiedCharacterId ?? opp.characterId);
+        const drawRuleCount =
+          (oppPlan?.beforeNormalDrawRules.filter((r) => (r.subject ?? 'owner') === 'owner').length ?? 0) +
+          (oppPlan?.beforeRinshanDrawRules.length ?? 0);
+        const isAbilityThreat = drawRuleCount > 0 || oppPlan?.copyPoolPolicy !== null;
+        return { action, score: opp.score, drawRuleCount, isAbilityThreat };
+      })
+      .filter((c) => c.isAbilityThreat)
+      .sort((a, b) => b.score - a.score || b.drawRuleCount - a.drawRuleCount);
+    if (candidates.length > 0) {
+      return { action: candidates[0]!.action, nextPrng: prng };
     }
   }
 

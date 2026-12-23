@@ -34,6 +34,17 @@ export function formatPublicAbility(seat: SeatObservation['seats'][number]): str
   if (seat.roundTier !== null) {
     tags.push(`구면 ${seat.roundTier}단계`);
   }
+  if (seat.wonLastRound) {
+    tags.push('화료 반동');
+  }
+  if (seat.sealChargesRemaining !== null) {
+    tags.push(`봉인 잔여 ${seat.sealChargesRemaining}`);
+  }
+  if (seat.sealedTargetSeat !== null) {
+    tags.push(
+      `표적: ${SEAT_POSITIONS[seat.sealedTargetSeat]}${seat.sealedTargetAttempted ? '(시도 감지)' : ''}`
+    );
+  }
   if (seat.awakenedRemainingHands > 0) {
     tags.push(`각성 ${seat.awakenedRemainingHands}국`);
   }

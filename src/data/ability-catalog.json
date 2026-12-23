@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.19.1",
+  "catalogVersion": "0.19.2",
   "waitPatternSets": {
     "arata-pinzu-7": [
       {
@@ -1476,6 +1476,145 @@
             "declaredSuitStyle": "honitsu",
             "suitDeclarationMinCount": 4,
             "suitDeclarationDiscardFallback": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "c49_shiromi",
+      "refId": "C49",
+      "name": "코세가와 시로미",
+      "summary": "마요히가: 멘젠 & 6타패 이후 유효패를 우대합니다. 직전 국 화료 시 다음 1국 동안 보정이 멈춥니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c49_shiromi-default",
+      "profiles": [
+        {
+          "profileId": "c49_shiromi-default",
+          "name": "기본",
+          "source": "saki-national-miyamori",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e11-shiromi-mayohiga"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "menzen",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c50_aislinn",
+      "refId": "C50",
+      "name": "에이슬린 위샤트",
+      "summary": "이상적 패보: 경량 배패 보정과 함께 멘젠 & 12타패 미만 동안 유효패를 우대합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c50_aislinn-default",
+      "profiles": [
+        {
+          "profileId": "c50_aislinn-default",
+          "name": "기본",
+          "source": "saki-national-miyamori",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e11-aislinn-ideal-score"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "menzen",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c51_kurumi",
+      "refId": "C51",
+      "name": "카쿠라 쿠루미",
+      "summary": "고유 패 보정 없이 멘젠 중심으로 승부합니다. (무능력)",
+      "playableInSelector": true,
+      "defaultProfileId": "c51_kurumi-default",
+      "profiles": [
+        {
+          "profileId": "c51_kurumi-default",
+          "name": "기본",
+          "source": "saki-national-miyamori",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "menzen",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c52_sae",
+      "refId": "C52",
+      "name": "우스자와 사에",
+      "summary": "표적 봉인: 대국당 2국 한도로 첫 타패 전 타가 1명을 지정해 해당 국 쯔모 능력을 봉인하고 발동 시도를 관측합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c52_sae-default",
+      "profiles": [
+        {
+          "profileId": "c52_sae-default",
+          "name": "기본",
+          "source": "saki-national-miyamori",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e11-sae-target-seal"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c53_toyone",
+      "refId": "C53",
+      "name": "아네타이 토요네",
+      "summary": "육요(우인·선부): 비안깡 4부로 나체단기 시 화료패를 강하게 우대하고, 추격 리치 시 선제 리치자의 일반 쯔모에 내 화료패를 유도합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c53_toyone-default",
+      "profiles": [
+        {
+          "profileId": "c53_toyone-default",
+          "name": "기본",
+          "source": "saki-national-miyamori",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e11-toyone-rikuyou"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "preferCallsForAbility": true
           }
         }
       ]
@@ -2969,6 +3108,146 @@
             },
             "probability": 0.5,
             "extraCandidates": 1
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e11-shiromi-mayohiga",
+      "rules": [
+        {
+          "ruleId": "shiromi-late-effective",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "menzen"
+            },
+            {
+              "kind": "selfDiscardCountAtLeast",
+              "count": 6
+            },
+            {
+              "kind": "notSelfWonLastRound"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "effectiveDraw"
+            },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "shiromi-mark-win-recoil",
+          "phase": "eventTrigger",
+          "event": "onSelfWin",
+          "action": "markWonThisRound"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e11-aislinn-ideal-score",
+      "rules": [
+        {
+          "ruleId": "aislinn-opening-quality",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 3
+          }
+        },
+        {
+          "ruleId": "aislinn-early-effective",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "menzen"
+            },
+            {
+              "kind": "selfDiscardCountBelow",
+              "count": 12
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "effectiveDraw"
+            },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e11-sae-target-seal",
+      "rules": [
+        {
+          "ruleId": "sae-declare-seal",
+          "phase": "declareAction",
+          "actionKind": "seal_target",
+          "maxDiscardsExclusive": 1,
+          "charges": 2,
+          "oncePerRound": true,
+          "forbidInRiichi": true
+        },
+        {
+          "ruleId": "sae-suppress-target",
+          "phase": "suppressDrawEffect",
+          "targetMode": "sealedTarget",
+          "when": [],
+          "probability": 1
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e11-toyone-rikuyou",
+      "rules": [
+        {
+          "ruleId": "toyone-naked-tanki",
+          "phase": "beforeNormalDraw",
+          "subject": "owner",
+          "when": [
+            {
+              "kind": "meldCountAtLeast",
+              "count": 4,
+              "includeAnkan": false
+            },
+            {
+              "kind": "ownerTenpai"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "ownerWinningWaits"
+            },
+            "probability": 0.9,
+            "extraCandidates": 6
+          }
+        },
+        {
+          "ruleId": "toyone-senbu-chasing",
+          "phase": "beforeNormalDraw",
+          "subject": "firstRiichi",
+          "when": [
+            {
+              "kind": "ownerChasingRiichi"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "ownerWinningWaits"
+            },
+            "probability": 0.65,
+            "extraCandidates": 3
           }
         }
       ]
