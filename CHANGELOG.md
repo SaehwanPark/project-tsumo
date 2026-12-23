@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.27.2 (2026-12-23)
+- [전국편 확장 2/4: 에이스이 여고 5명 도입·능력전 통합·비파괴 장기 랭크 마이그레이션 #57](https://github.com/SaehwanPark/project-tsumo/pull/57) — 기존 4인(`collector`·`painter`·`twins`·`sentinel`) 제거 및 `능력전 (기타)` 모드를 `능력전 (사키)`로 통합, **에이스이 여고 5명**(`c44_komaki`~`c48_kasumi`) 도입(총 48명). 장기 랭크전을 리셋하지 않고 기존 전적·MMR·LP를 보존하며 신규 추가 캐릭터를 기본 티어(1500 MMR / 1000 LP, 실버 II 0 LP)로 편입하는 에포크 기반 마이그레이션 추가 (`Refs #51`, `Refs #54`).
+
 ## 0.27.1 (2026-12-23)
 - [전국편 확장 1/4: 신규 3개 학교용 공통 도메인 연산·스키마·계약 테스트 #56](https://github.com/SaehwanPark/project-tsumo/pull/56) — `windTiles`, `declaredSuit.includeHonors`, `avoidDeclaredSuit`, `firstRiichi`/`duelTarget` 대상, `ownerChasingRiichi`·`seatWindIs`·`hasMeldOfKinds`·타패 수/타가 텐파이 조건, `rollRoundTier`·`rollRoundWave`·화료 반동 플래그, `seal_target` 표적 봉인(면역·시즈노 충돌 우선순위 포함), 추격 리치 듀얼 상태와 JSON Schema 동기화. 기존 43명·일반전 RNG 및 동작 유지 (`Refs #51`, `Refs #53`).
 

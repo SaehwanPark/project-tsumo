@@ -1,34 +1,31 @@
 import { getCharacterMeta } from './ability-labels';
-import { originals, schools, selectCharacter, type Lineup } from './rosters';
+import { schools, selectCharacter, type Lineup } from './rosters';
 
 interface PickerProps {
-  readonly saki: boolean;
   readonly lineup: Lineup;
   readonly onChange: (lineup: Lineup) => void;
 }
 
-export function CharacterPicker({ saki, lineup, onChange }: PickerProps) {
+export function CharacterPicker({ lineup, onChange }: PickerProps) {
   const [player] = lineup;
-  const school = schools.find(group => group.ids.includes(player));
-  const groups = saki ? schools : [{ name: '기타', ids: originals }];
+  const school = schools.find(group => group.ids.includes(player)) ?? schools[0]!;
+  const totalCount = schools.reduce((sum, group) => sum + group.ids.length, 0);
   const selected = getCharacterMeta(player);
   return (
     <div className="option-group picker">
       <div className="school-row">
-        <span className="option-label">내 캐릭터 · {saki ? '43명' : '4명'}</span>
-        {saki && (
-          <select aria-label="학교 선택" value={school?.name} onChange={event => {
-            const first = schools.find(group => group.name === event.target.value)?.ids[0];
-            if (first) onChange(selectCharacter(lineup, 0, first));
-          }}>
-            {schools.map(group => (
-              <option key={group.name} value={group.name}>{group.name} ({group.ids.length}명)</option>
-            ))}
-          </select>
-        )}
+        <span className="option-label">내 캐릭터 · {totalCount}명</span>
+        <select aria-label="학교 선택" value={school.name} onChange={event => {
+          const first = schools.find(group => group.name === event.target.value)?.ids[0];
+          if (first) onChange(selectCharacter(lineup, 0, first));
+        }}>
+          {schools.map(group => (
+            <option key={group.name} value={group.name}>{group.name} ({group.ids.length}명)</option>
+          ))}
+        </select>
       </div>
       <div className="mode-buttons character-list">
-        {(school?.ids ?? originals).map(id => (
+        {school.ids.map(id => (
           <button type="button" key={id} aria-pressed={player === id}
             className={player === id ? 'btn btn-primary' : 'btn'}
             onClick={() => onChange(selectCharacter(lineup, 0, id))}>
@@ -43,10 +40,10 @@ export function CharacterPicker({ saki, lineup, onChange }: PickerProps) {
           <label key={seat}>CPU {seat}
             <select aria-label={`CPU ${seat}`} value={lineup[seat]} onChange={event => {
               const id = event.target.value;
-              if (!groups.some(group => group.ids.some(candidate => candidate === id))) return;
+              if (!schools.some(group => group.ids.some(candidate => candidate === id))) return;
               onChange(selectCharacter(lineup, seat, id));
             }}>
-              {groups.map(group => (
+              {schools.map(group => (
                 <optgroup key={group.name} label={group.name}>
                   {group.ids.map(id => <option key={id} value={id}>{getCharacterMeta(id).name}</option>)}
                 </optgroup>

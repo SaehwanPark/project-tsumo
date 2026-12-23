@@ -1,37 +1,30 @@
 import { useEffect, useState } from 'react';
 import { createMatch, createPrng, replayMatch, type MatchMode, type MatchState, type PrngState } from '../engine';
 import { parseSavedMatch } from '../storage/match-storage';
-import { fixture, roster, scores, tableCount, validScores, type League } from './league';
+import { fixture, parseAndMigrateLeague, roster, scores, tableCount, totalGames, validScores, type League } from './league';
 
 const key = 'project-tsumo:league:v1';
 const activeKey = key + ':active';
 
-function load(): League | null {
+function load(): { readonly league: League | null; readonly migrated: boolean } {
   const raw: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-  if (raw === null) return null;
-  if (typeof raw === 'object' && 'player' in raw && typeof raw.player === 'string' &&
-    'entrants' in raw && Array.isArray(raw.entrants) && raw.entrants.length === roster.length &&
-    new Set(raw.entrants).size === roster.length && raw.entrants.every(id => roster.includes(id)) &&
-    roster.includes(raw.player) && 'seed' in raw && typeof raw.seed === 'number' &&
-    Number.isSafeInteger(raw.seed) && 'mode' in raw && (raw.mode === 'east' || raw.mode === 'hanchan') &&
-    'history' in raw && Array.isArray(raw.history) && raw.history.every(validScores)) {
-    return { entrants: raw.entrants, player: raw.player, mode: raw.mode, seed: raw.seed, history: raw.history };
-  }
-  throw new Error('랭크 기록 오류');
+  if (raw === null) return { league: null, migrated: false };
+  return parseAndMigrateLeague(raw, roster);
 }
 
 function initial() {
   try {
-    return { league: load(), error: '' };
+    const loaded = load();
+    return { league: loaded.league, migrated: loaded.migrated, error: '' };
   } catch {
-    return { league: null, error: '랭크 기록을 읽을 수 없어 기존 저장을 보호하고 있습니다.' };
+    return { league: null, migrated: false, error: '랭크 기록을 읽을 수 없어 기존 저장을 보호하고 있습니다.' };
   }
 }
 
 function assertCurrent(previous: League) {
   // 다른 탭이 먼저 정산한 기록을 뒤늦게 끝난 워커가 덮어쓰지 않게 한다.
-  const saved = load();
-  if (saved?.seed !== previous.seed || saved.history.length !== previous.history.length) {
+  const saved = load().league;
+  if (saved?.seed !== previous.seed || totalGames(saved) !== totalGames(previous)) {
     throw new Error('다른 탭에서 리그가 변경되었습니다.');
   }
 }
@@ -42,9 +35,20 @@ function persist(league: League, previous?: League) {
 }
 
 export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
-  const [{ league, error }, set] = useState(initial);
+  const [{ league, migrated, error }, set] = useState(initial);
   const [playing, setPlaying] = useState(false);
   const pending = league ? league.history.length % tableCount : 0;
+
+  // 로스터 확장·통합으로 마이그레이션된 리그를 저장소에 즉시 반영한다.
+  useEffect(() => {
+    if (!migrated || !league || error) return;
+    try {
+      persist(league);
+      set({ league, migrated: false, error: '' });
+    } catch {
+      set({ league, migrated: false, error: '랭크 마이그레이션 저장 실패 · 저장 공간을 확인해 주세요.' });
+    }
+  }, [migrated, league, error]);
 
   function end() {
     if (!league) return false;
@@ -53,10 +57,10 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
       localStorage.removeItem(activeKey);
       localStorage.removeItem(key);
       setPlaying(false);
-      set({ league: null, error: '' });
+      set({ league: null, migrated: false, error: '' });
       return true;
     } catch {
-      set({ league, error: '랭크를 종료할 수 없습니다. 저장된 리그를 다시 확인해 주세요.' });
+      set({ league, migrated: false, error: '랭크를 종료할 수 없습니다. 저장된 리그를 다시 확인해 주세요.' });
       return false;
     }
   }
@@ -64,15 +68,16 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
   function start(player: string, mode: MatchMode) {
     if (error || pending) return;
     try {
-      const current = load() ?? { entrants: roster, player, mode, seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 0, history: [] };
+      const loaded = load();
+      const current = loaded.league ?? { entrants: roster, player, mode, seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 0, history: [] };
       if (current.history.length % tableCount) {
-        set({ league: current, error: '' });
+        set({ league: current, migrated: false, error: '' });
         return;
       }
       const config = fixture(current);
       const raw = localStorage.getItem(activeKey);
       const saved = raw ? parseSavedMatch(JSON.parse(raw)) : null;
-      if (raw && !saved) throw new Error();
+      if (raw && !saved && !loaded.migrated) throw new Error();
       let state = createMatch(config);
       let random = createPrng(config.seed ^ 0x517cc1b7);
       if (saved && saved.config.seed === config.seed) {
@@ -84,11 +89,11 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
         random = saved.cpuPrng;
       }
       persist(current);
-      set({ league: current, error: '' });
+      set({ league: current, migrated: false, error: '' });
       setPlaying(true);
       return { state, random };
     } catch {
-      set({ league, error: '랭크 대국을 열 수 없습니다. 브라우저 저장 공간과 기록을 확인해 주세요.' });
+      set({ league, migrated: false, error: '랭크 대국을 열 수 없습니다. 브라우저 저장 공간과 기록을 확인해 주세요.' });
     }
   }
 
@@ -98,7 +103,7 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
       if (match.phase.type === 'match_result') {
         const next = { ...league, history: [...league.history, scores(match.phase.result)] };
         persist(next, league);
-        set({ league: next, error: '' });
+        set({ league: next, migrated: false, error: '' });
         localStorage.removeItem(activeKey);
       } else {
         assertCurrent(league);
@@ -108,7 +113,7 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
         }));
       }
     } catch {
-      set({ league, error: '랭크 저장 실패 · 저장 공간을 확보한 뒤 다시 시도해 주세요.' });
+      set({ league, migrated: false, error: '랭크 저장 실패 · 저장 공간을 확보한 뒤 다시 시도해 주세요.' });
     }
   }, [playing, match, cpuPrng, league, pending, error]);
 
@@ -120,7 +125,7 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
     let current = league;
     function fail() {
       worker.terminate();
-      set({ league: current, error: 'CPU 경기 진행 또는 저장에 실패했습니다.' });
+      set({ league: current, migrated: false, error: 'CPU 경기 진행 또는 저장에 실패했습니다.' });
     }
     worker.onerror = fail;
     worker.onmessage = ({ data }: MessageEvent<unknown>) => {
@@ -129,7 +134,7 @@ export function useLeague(match: MatchState | null, cpuPrng: PrngState) {
       try {
         persist(next, current);
         current = next;
-        set({ league: next, error: '' });
+        set({ league: next, migrated: false, error: '' });
       } catch {
         fail();
       }

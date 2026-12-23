@@ -42,8 +42,9 @@
   "c41_harue": { "voice": "F5", "preferred": "sweep" },
   "c42_kyotaro": { "voice": "M1", "preferred": "together" },
   "c43_kei": { "voice": "F3", "preferred": "outward" },
-  "collector": { "voice": "M1", "preferred": "sweep" },
-  "painter": { "voice": "F3", "preferred": "outward" },
-  "sentinel": { "voice": "M2", "preferred": "together" },
-  "twins": { "voice": "M3", "preferred": "outward" }
+  "c44_komaki": { "voice": "F5", "preferred": "outward" },
+  "c45_tomoe": { "voice": "F1", "preferred": "sweep" },
+  "c46_haru": { "voice": "F2", "preferred": "together" },
+  "c47_hatsumi": { "voice": "F4", "preferred": "outward" },
+  "c48_kasumi": { "voice": "F3", "preferred": "sweep" }
 }

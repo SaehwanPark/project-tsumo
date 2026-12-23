@@ -717,13 +717,13 @@ describe('전국편 확장 1/4: 공통 도메인 연산·스키마·경계 계�
   });
 
   it('firstRiichi subject와 declare_suit의 기존 계약(유효성/RNG 보존)이 유지된다', () => {
-    const painterPlan = getEffectiveSeatPlan(
-      createInitialSeatAbility('painter'),
+    const kasumiPlan = getEffectiveSeatPlan(
+      createInitialSeatAbility('c48_kasumi'),
       getDefaultCatalog()
     );
     const ab = applyDeclareSuitWithPlan({
-      plan: painterPlan,
-      seatAbility: createInitialSeatAbility('painter'),
+      plan: kasumiPlan,
+      seatAbility: createInitialSeatAbility('c48_kasumi'),
       suit: 'm',
     });
     expect(ab.declaredSuit).toBe('m');

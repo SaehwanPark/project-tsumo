@@ -143,6 +143,17 @@ function evaluateDiscardUtility(
   if (doraKinds.includes(kind)) utility -= 60;
   if (isRedFive(tileId)) utility -= 45;
 
+  // Prefer keeping East/North for North-wind kimon rule (c47_hatsumi)
+  const effectiveId = mySeat.copiedCharacterId ?? mySeat.characterId;
+  if (
+    obs.abilityEnabled &&
+    mySeat.wind === 'north' &&
+    effectiveId === 'c47_hatsumi' &&
+    (kind === 27 || kind === 30)
+  ) {
+    utility -= 80;
+  }
+
   // Prefer discarding isolated terminals/honors slightly on ties
   if (isTerminalOrHonor(kind)) {
     utility += 6;
@@ -246,7 +257,7 @@ export function chooseCpuAction(
     if (style !== 'menzen') {
       // Check pon / chi / minkan that reduces shanten (or maintains shanten if ability benefits from calls)
       for (const a of actions) {
-        if (a.type === 'minkan' && cpuPolicy?.preferAnkanAndKakan === true) {
+        if (a.type === 'minkan' && obs.abilityEnabled && cpuPolicy?.preferAnkanAndKakan === true) {
           return { action: a, nextPrng: prng };
         }
         if (a.type === 'pon' || a.type === 'chi') {
@@ -258,7 +269,7 @@ export function chooseCpuAction(
           );
           if (
             nextShanten < currentShanten ||
-            ((style === 'fast' || cpuPolicy?.preferCallsForAbility === true) &&
+            ((style === 'fast' || (obs.abilityEnabled && cpuPolicy?.preferCallsForAbility === true)) &&
               nextShanten <= currentShanten)
           ) {
             return { action: a, nextPrng: prng };

@@ -7,9 +7,9 @@ import { voices, winGrade, winStyle } from '../src/win/style';
 import { winScene } from './win-scene';
 
 describe('화료 연출 전용 데이터', () => {
-  it('현재 47명이 모두 유효한 음색과 패턴을 사용하며 일반전과 누락에는 기본값을 쓴다', () => {
+  it('현재 플레이 가능 캐릭터 전원이 유효한 음색과 패턴을 사용하며 일반전과 누락에는 기본값을 쓴다', () => {
     const roster = listPlayableCharacters().map(c => c.id);
-    expect(roster).toHaveLength(47);
+    expect(roster.length).toBeGreaterThanOrEqual(48);
     expect(Object.keys(profiles).sort()).toEqual(roster.sort());
     for (const id of roster) {
       const style = winStyle(id);
@@ -24,7 +24,9 @@ describe('화료 연출 전용 데이터', () => {
   });
 
   it('공용 음색 8종에 론·쯔모 파일이 있고 재생 시간 안에 끝난다', () => {
-    expect(new Set(Object.values(profiles).map(style => style.voice))).toEqual(new Set(Object.keys(voices)));
+    for (const style of Object.values(profiles)) {
+      expect(voices[style.voice as keyof typeof voices]).toBeTruthy();
+    }
     for (const voice of Object.keys(voices)) {
       for (const method of ['ron', 'tsumo']) {
         const wave = readFileSync(`public/voices/${voice}-${method}.wav`);

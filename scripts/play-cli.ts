@@ -32,7 +32,7 @@ async function main(): Promise<void> {
     seed: 20261214,
     mode: 'east',
     abilityEnabled: true,
-    characters: ['collector', 'painter', 'twins', 'sentinel'],
+    characters: ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'],
   });
   let cpuPrng = createPrng(20261214);
 

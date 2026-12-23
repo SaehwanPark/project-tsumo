@@ -45,7 +45,8 @@ import {
 import { LeaguePanel } from './league/LeaguePanel';
 import { useLeague } from './league/useLeague';
 import { CharacterPicker } from './components/CharacterPicker';
-import { gameMode, modes, originals, selectCharacter, type GameMode, type Lineup } from './components/rosters';
+import { gameMode, modes, schools, selectCharacter, type GameMode, type Lineup } from './components/rosters';
+import { roster as leagueRoster } from './league/league';
 
 function playActionSound(action: PlayerAction, enabled: boolean) {
   switch (action.type) {
@@ -125,10 +126,9 @@ function buildPreviewMeld(obs: SeatObservation, act: PlayerAction): Meld | null 
 export function App(): ReactElement {
   const [mode, setMode] = useState<MatchMode>('east');
   const [variant, setVariant] = useState<GameMode>('normal');
-  const [originalTeam, setOriginalTeam] = useState<Lineup>(originals);
   const [sakiTeam, setSakiTeam] = useState<Lineup>(['c01_saki', 'c19_yuu', 'c24_toki', 'c03_yuki']);
   const abilityEnabled = variant !== 'normal';
-  const characters = variant === 'saki' ? sakiTeam : originalTeam;
+  const characters = sakiTeam;
   const [matchState, setMatchState] = useState<MatchState | null>(null);
   const [relayState, setRelayState] = useState<TeamRelayState | null>(null);
   const [cpuPrng, setCpuPrng] = useState<PrngState>(() => createPrng(12345));
@@ -240,16 +240,16 @@ export function App(): ReactElement {
     if (replayed.ok) {
       setMode(savedRecord.config.mode);
       const team = savedRecord.config.characters;
-      const restored = gameMode(savedRecord.config.abilityEnabled === true, team?.[0] ?? 'none');
+      const restored = gameMode(savedRecord.config.abilityEnabled === true);
       setVariant(restored);
-      // 이전 혼합 편성은 그대로 재생하되 다음 대국에는 같은 모드의 선수만 남긴다.
+      // 이전 혼합 편성은 그대로 재생하되 다음 대국에는 현재 명단의 선수만 남긴다.
       if (team && restored !== 'normal') {
-        const update = restored === 'saki' ? setSakiTeam : setOriginalTeam;
-        update(previous => {
+        const playable = new Set(schools.flatMap(group => group.ids));
+        setSakiTeam(previous => {
           let next = previous;
           for (const seat of [3, 2, 1, 0] as const) {
             const id = team[seat];
-            if (id !== 'none' && gameMode(true, id) === restored) next = selectCharacter(next, seat, id);
+            if (id !== 'none' && playable.has(id)) next = selectCharacter(next, seat, id);
           }
           return next;
         });
@@ -541,7 +541,7 @@ export function App(): ReactElement {
           <div className="option-group">
             <span className="option-label">대전 방식</span>
             <div className="mode-buttons">
-              {(['normal', 'original', 'saki'] as const).map(key => (
+              {(['normal', 'saki'] as const).map(key => (
                 <button key={key} type="button" aria-pressed={variant === key}
                   className={variant === key ? 'btn btn-primary' : 'btn'}
                   onClick={() => setVariant(key)}>
@@ -552,8 +552,7 @@ export function App(): ReactElement {
           </div>
 
           {abilityEnabled && (
-            <CharacterPicker saki={variant === 'saki'} lineup={characters}
-              onChange={variant === 'saki' ? setSakiTeam : setOriginalTeam} />
+            <CharacterPicker lineup={characters} onChange={setSakiTeam} />
           )}
 
           <div className="option-group">
@@ -586,7 +585,7 @@ export function App(): ReactElement {
             </button>
             {!rank.league && !rank.error && (
               <section className="league picker">
-                <h2>장기 랭크 · 47명</h2>
+                <h2>장기 랭크 · {leagueRoster.length}명</h2>
                 <p>한 캐릭터와 대국 길이를 고정해 리그에 참가합니다. 매 회차 상대를 추첨하고 CPU끼리 치른 경기까지 자동 저장합니다.</p>
                 {abilityEnabled ? <button className="btn btn-primary" onClick={startRanked}>
                   {getCharacterMeta(characters[0]).name} · 랭크 시작

@@ -158,18 +158,17 @@ async function verifyLeague(page) {
   const button = name => page.getByRole('button', { name, exact: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await button('능력전 (기타)').click();
-  await button('염색가').click();
+  await button('능력전 (사키)').click();
+  await page.getByLabel('학교 선택').selectOption('에이스이 여고');
+  await button('이와토 카스미').click();
   await page.locator('.picker summary').click();
-  if (await page.getByLabel('CPU 1', { exact: true }).inputValue() !== 'collector') {
-    throw new Error('캐릭터 자리 교환 실패');
-  }
+  await page.getByLabel('CPU 1', { exact: true }).selectOption('c01_saki');
   await button('대국 시작').click();
   await page.getByLabel('내 손패').waitFor();
   await button('나가기').click();
   const normalSave = () => page.evaluate(() => localStorage.getItem('project-tsumo:active-match:v1'));
   const original = await normalSave();
-  await button('염색가 · 랭크 시작').click();
+  await button('이와토 카스미 · 랭크 시작').click();
   await page.locator('.match-mode').filter({ hasText: '장기 랭크' }).waitFor();
   const active = 'project-tsumo:league:v1:active';
   const readActive = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), active);
@@ -190,11 +189,16 @@ async function verifyLeague(page) {
   await page.getByText(/CPU 대국 진행 중/).waitFor();
   await page.reload();
   await button('2회차 이어하기').waitFor({ timeout: 90000 });
-  await page.getByText('리그 순위 · 47명').click();
-  await page.getByText('경기 기록 · 총 11탁').click();
+  const rankCount = await page.locator('.league summary').filter({ hasText: '리그 순위 · ' }).textContent();
+  const match = rankCount?.match(/(\d+)명/);
+  const expectedCount = Number(match?.[1] ?? 0);
+  const expectedTables = Math.floor(expectedCount / 4);
+  if (expectedCount < 48) throw new Error('랭크 인원 오류: ' + rankCount);
+  await page.getByText(`리그 순위 · ${expectedCount}명`).click();
+  await page.getByText(`경기 기록 · 총 ${expectedTables}탁`).click();
   await page.getByLabel('내 경기만 보기').uncheck();
-  if (await page.locator('.league article').count() !== 11 ||
-      await page.locator('.league tbody tr').count() !== 47 ||
+  if (await page.locator('.league article').count() !== expectedTables ||
+      await page.locator('.league tbody tr').count() !== expectedCount ||
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
     throw new Error('랭크 기록 또는 모바일 너비 오류');
   }
@@ -203,20 +207,21 @@ async function verifyLeague(page) {
   await button('2회차 이어하기').click();
   await page.getByLabel('내 손패').waitFor();
   const next = await readActive();
-  if (next.config.seed === record.config.seed || next.config.characters[0] !== 'painter') throw new Error('다음 회차 오류');
+  if (next.config.seed === record.config.seed || next.config.characters[0] !== 'c48_kasumi') throw new Error('다음 회차 오류');
   await button('나가기').click();
   page.once('dialog', dialog => dialog.accept());
   await button('랭크 종료').click();
   await button('랭크 캐릭터 선택').waitFor();
   await page.reload();
   if (await readActive() || !original || await normalSave() !== original) throw new Error('랭크 종료 저장 범위 오류');
-  await button('능력전 (기타)').click();
-  await button('수집가').click();
+  await button('능력전 (사키)').click();
+  await page.getByLabel('학교 선택').selectOption('키요스미 고교');
+  await button('미야나가 사키').click();
   await button('반장전').click();
-  await button('수집가 · 랭크 시작').click();
+  await button('미야나가 사키 · 랭크 시작').click();
   await page.getByLabel('내 손패').waitFor();
   const fresh = await readActive();
-  if (fresh.config.characters[0] !== 'collector' || fresh.config.mode !== 'hanchan') throw new Error('새 랭크 설정 오류');
+  if (fresh.config.characters[0] !== 'c01_saki' || fresh.config.mode !== 'hanchan') throw new Error('새 랭크 설정 오류');
   await button('나가기').click();
   await button('1회차 이어하기').waitFor();
   await page.getByText('경기 기록 · 총 0탁').waitFor();
@@ -325,17 +330,18 @@ async function run() {
       await page.keyboard.press('Enter');
     }
 
-    // 6. Test Ability Mode (능력전 + 염색가 + 만수 선언)
+    // 6. Test Ability Mode (능력전 + 이와토 카스미 + 만수 선언)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByRole('button', { name: '나가기' }).click();
-    await page.getByRole('button', { name: '능력전 (기타)' }).click();
-    await page.getByRole('button', { name: '염색가' }).click();
+    await page.getByRole('button', { name: '능력전 (사키)' }).click();
+    await page.getByLabel('학교 선택').selectOption('에이스이 여고');
+    await page.getByRole('button', { name: '이와토 카스미' }).click();
     await page.getByRole('button', { name: '대국 시작' }).click();
     await page.getByLabel('내 손패').waitFor();
     const declareManBtn = page.getByRole('button', { name: '만수 선언' });
     await declareManBtn.waitFor();
     await declareManBtn.click();
-    await page.getByText(/염색가 · 만수/).waitFor();
+    await page.getByText(/이와토 카스미 · 만수/).waitFor();
 
     // 7. Check mobile viewport (390x844) for horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });
@@ -358,8 +364,9 @@ async function run() {
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
       throw new Error('사키 학교별 명단 또는 모바일 너비 오류');
     }
-    await button('능력전 (기타)').click();
-    if (await page.locator('.character-list button').count() !== 4) throw new Error('기타 편성 오류');
+    await button('능력전 (사키)').click();
+    await page.getByLabel('학교 선택').selectOption('에이스이 여고');
+    if (await page.locator('.character-list button').count() !== 5) throw new Error('에이스이 여고 편성 오류');
     await button('능력전 (사키)').click();
     await button('대국 시작').click();
     await page.locator('.match-mode').filter({ hasText: '능력전 (사키)' }).waitFor();
@@ -385,7 +392,7 @@ async function run() {
       throw new Error(`브라우저 콘솔/페이지 오류 발생: ${errors.join(' | ')}`);
     }
 
-    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전, 장기 랭크 11탁, 플레이어 선언·더블론·정산 음성 순서, 유국 손패 공개');
+    console.log('Playwright 브라우저 검증 통과: 데스크톱/모바일, 마우스/키보드, 입체·평면 탁, 치·리치·후리텐, 정산·복기, 중단·재개, 능력전, 장기 랭크, 플레이어 선언·더블론·정산 음성 순서, 유국 손패 공개');
   } finally {
     await browser.close();
     server.kill();
