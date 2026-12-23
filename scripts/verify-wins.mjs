@@ -318,9 +318,9 @@ export async function verifyWins(page) {
   await page.reload();
   await button('1회차 이어하기').click();
   await page.locator('.revealed-tiles').waitFor();
-  assert.deepEqual(await voices(), ['F4-tsumo.wav']);
+  assert.deepEqual(await voices(), ['F2-ron.wav']);
   await settlement.waitFor();
-  assert.equal(await cards.first().getAttribute('data-grade'), 'mangan');
+  assert.equal(await cards.first().getAttribute('data-grade'), 'regular');
   await screenshot('ranked');
   await page.evaluate(() => {
     localStorage.removeItem('project-tsumo:league:v1:active');

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.19.2",
+  "catalogVersion": "0.20.0",
   "waitPatternSets": {
     "arata-pinzu-7": [
       {
@@ -1618,6 +1618,143 @@
           }
         }
       ]
+    },
+    {
+      "id": "c54_satoha",
+      "refId": "C54",
+      "name": "츠지카이토 사토하",
+      "summary": "고유 패 보정 없이 정통 실력으로 승부합니다. (무능력)",
+      "playableInSelector": true,
+      "defaultProfileId": "c54_satoha-default",
+      "profiles": [
+        {
+          "profileId": "c54_satoha-default",
+          "name": "기본",
+          "source": "saki-national-rinkai",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c55_huiyu",
+      "refId": "C55",
+      "name": "하오 훼이위",
+      "summary": "고유 패 보정 없이 이론과 기본기로 승부합니다. (무능력)",
+      "playableInSelector": true,
+      "defaultProfileId": "c55_huiyu-default",
+      "profiles": [
+        {
+          "profileId": "c55_huiyu-default",
+          "name": "기본",
+          "source": "saki-national-rinkai",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c56_myeonghwa",
+      "refId": "C56",
+      "name": "최명화",
+      "summary": "풍신: 자풍패를 상시 우대하고, 남장 진입 시 장풍패(남)를 추가로 우대합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c56_myeonghwa-default",
+      "profiles": [
+        {
+          "profileId": "c56_myeonghwa-default",
+          "name": "기본",
+          "source": "saki-national-rinkai",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e12-myeonghwa-wind"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c57_megan",
+      "refId": "C57",
+      "name": "메건 다빈",
+      "summary": "결투(듀얼): 국당 1회 타가의 추격 리치 성립 시, 자신이 텐파이면 해당 상대의 다음 3회 일반 쯔모에 내 화료패를 유도합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c57_megan-default",
+      "profiles": [
+        {
+          "profileId": "c57_megan-default",
+          "name": "기본",
+          "source": "saki-national-rinkai",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e12-megan-duel"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c58_nelly",
+      "refId": "C58",
+      "name": "네리 비르살라제",
+      "summary": "운의 파도타기: 국마다 파도 상태(호조/보통/저조)가 공개됩니다. 호조 시 유효패를 우대하고 저조 시 위험패를 감지합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c58_nelly-default",
+      "profiles": [
+        {
+          "profileId": "c58_nelly-default",
+          "name": "기본",
+          "source": "saki-national-rinkai",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e12-nelly-wave"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "avoidDangerWhenObserved": true
+          }
+        }
+      ]
     }
   ],
   "recipes": [
@@ -3136,8 +3273,8 @@
             "selector": {
               "kind": "effectiveDraw"
             },
-            "probability": 0.75,
-            "extraCandidates": 2
+            "probability": 0.55,
+            "extraCandidates": 1
           }
         },
         {
@@ -3157,7 +3294,7 @@
           "phase": "beforeOpeningDeal",
           "effect": {
             "kind": "openingHandQuality",
-            "candidateHands": 3
+            "candidateHands": 2
           }
         },
         {
@@ -3177,8 +3314,8 @@
             "selector": {
               "kind": "effectiveDraw"
             },
-            "probability": 0.75,
-            "extraCandidates": 2
+            "probability": 0.45,
+            "extraCandidates": 1
           }
         }
       ]
@@ -3249,6 +3386,103 @@
             "probability": 0.65,
             "extraCandidates": 3
           }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e12-myeonghwa-wind",
+      "rules": [
+        {
+          "ruleId": "myeonghwa-wind-draw",
+          "phase": "beforeNormalDraw",
+          "when": [],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "windTiles",
+              "includeRoundWindSouth": true
+            },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e12-megan-duel",
+      "rules": [
+        {
+          "ruleId": "megan-duel-trigger",
+          "phase": "eventTrigger",
+          "event": "onOpponentChasingRiichiConfirmed",
+          "action": "setDuelTarget",
+          "value": 3
+        },
+        {
+          "ruleId": "megan-duel-draw",
+          "phase": "beforeNormalDraw",
+          "subject": "duelTarget",
+          "when": [
+            {
+              "kind": "duelActive"
+            },
+            {
+              "kind": "ownerTenpai"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "ownerWinningWaits"
+            },
+            "probability": 0.7,
+            "extraCandidates": 4,
+            "consumeState": "duelDraws"
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e12-nelly-wave",
+      "rules": [
+        {
+          "ruleId": "nelly-roll-wave",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "rollRoundWave"
+          }
+        },
+        {
+          "ruleId": "nelly-wave-high",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "roundWaveIs",
+              "state": "high"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "effectiveDraw"
+            },
+            "probability": 0.8,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "nelly-wave-low-danger",
+          "phase": "observation",
+          "when": [
+            {
+              "kind": "roundWaveIs",
+              "state": "low"
+            }
+          ],
+          "grant": "dangerTileKinds"
         }
       ]
     }

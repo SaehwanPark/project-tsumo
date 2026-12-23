@@ -121,7 +121,7 @@ describe('E9 43명 전체 통합 검증과 PvC 플레이 평가', () => {
     for (const removed of ['collector', 'painter', 'twins', 'sentinel']) {
       expect(catalog.byCharacterId.has(removed)).toBe(false);
     }
-    expect(catalog.byCharacterId.size).toBe(54);
+    expect(catalog.byCharacterId.size).toBe(59);
   });
 
   it('전체 플레이 가능 캐릭터가 모두 실제 대국을 완주하고 136장·100,000점·결정론적 재현을 지킨다', () => {
@@ -129,7 +129,7 @@ describe('E9 43명 전체 통합 검증과 PvC 플레이 평가', () => {
     const playableIds = [...catalog.byCharacterId.keys()].filter(
       (id) => id !== 'none',
     );
-    expect(playableIds.length).toBe(53);
+    expect(playableIds.length).toBe(58);
 
     for (let groupIdx = 0; groupIdx < playableIds.length; groupIdx += 4) {
       const slice = playableIds.slice(groupIdx, groupIdx + 4);

@@ -154,6 +154,15 @@ function evaluateDiscardUtility(
     utility -= 80;
   }
 
+  // Myeonghwa (c56_myeonghwa): retain own seat wind (and south in south round)
+  if (obs.abilityEnabled && effectiveId === 'c56_myeonghwa') {
+    const seatWindKind =
+      mySeat.wind === 'east' ? 27 : mySeat.wind === 'south' ? 28 : mySeat.wind === 'west' ? 29 : 30;
+    if (kind === seatWindKind || (obs.roundWind === 'south' && kind === 28)) {
+      utility -= 75;
+    }
+  }
+
   // Toyone (c53_toyone): prefer chasing riichi to trigger senbu against first riichi opponent
   if (
     obs.abilityEnabled &&

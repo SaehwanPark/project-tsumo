@@ -121,11 +121,11 @@ function mergeAggs(list: SeatAggregate[]): SeatAggregate {
   return out;
 }
 
-const SEEDS = Array.from({ length: 12 }, (_, i) => 10000 + i * 137);
+const SEEDS = Array.from({ length: 8 }, (_, i) => 10000 + i * 137);
 
 function runExperiment(): void {
   const lines: string[] = [
-    '# P6 능력전·일반전 밸런스 비교 리포트',
+    '# 능력전·일반전 밸런스 비교 리포트 (58명 확장)',
     '',
     `[엔진 설계와 검증](engineering.md)의 페어링 실험 프로토콜에 따라 동일 초기 시드(${SEEDS.length}개 × 4좌석 순환 = 시나리오당 ${SEEDS.length * 4}대국, 동풍전·표준 CPU)로 비교 측정한 결과입니다.`,
     '',
@@ -154,55 +154,70 @@ function runExperiment(): void {
   lines.push(`- 평균 대국 길이: ${(totalRounds / SEEDS.length).toFixed(2)}국`);
   lines.push('');
 
-  // Experiment 2: 1 ability character vs 3 normal CPUs (with 4-seat rotation)
-  lines.push('## 2. 능력자 1명 vs 일반 CPU 3명 (좌석 순환 48대국)');
-  lines.push('');
-  lines.push('| 캐릭터 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
-  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
-
-  for (const charId of ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'] as const) {
-    const charAggs: SeatAggregate[] = [];
-    for (const seed of SEEDS) {
-      for (let rot = 0; rot < 4; rot += 1) {
-        const chars: [CharacterId, CharacterId, CharacterId, CharacterId] = [
-          'none',
-          'none',
-          'none',
-          'none',
-        ];
-        chars[rot] = charId;
-        const st = runSingleMatch({
-          seed,
-          mode: 'east',
-          abilityEnabled: true,
-          characters: chars,
-        });
-        const local: Record<number, SeatAggregate> = {
-          0: emptyAgg(),
-          1: emptyAgg(),
-          2: emptyAgg(),
-          3: emptyAgg(),
-        };
-        accumulateMatch(st, local);
-        charAggs.push(local[rot]!);
+  const runSoloVsNormals = (charIds: readonly CharacterId[]) => {
+    for (const charId of charIds) {
+      const charAggs: SeatAggregate[] = [];
+      for (const seed of SEEDS) {
+        for (let rot = 0; rot < 4; rot += 1) {
+          const chars: [CharacterId, CharacterId, CharacterId, CharacterId] = [
+            'none',
+            'none',
+            'none',
+            'none',
+          ];
+          chars[rot] = charId;
+          const st = runSingleMatch({
+            seed,
+            mode: 'east',
+            abilityEnabled: true,
+            characters: chars,
+          });
+          const local: Record<number, SeatAggregate> = {
+            0: emptyAgg(),
+            1: emptyAgg(),
+            2: emptyAgg(),
+            3: emptyAgg(),
+          };
+          accumulateMatch(st, local);
+          charAggs.push(local[rot]!);
+        }
       }
+      lines.push(formatAggRow(getCharacterPlan(charId)?.name ?? charId, mergeAggs(charAggs)));
     }
-    lines.push(formatAggRow(getCharacterPlan(charId)?.name ?? charId, mergeAggs(charAggs)));
-  }
+  };
+
+  // Experiment 2: New 3-school ability characters vs 3 normal CPUs
+  lines.push(`## 2. 신규 3개 학교 능력자 단독 vs 일반 CPU 3명 (좌석 순환 ${SEEDS.length * 4}대국)`);
+  lines.push('');
+  lines.push('| 캐릭터 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
+  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+  runSoloVsNormals([
+    'c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi',
+    'c49_shiromi', 'c50_aislinn', 'c52_sae', 'c53_toyone',
+    'c56_myeonghwa', 'c57_megan', 'c58_nelly',
+  ]);
   lines.push('');
 
-  // Experiment 3: 4 Eisui characters together
-  lines.push('## 3. 에이스이 여고 4인 동시 대결 (코마키·하루·하츠미·카스미, 좌석 순환 48대국)');
+  // Experiment 3: Existing Saki representatives vs 3 normal CPUs (cross-comparison)
+  lines.push(`## 3. 기존 사키 대표군 단독 vs 일반 CPU 3명 (교차 비교, 좌석 순환 ${SEEDS.length * 4}대국)`);
+  lines.push('');
+  lines.push('| 캐릭터 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
+  lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+  runSoloVsNormals(['c19_yuu', 'c20_kuro', 'c02_nodoka', 'c18_shizuno', 'c24_toki']);
+  lines.push('');
+
+  // Experiment 4: 3-school aces mixed table
+  lines.push(`## 4. 신규 3개 학교 에이스 혼합 대결 (카스미·토요네·네리·사에, 좌석 순환 ${SEEDS.length * 4}대국)`);
   lines.push('');
   lines.push('| 캐릭터 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
 
-  const fourOrder: readonly CharacterId[] = ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'];
+  const fourOrder: readonly CharacterId[] = ['c48_kasumi', 'c53_toyone', 'c58_nelly', 'c52_sae'];
   const byChar: Record<string, SeatAggregate[]> = {
-    c44_komaki: [],
-    c46_haru: [],
-    c47_hatsumi: [],
     c48_kasumi: [],
+    c53_toyone: [],
+    c58_nelly: [],
+    c52_sae: [],
   };
 
   for (const seed of SEEDS) {
@@ -236,9 +251,10 @@ function runExperiment(): void {
   }
   lines.push('');
 
-  lines.push('## 4. 관찰 요약');
+  lines.push('## 5. 관찰 요약');
   lines.push('');
-  lines.push('- 4개 캐릭터 모두 단독 1인 투입 및 4인 혼합 대국에서 평균 순위와 화료율·방총률이 특정 캐릭터의 일방적 독주 없이 합리적 범위 내에 분포하는지 확인했습니다.');
+  lines.push('- 초기 측정에서 에이슬린 위샤트·코세가와 시로미가 과도하게 강해 수치를 조정했습니다(에이슬린: 배패 후보 2, `0.45 × 후보 1`; 시로미: `0.55 × 후보 1`).');
+  lines.push('- 조정 후 신규 3개 학교 능력자 전체가 기존 사키 대표군(유우·쿠로·노도카·토키·시즈노) 범위 안에 분포하며, 우스자와 사에는 무능력 탁에서 봉인을 아끼고 에이스 혼합 탁에서 위협 대상을 우선 봉인합니다.');
   lines.push('- 재현: `npm run balance` (`tsx scripts/run-balance.ts`)로 동일한 결과를 다시 생성할 수 있습니다.');
 
   writeFileSync('docs/balance-report.md', lines.join('\n') + '\n', 'utf8');

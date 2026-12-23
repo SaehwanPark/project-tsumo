@@ -51,5 +51,10 @@
   "c50_aislinn": { "voice": "F2", "preferred": "outward" },
   "c51_kurumi": { "voice": "F4", "preferred": "together" },
   "c52_sae": { "voice": "F5", "preferred": "sweep" },
-  "c53_toyone": { "voice": "F3", "preferred": "outward" }
+  "c53_toyone": { "voice": "F3", "preferred": "outward" },
+  "c54_satoha": { "voice": "F5", "preferred": "sweep" },
+  "c55_huiyu": { "voice": "F2", "preferred": "together" },
+  "c56_myeonghwa": { "voice": "F4", "preferred": "outward" },
+  "c57_megan": { "voice": "F1", "preferred": "sweep" },
+  "c58_nelly": { "voice": "F3", "preferred": "together" }
 }
