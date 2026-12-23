@@ -27,8 +27,9 @@ describe('E0 능력 레시피 스키마·카탈로그·동일성 계약', () => 
     expect(catalog.characterList.length).toBeGreaterThanOrEqual(5);
     const playableIds = listPlayableCharacters(catalog).map((c) => c.id);
     expect(playableIds).toEqual(
-      expect.arrayContaining(['collector', 'painter', 'twins', 'sentinel'])
+      expect.arrayContaining(['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'])
     );
+    expect(playableIds).not.toContain('collector');
 
     const schemaPath = resolve(process.cwd(), 'schemas/ability-catalog.schema.json');
     const diskSchema = JSON.parse(readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
@@ -91,18 +92,18 @@ describe('E0 능력 레시피 스키마·카탈로그·동일성 계약', () => 
     const semanticBroken: AbilityCatalog = {
       ...base,
       characters: [
-        ...base.characters.filter((c) => c.id !== 'collector'),
+        ...base.characters.filter((c) => c.id !== 'c48_kasumi'),
         {
-          ...base.characters.find((c) => c.id === 'collector')!,
+          ...base.characters.find((c) => c.id === 'c48_kasumi')!,
           profiles: [
             {
-              profileId: 'collector-default',
+              profileId: 'c48_kasumi-default',
               name: '기본',
               source: 'test',
               modes: ['east'],
               recipeIds: ['missing-recipe'],
               cpuPolicy: {
-                preferredStyle: 'menzen',
+                preferredStyle: 'balanced',
                 declaredSuitStyle: null,
                 suitDeclarationMinCount: 0,
                 suitDeclarationDiscardFallback: 0,
@@ -174,10 +175,10 @@ describe('E0 능력 레시피 스키마·카탈로그·동일성 계약', () => 
     expect(multiCandidateRes.nextPrng.state).not.toBe(expectedAfterOneRoll.state);
   });
 
-  it('염색가는 비적중 쯔모에서도 횟수를 소비하고, 새 국에서는 초기화된다', () => {
-    const plan = requireCharacterPlan('painter');
+  it('절일문(카스미)은 비적중 쯔모에서도 횟수를 소비하고, 새 국에서는 초기화된다', () => {
+    const plan = requireCharacterPlan('c48_kasumi');
     const initialAbility = {
-      ...createInitialSeatAbility('painter'),
+      ...createInitialSeatAbility('c48_kasumi'),
       declaredSuit: 'm' as const,
       remainingCharges: 7,
       declaredThisRound: true,
@@ -212,14 +213,14 @@ describe('E0 능력 레시피 스키마·카탈로그·동일성 계약', () => 
       seed: 777,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['collector', 'painter', 'twins', 'sentinel'],
+      characters: ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'],
     });
     const legacyRaw = {
       config: {
         seed: 777,
         mode: 'east',
         abilityEnabled: true,
-        characters: ['collector', 'painter', 'twins', 'sentinel'],
+        characters: ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'],
       },
       actionLog: [],
       cpuPrng: { state: 12345 },
@@ -264,7 +265,7 @@ describe('E0 능력 레시피 스키마·카탈로그·동일성 계약', () => 
       seed: 888,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['painter', 'none', 'none', 'none'],
+      characters: ['c48_kasumi', 'none', 'none', 'none'],
     });
     const obs0 = session.getObservation(0);
     expect('wall' in obs0).toBe(false);

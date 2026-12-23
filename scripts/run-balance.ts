@@ -160,7 +160,7 @@ function runExperiment(): void {
   lines.push('| 캐릭터 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
 
-  for (const charId of ['collector', 'painter', 'twins', 'sentinel'] as const) {
+  for (const charId of ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'] as const) {
     const charAggs: SeatAggregate[] = [];
     for (const seed of SEEDS) {
       for (let rot = 0; rot < 4; rot += 1) {
@@ -191,18 +191,18 @@ function runExperiment(): void {
   }
   lines.push('');
 
-  // Experiment 3: 4 different characters together
-  lines.push('## 3. 네 캐릭터 동시 대결 (수집가·염색가·쌍둥이·파수꾼, 좌석 순환 48대국)');
+  // Experiment 3: 4 Eisui characters together
+  lines.push('## 3. 에이스이 여고 4인 동시 대결 (코마키·하루·하츠미·카스미, 좌석 순환 48대국)');
   lines.push('');
   lines.push('| 캐릭터 | 대국 수 | 평균 순위 | 1위율 | 4위율 | 평균 포인트 | 화료율 | 평균 화료점 | 방총률 | 교환율 (0회 대국%) |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
 
-  const fourOrder: readonly CharacterId[] = ['collector', 'painter', 'twins', 'sentinel'];
+  const fourOrder: readonly CharacterId[] = ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'];
   const byChar: Record<string, SeatAggregate[]> = {
-    collector: [],
-    painter: [],
-    twins: [],
-    sentinel: [],
+    c44_komaki: [],
+    c46_haru: [],
+    c47_hatsumi: [],
+    c48_kasumi: [],
   };
 
   for (const seed of SEEDS) {

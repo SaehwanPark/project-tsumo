@@ -1,15 +1,65 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "0.19.0",
+  "catalogVersion": "0.19.1",
   "waitPatternSets": {
     "arata-pinzu-7": [
-      { "name": "그리크차치", "kinds": [12, 14, 15, 17] },
-      { "name": "빅포", "kinds": [12, 14, 15] },
-      { "name": "워시아웃", "kinds": [9, 10, 12, 15] },
-      { "name": "바켓", "kinds": [10, 12, 13, 15, 16] },
-      { "name": "더블우드", "kinds": [10, 16] },
-      { "name": "타임스토어", "kinds": [13, 15] },
-      { "name": "신시내티", "kinds": [15, 17] }
+      {
+        "name": "그리크차치",
+        "kinds": [
+          12,
+          14,
+          15,
+          17
+        ]
+      },
+      {
+        "name": "빅포",
+        "kinds": [
+          12,
+          14,
+          15
+        ]
+      },
+      {
+        "name": "워시아웃",
+        "kinds": [
+          9,
+          10,
+          12,
+          15
+        ]
+      },
+      {
+        "name": "바켓",
+        "kinds": [
+          10,
+          12,
+          13,
+          15,
+          16
+        ]
+      },
+      {
+        "name": "더블우드",
+        "kinds": [
+          10,
+          16
+        ]
+      },
+      {
+        "name": "타임스토어",
+        "kinds": [
+          13,
+          15
+        ]
+      },
+      {
+        "name": "신시내티",
+        "kinds": [
+          15,
+          17
+        ]
+      }
     ]
   },
   "characters": [
@@ -24,96 +74,11 @@
           "profileId": "none-default",
           "name": "기본",
           "source": "original-p5",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
-          "cpuPolicy": {
-            "preferredStyle": "balanced",
-            "declaredSuitStyle": null,
-            "suitDeclarationMinCount": 0,
-            "suitDeclarationDiscardFallback": 0
-          }
-        }
-      ]
-    },
-    {
-      "id": "collector",
-      "name": "수집가",
-      "summary": "멘젠일 때 최초 표도라 표시패가 가리키는 도라 종류를 우대합니다.",
-      "playableInSelector": true,
-      "defaultProfileId": "collector-default",
-      "profiles": [
-        {
-          "profileId": "collector-default",
-          "name": "기본",
-          "source": "original-p5",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["collector-first-dora"],
-          "cpuPolicy": {
-            "preferredStyle": "menzen",
-            "declaredSuitStyle": null,
-            "suitDeclarationMinCount": 0,
-            "suitDeclarationDiscardFallback": 0
-          }
-        }
-      ]
-    },
-    {
-      "id": "painter",
-      "name": "염색가",
-      "summary": "국당 1회, 첫 3번의 타패 전 한 색을 공개 선언해 7회 동안 그 색 수패를 우대합니다.",
-      "playableInSelector": true,
-      "defaultProfileId": "painter-default",
-      "profiles": [
-        {
-          "profileId": "painter-default",
-          "name": "기본",
-          "source": "original-p5",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["painter-suit-focus"],
-          "cpuPolicy": {
-            "preferredStyle": "balanced",
-            "declaredSuitStyle": "honitsu",
-            "suitDeclarationMinCount": 4,
-            "suitDeclarationDiscardFallback": 2
-          }
-        }
-      ]
-    },
-    {
-      "id": "twins",
-      "name": "쌍둥이",
-      "summary": "쯔모 직전 손안(부로 제외)에 정확히 1장 있는 종류를 우대합니다.",
-      "playableInSelector": true,
-      "defaultProfileId": "twins-default",
-      "profiles": [
-        {
-          "profileId": "twins-default",
-          "name": "기본",
-          "source": "original-p5",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["twins-singleton-draw"],
-          "cpuPolicy": {
-            "preferredStyle": "balanced",
-            "declaredSuitStyle": null,
-            "suitDeclarationMinCount": 0,
-            "suitDeclarationDiscardFallback": 0
-          }
-        }
-      ]
-    },
-    {
-      "id": "sentinel",
-      "name": "파수꾼",
-      "summary": "타가 리치가 성립하면 첫 리치자의 버림패와 같은 종류(현물)를 우대합니다.",
-      "playableInSelector": true,
-      "defaultProfileId": "sentinel-default",
-      "profiles": [
-        {
-          "profileId": "sentinel-default",
-          "name": "기본",
-          "source": "original-p5",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["sentinel-first-riichi-safe"],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -136,7 +101,10 @@
           "profileId": "c08-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -160,8 +128,13 @@
           "profileId": "c16-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e1-yasuko-allround"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e1-yasuko-allround"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -184,8 +157,13 @@
           "profileId": "c19-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e1-yuu-warm-tiles"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e1-yuu-warm-tiles"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -208,8 +186,13 @@
           "profileId": "c25-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e1-sera-effective-draw"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e1-sera-effective-draw"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -232,7 +215,10 @@
           "profileId": "c26-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -256,7 +242,10 @@
           "profileId": "c27-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -280,7 +269,10 @@
           "profileId": "c29-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -304,7 +296,10 @@
           "profileId": "c30-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -328,7 +323,10 @@
           "profileId": "c38-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -352,7 +350,10 @@
           "profileId": "c39-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -376,8 +377,13 @@
           "profileId": "c42-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e1-kyotaro-useless-draw"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e1-kyotaro-useless-draw"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -401,8 +407,13 @@
           "profileId": "c02-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-nodoka-awakening"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-nodoka-awakening"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -425,8 +436,13 @@
           "profileId": "c03-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-yuki-early-rush"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-yuki-early-rush"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -449,8 +465,13 @@
           "profileId": "c09-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-jun-call-disrupt"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-jun-call-disrupt"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -474,8 +495,13 @@
           "profileId": "c20-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-kuro-dora-taboo"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-kuro-dora-taboo"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -499,8 +525,13 @@
           "profileId": "c22-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-ako-call-and-rinshan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-ako-call-and-rinshan"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -524,8 +555,13 @@
           "profileId": "c34-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-sumire-leader-snipe"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-sumire-leader-snipe"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -548,8 +584,13 @@
           "profileId": "c36-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-seiko-three-melds"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-seiko-three-melds"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -573,8 +614,13 @@
           "profileId": "c40-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-yae-first-riichi"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-yae-first-riichi"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -597,8 +643,13 @@
           "profileId": "c43-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e2-kei-counterattack"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e2-kei-counterattack"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -621,8 +672,13 @@
           "profileId": "c04-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e3-hisa-thin-wall"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e3-hisa-thin-wall"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -645,8 +701,13 @@
           "profileId": "c05-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e3-mako-manzu-awakening"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e3-mako-manzu-awakening"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -671,8 +732,13 @@
           "profileId": "c06-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e3-touka-high-ippatsu"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e3-touka-high-ippatsu"
+          ],
           "cpuPolicy": {
             "preferredStyle": "menzen",
             "declaredSuitStyle": null,
@@ -695,8 +761,13 @@
           "profileId": "c10-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e3-mihoko-suit-sight"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e3-mihoko-suit-sight"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -719,8 +790,13 @@
           "profileId": "c12-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e3-miharu-danger-warn"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e3-miharu-danger-warn"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -744,8 +820,13 @@
           "profileId": "c14-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e3-momoko-stealth-block"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e3-momoko-stealth-block"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -768,8 +849,13 @@
           "profileId": "c11-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-kana-low-score-deal"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-kana-low-score-deal"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -792,8 +878,13 @@
           "profileId": "c13-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-yumi-ittsu-kokushi"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-yumi-ittsu-kokushi"
+          ],
           "cpuPolicy": {
             "preferredStyle": "menzen",
             "declaredSuitStyle": null,
@@ -816,8 +907,13 @@
           "profileId": "c15-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-kaori-yakuman-chance"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-kaori-yakuman-chance"
+          ],
           "cpuPolicy": {
             "preferredStyle": "menzen",
             "declaredSuitStyle": null,
@@ -840,8 +936,13 @@
           "profileId": "c21-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-arata-pinzu-patterns"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-arata-pinzu-patterns"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -864,8 +965,13 @@
           "profileId": "c23-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-ryuka-even-goal"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-ryuka-even-goal"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -888,8 +994,13 @@
           "profileId": "c33-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-teru-chain-and-danger"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-teru-chain-and-danger"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -913,8 +1024,13 @@
           "profileId": "c35-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-takami-seed-harvest"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-takami-seed-harvest"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -937,8 +1053,13 @@
           "profileId": "c41-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e4-harue-sanshoku"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e4-harue-sanshoku"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -961,8 +1082,13 @@
           "profileId": "c01-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e5-saki-kan-rinshan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e5-saki-kan-rinshan"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -986,8 +1112,13 @@
           "profileId": "c07-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e5-koromo-haitei-moon"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e5-koromo-haitei-moon"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1010,8 +1141,13 @@
           "profileId": "c24-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e5-toki-future-sight"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e5-toki-future-sight"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1035,8 +1171,13 @@
           "profileId": "c18-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e6-shizuno-field-control"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e6-shizuno-field-control"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1059,8 +1200,13 @@
           "profileId": "c28-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e6-kirame-survival-floor"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e6-kirame-survival-floor"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1084,8 +1230,13 @@
           "profileId": "c37-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e6-awai-dominance"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e6-awai-dominance"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1109,8 +1260,13 @@
           "profileId": "c31-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e7-mairu-relay-producer"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e7-mairu-relay-producer"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1134,8 +1290,13 @@
           "profileId": "c32-default",
           "name": "기본",
           "source": "achiga",
-          "modes": ["east", "hanchan"],
-          "recipeIds": ["e7-himeko-relay-consumer"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e7-himeko-relay-consumer"
+          ],
           "cpuPolicy": {
             "preferredStyle": "balanced",
             "declaredSuitStyle": null,
@@ -1165,7 +1326,10 @@
           "profileId": "c17-default",
           "name": "기본",
           "source": "saki-portable",
-          "modes": ["east", "hanchan"],
+          "modes": [
+            "east",
+            "hanchan"
+          ],
           "recipeIds": [],
           "cpuPolicy": {
             "preferredStyle": "balanced",
@@ -1175,87 +1339,149 @@
           }
         }
       ]
+    },
+    {
+      "id": "c44_komaki",
+      "refId": "C44",
+      "name": "진다이 코마키",
+      "summary": "구면 강신: 국마다 1~9단계의 상태가 공개되며, 상위 단계(6~7 약한 유효패, 8~9 배패+유효패/화료패)에서 강해집니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c44_komaki-default",
+      "profiles": [
+        {
+          "profileId": "c44_komaki-default",
+          "name": "기본",
+          "source": "saki-national-eisui",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e10-komaki-nine-tiers"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c45_tomoe",
+      "refId": "C45",
+      "name": "카리쥬쿠 토모에",
+      "summary": "고유 패 보정 없이 순수한 패산 순서대로 승부합니다. (무능력)",
+      "playableInSelector": true,
+      "defaultProfileId": "c45_tomoe-default",
+      "profiles": [
+        {
+          "profileId": "c45_tomoe-default",
+          "name": "기본",
+          "source": "saki-national-eisui",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c46_haru",
+      "refId": "C46",
+      "name": "타키미 하루",
+      "summary": "안수 흘리기: 타가가 텐파이 또는 리치 상태일 때 자기 유효패·화료패를 소폭 우대합니다.",
+      "sourceNote": "원작에서 명확한 패 조작 능력 묘사가 불분명해 흐름 끊기·안수 흘리기 성향을 약한 능력으로 프로젝트 적응했습니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c46_haru-default",
+      "profiles": [
+        {
+          "profileId": "c46_haru-default",
+          "name": "기본",
+          "source": "saki-national-eisui",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e10-haru-flow-shift"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c47_hatsumi",
+      "refId": "C47",
+      "name": "우스즈미 하츠미",
+      "summary": "귀문·이귀문: 북가일 때 동·북을 우대하고, 동·북 부로 2개를 세운 뒤에는 남·서를 강하게 우대합니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c47_hatsumi-default",
+      "profiles": [
+        {
+          "profileId": "c47_hatsumi-default",
+          "name": "기본",
+          "source": "saki-national-eisui",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e10-hatsumi-kimon"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": null,
+            "suitDeclarationMinCount": 0,
+            "suitDeclarationDiscardFallback": 0,
+            "preferCallsForAbility": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c48_kasumi",
+      "refId": "C48",
+      "name": "이와토 카스미",
+      "summary": "절일문 선언: 국당 1회 첫 3타패 전 한 색을 선언해 7회 동안 그 색+자패를 우대하고 타가의 선언색 쯔모를 제한적으로 회피시킵니다.",
+      "playableInSelector": true,
+      "defaultProfileId": "c48_kasumi-default",
+      "profiles": [
+        {
+          "profileId": "c48_kasumi-default",
+          "name": "기본",
+          "source": "saki-national-eisui",
+          "modes": [
+            "east",
+            "hanchan"
+          ],
+          "recipeIds": [
+            "e10-kasumi-zetsuichimon"
+          ],
+          "cpuPolicy": {
+            "preferredStyle": "balanced",
+            "declaredSuitStyle": "honitsu",
+            "suitDeclarationMinCount": 4,
+            "suitDeclarationDiscardFallback": 2
+          }
+        }
+      ]
     }
   ],
   "recipes": [
-    {
-      "schemaVersion": 1,
-      "recipeId": "collector-first-dora",
-      "rules": [
-        {
-          "ruleId": "collect-on-normal-draw",
-          "phase": "beforeNormalDraw",
-          "when": [{ "kind": "menzen" }],
-          "effect": {
-            "kind": "candidateSwap",
-            "selector": { "kind": "dora", "indicators": "first" },
-            "probability": 0.65,
-            "extraCandidates": 1
-          }
-        }
-      ]
-    },
-    {
-      "schemaVersion": 1,
-      "recipeId": "painter-suit-focus",
-      "rules": [
-        {
-          "ruleId": "declare-suit-early",
-          "phase": "declareAction",
-          "actionKind": "declare_suit",
-          "maxDiscardsExclusive": 3,
-          "charges": 7,
-          "oncePerRound": true,
-          "forbidInRiichi": true
-        },
-        {
-          "ruleId": "focus-declared-suit",
-          "phase": "beforeNormalDraw",
-          "when": [{ "kind": "declaredSuitActive" }],
-          "effect": {
-            "kind": "candidateSwap",
-            "selector": { "kind": "declaredSuit" },
-            "probability": 0.9,
-            "extraCandidates": 2,
-            "consumeCharge": true
-          }
-        }
-      ]
-    },
-    {
-      "schemaVersion": 1,
-      "recipeId": "twins-singleton-draw",
-      "rules": [
-        {
-          "ruleId": "pair-singletons",
-          "phase": "beforeNormalDraw",
-          "when": [],
-          "effect": {
-            "kind": "candidateSwap",
-            "selector": { "kind": "handExactCount", "count": 1 },
-            "probability": 0.8,
-            "extraCandidates": 2
-          }
-        }
-      ]
-    },
-    {
-      "schemaVersion": 1,
-      "recipeId": "sentinel-first-riichi-safe",
-      "rules": [
-        {
-          "ruleId": "draw-first-riichi-safe",
-          "phase": "beforeNormalDraw",
-          "when": [{ "kind": "firstRiichiExists" }],
-          "effect": {
-            "kind": "candidateSwap",
-            "selector": { "kind": "firstRiichiDiscards" },
-            "probability": 0.9,
-            "extraCandidates": 3
-          }
-        }
-      ]
-    },
     {
       "schemaVersion": 1,
       "recipeId": "e1-yasuko-allround",
@@ -1274,7 +1500,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.55,
             "extraCandidates": 1
           }
@@ -1293,8 +1521,17 @@
             "kind": "candidateSwap",
             "selector": {
               "kind": "tilePredicate",
-              "suits": ["m"],
-              "kinds": [18, 22, 23, 24, 26, 33],
+              "suits": [
+                "m"
+              ],
+              "kinds": [
+                18,
+                22,
+                23,
+                24,
+                26,
+                33
+              ],
               "includeRedFive": true
             },
             "probability": 0.75,
@@ -1313,7 +1550,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.65,
             "extraCandidates": 2
           }
@@ -1330,7 +1569,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "uselessDraw" },
+            "selector": {
+              "kind": "uselessDraw"
+            },
             "probability": 0.1,
             "extraCandidates": 2
           }
@@ -1357,10 +1598,16 @@
         {
           "ruleId": "nodoka-awakened-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "awakened" }],
+          "when": [
+            {
+              "kind": "awakened"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.8,
             "extraCandidates": 2
           }
@@ -1374,10 +1621,17 @@
         {
           "ruleId": "yuki-early-hands-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "earlyHands", "maxHandsExclusive": 3 }],
+          "when": [
+            {
+              "kind": "earlyHands",
+              "maxHandsExclusive": 3
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.75,
             "extraCandidates": 2
           }
@@ -1392,7 +1646,11 @@
           "ruleId": "jun-grant-self-on-call",
           "phase": "eventTrigger",
           "event": "onMeldConfirmed",
-          "meldKinds": ["chi", "pon", "daiminkan"],
+          "meldKinds": [
+            "chi",
+            "pon",
+            "daiminkan"
+          ],
           "action": "grantPostCallBoost",
           "value": 1
         },
@@ -1400,7 +1658,11 @@
           "ruleId": "jun-grant-disrupt-on-call",
           "phase": "eventTrigger",
           "event": "onMeldConfirmed",
-          "meldKinds": ["chi", "pon", "daiminkan"],
+          "meldKinds": [
+            "chi",
+            "pon",
+            "daiminkan"
+          ],
           "action": "grantDisruptOthers",
           "value": 3
         },
@@ -1408,10 +1670,16 @@
           "ruleId": "jun-self-post-call-draw",
           "phase": "beforeNormalDraw",
           "subject": "owner",
-          "when": [{ "kind": "postCallBoostActive" }],
+          "when": [
+            {
+              "kind": "postCallBoostActive"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.8,
             "extraCandidates": 2,
             "consumeState": "postCallBoost"
@@ -1421,10 +1689,16 @@
           "ruleId": "jun-disrupt-others-draw",
           "phase": "beforeNormalDraw",
           "subject": "others",
-          "when": [{ "kind": "disruptOthersActive" }],
+          "when": [
+            {
+              "kind": "disruptOthersActive"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "uselessDraw" },
+            "selector": {
+              "kind": "uselessDraw"
+            },
             "probability": 0.65,
             "extraCandidates": 2,
             "consumeState": "disruptOthers"
@@ -1445,10 +1719,16 @@
         {
           "ruleId": "kuro-collect-public-dora",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "tabooIntact" }],
+          "when": [
+            {
+              "kind": "tabooIntact"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "publicDoraAndRed" },
+            "selector": {
+              "kind": "publicDoraAndRed"
+            },
             "probability": 1,
             "extraCandidates": 20
           }
@@ -1471,7 +1751,12 @@
           "ruleId": "ako-grant-post-call",
           "phase": "eventTrigger",
           "event": "onMeldConfirmed",
-          "meldKinds": ["chi", "pon", "daiminkan", "kakan"],
+          "meldKinds": [
+            "chi",
+            "pon",
+            "daiminkan",
+            "kakan"
+          ],
           "action": "grantPostCallBoost",
           "value": 1
         },
@@ -1479,16 +1764,24 @@
           "ruleId": "ako-grant-rinshan-kakan",
           "phase": "eventTrigger",
           "event": "onMeldConfirmed",
-          "meldKinds": ["kakan"],
+          "meldKinds": [
+            "kakan"
+          ],
           "action": "grantRinshanBoost"
         },
         {
           "ruleId": "ako-post-call-normal-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "postCallBoostActive" }],
+          "when": [
+            {
+              "kind": "postCallBoostActive"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveOrWinningDraw" },
+            "selector": {
+              "kind": "effectiveOrWinningDraw"
+            },
             "probability": 0.85,
             "extraCandidates": 2,
             "consumeState": "postCallBoost"
@@ -1497,10 +1790,16 @@
         {
           "ruleId": "ako-rinshan-kakan-draw",
           "phase": "beforeRinshanDraw",
-          "when": [{ "kind": "rinshanBoostActive" }],
+          "when": [
+            {
+              "kind": "rinshanBoostActive"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveOrWinningDraw" },
+            "selector": {
+              "kind": "effectiveOrWinningDraw"
+            },
             "probability": 0.85,
             "extraCandidates": 3,
             "consumeState": "rinshanBoost"
@@ -1516,10 +1815,16 @@
           "ruleId": "sumire-snipe-leader",
           "phase": "beforeNormalDraw",
           "subject": "leader",
-          "when": [{ "kind": "ownerTenpai" }],
+          "when": [
+            {
+              "kind": "ownerTenpai"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "ownerWinningWaits" },
+            "selector": {
+              "kind": "ownerWinningWaits"
+            },
             "probability": 0.9,
             "extraCandidates": 8
           }
@@ -1541,10 +1846,18 @@
         {
           "ruleId": "seiko-three-melds-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "meldCountAtLeast", "count": 3, "includeAnkan": false }],
+          "when": [
+            {
+              "kind": "meldCountAtLeast",
+              "count": 3,
+              "includeAnkan": false
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveOrWinningDraw" },
+            "selector": {
+              "kind": "effectiveOrWinningDraw"
+            },
             "probability": 0.8,
             "extraCandidates": 2
           }
@@ -1562,7 +1875,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.6,
             "extraCandidates": 2
           }
@@ -1577,10 +1892,16 @@
           "ruleId": "yae-others-effective-after-riichi",
           "phase": "beforeNormalDraw",
           "subject": "others",
-          "when": [{ "kind": "firstRiichiBoostActive" }],
+          "when": [
+            {
+              "kind": "firstRiichiBoostActive"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.6,
             "extraCandidates": 1
           }
@@ -1597,7 +1918,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.6,
             "extraCandidates": 2
           }
@@ -1617,7 +1940,9 @@
         {
           "ruleId": "kei-counterattack-opening",
           "phase": "beforeOpeningDeal",
-          "when": ["counterAttackActive"],
+          "when": [
+            "counterAttackActive"
+          ],
           "effect": {
             "kind": "openingHandQuality",
             "candidateHands": 5
@@ -1632,10 +1957,17 @@
         {
           "ruleId": "hisa-thin-wall-win",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "liveWallWinningCountAtMost", "maxCount": 3 }],
+          "when": [
+            {
+              "kind": "liveWallWinningCountAtMost",
+              "maxCount": 3
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "winningDraw" },
+            "selector": {
+              "kind": "winningDraw"
+            },
             "probability": 1,
             "extraCandidates": 12
           }
@@ -1649,7 +1981,12 @@
         {
           "ruleId": "mako-awakened-opening",
           "phase": "beforeOpeningDeal",
-          "when": [{ "kind": "lateHands", "minHandsInclusive": 3 }],
+          "when": [
+            {
+              "kind": "lateHands",
+              "minHandsInclusive": 3
+            }
+          ],
           "effect": {
             "kind": "openingHandSuitFocus",
             "suit": "m",
@@ -1659,10 +1996,20 @@
         {
           "ruleId": "mako-awakened-manzu-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "lateHands", "minHandsInclusive": 3 }],
+          "when": [
+            {
+              "kind": "lateHands",
+              "minHandsInclusive": 3
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "tilePredicate", "suits": ["m"] },
+            "selector": {
+              "kind": "tilePredicate",
+              "suits": [
+                "m"
+              ]
+            },
             "probability": 0.75,
             "extraCandidates": 2
           }
@@ -1670,7 +2017,12 @@
         {
           "ruleId": "mako-observe-danger",
           "phase": "observation",
-          "when": [{ "kind": "lateHands", "minHandsInclusive": 3 }],
+          "when": [
+            {
+              "kind": "lateHands",
+              "minHandsInclusive": 3
+            }
+          ],
           "grant": "dangerTileKinds"
         }
       ]
@@ -1688,10 +2040,17 @@
         {
           "ruleId": "touka-ippatsu-high-value",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "riichiIppatsuHighValue", "minHan": 4 }],
+          "when": [
+            {
+              "kind": "riichiIppatsuHighValue",
+              "minHan": 4
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "winningDraw" },
+            "selector": {
+              "kind": "winningDraw"
+            },
             "probability": 1,
             "extraCandidates": 15
           }
@@ -1708,7 +2067,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.55,
             "extraCandidates": 1
           }
@@ -1716,7 +2077,13 @@
         {
           "ruleId": "mihoko-awakened-opening",
           "phase": "beforeOpeningDeal",
-          "when": [{ "kind": "lateHandsByMode", "eastMin": 3, "hanchanMin": 6 }],
+          "when": [
+            {
+              "kind": "lateHandsByMode",
+              "eastMin": 3,
+              "hanchanMin": 6
+            }
+          ],
           "effect": {
             "kind": "openingHandQuality",
             "candidateHands": 4
@@ -1725,10 +2092,18 @@
         {
           "ruleId": "mihoko-awakened-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "lateHandsByMode", "eastMin": 3, "hanchanMin": 6 }],
+          "when": [
+            {
+              "kind": "lateHandsByMode",
+              "eastMin": 3,
+              "hanchanMin": 6
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.8,
             "extraCandidates": 2
           }
@@ -1736,7 +2111,13 @@
         {
           "ruleId": "mihoko-observe-suits",
           "phase": "observation",
-          "when": [{ "kind": "lateHandsByMode", "eastMin": 3, "hanchanMin": 6 }],
+          "when": [
+            {
+              "kind": "lateHandsByMode",
+              "eastMin": 3,
+              "hanchanMin": 6
+            }
+          ],
           "grant": "opponentHandSuits"
         }
       ]
@@ -1766,7 +2147,13 @@
         {
           "ruleId": "momoko-block-calls",
           "phase": "beforeCallResponse",
-          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 5 }],
+          "when": [
+            {
+              "kind": "lateHandsByMode",
+              "eastMin": 2,
+              "hanchanMin": 5
+            }
+          ],
           "effect": {
             "kind": "blockCallResponses",
             "applyFuritenOnBlockedRon": true,
@@ -1782,7 +2169,12 @@
         {
           "ruleId": "kana-low-score-opening",
           "phase": "beforeOpeningDeal",
-          "when": [{ "kind": "scoreAtMost", "maxScore": 10000 }],
+          "when": [
+            {
+              "kind": "scoreAtMost",
+              "maxScore": 10000
+            }
+          ],
           "effect": {
             "kind": "openingHandQuality",
             "candidateHands": 6
@@ -1809,7 +2201,10 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "goalDraw", "goal": "ittsu_or_kokushi" },
+            "selector": {
+              "kind": "goalDraw",
+              "goal": "ittsu_or_kokushi"
+            },
             "probability": 0.55,
             "extraCandidates": 1
           }
@@ -1833,16 +2228,26 @@
         {
           "ruleId": "kaori-observe-goal",
           "phase": "observation",
-          "when": [{ "kind": "hasActiveGoal" }],
+          "when": [
+            {
+              "kind": "hasActiveGoal"
+            }
+          ],
           "grant": "targetGoal"
         },
         {
           "ruleId": "kaori-active-goal-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "hasActiveGoal" }],
+          "when": [
+            {
+              "kind": "hasActiveGoal"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "activeGoalDraw" },
+            "selector": {
+              "kind": "activeGoalDraw"
+            },
             "probability": 0.75,
             "extraCandidates": 2
           }
@@ -1865,10 +2270,17 @@
         {
           "ruleId": "arata-exact-pattern-win",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "exactWaitPatternSet", "patternSetId": "arata-pinzu-7" }],
+          "when": [
+            {
+              "kind": "exactWaitPatternSet",
+              "patternSetId": "arata-pinzu-7"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "winningDraw" },
+            "selector": {
+              "kind": "winningDraw"
+            },
             "probability": 1,
             "extraCandidates": 15
           }
@@ -1882,7 +2294,9 @@
         {
           "ruleId": "ryuka-even-round-goal",
           "phase": "beforeOpeningDeal",
-          "when": ["evenRound"],
+          "when": [
+            "evenRound"
+          ],
           "effect": {
             "kind": "openingHandGoal",
             "goal": "ryuka_high_hand",
@@ -1892,16 +2306,26 @@
         {
           "ruleId": "ryuka-observe-goal",
           "phase": "observation",
-          "when": [{ "kind": "hasActiveGoal" }],
+          "when": [
+            {
+              "kind": "hasActiveGoal"
+            }
+          ],
           "grant": "targetGoal"
         },
         {
           "ruleId": "ryuka-goal-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "hasActiveGoal" }],
+          "when": [
+            {
+              "kind": "hasActiveGoal"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "activeGoalDraw" },
+            "selector": {
+              "kind": "activeGoalDraw"
+            },
             "probability": 0.75,
             "extraCandidates": 2
           }
@@ -1921,7 +2345,9 @@
         {
           "ruleId": "teru-chain-opening",
           "phase": "beforeOpeningDeal",
-          "when": ["teruChainActive"],
+          "when": [
+            "teruChainActive"
+          ],
           "effect": {
             "kind": "openingHandQuality",
             "candidateHands": 3,
@@ -1949,7 +2375,9 @@
         {
           "ruleId": "takami-oorasu-harvest",
           "phase": "beforeOpeningDeal",
-          "when": ["isOorasuNotHarvested"],
+          "when": [
+            "isOorasuNotHarvested"
+          ],
           "effect": {
             "kind": "takamiHarvest"
           }
@@ -1975,7 +2403,10 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "goalDraw", "goal": "sanshoku" },
+            "selector": {
+              "kind": "goalDraw",
+              "goal": "sanshoku"
+            },
             "probability": 0.65,
             "extraCandidates": 2
           }
@@ -2004,10 +2435,16 @@
         {
           "ruleId": "saki-kan-material-draw",
           "phase": "beforeNormalDraw",
-          "when": [{ "kind": "notSealedThisRound" }],
+          "when": [
+            {
+              "kind": "notSealedThisRound"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "kanMaterialDraw" },
+            "selector": {
+              "kind": "kanMaterialDraw"
+            },
             "probability": 0.9,
             "extraCandidates": 8
           }
@@ -2015,10 +2452,16 @@
         {
           "ruleId": "saki-rinshan-draw",
           "phase": "beforeRinshanDraw",
-          "when": [{ "kind": "notSealedThisRound" }],
+          "when": [
+            {
+              "kind": "notSealedThisRound"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveOrWinningDraw" },
+            "selector": {
+              "kind": "effectiveOrWinningDraw"
+            },
             "probability": 0.9,
             "extraCandidates": 3
           }
@@ -2048,10 +2491,16 @@
           "ruleId": "koromo-suppress-others",
           "phase": "beforeNormalDraw",
           "subject": "others",
-          "when": [{ "kind": "ownerTenpai" }],
+          "when": [
+            {
+              "kind": "ownerTenpai"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "uselessDraw" },
+            "selector": {
+              "kind": "uselessDraw"
+            },
             "probability": 0.7,
             "extraCandidates": 2
           }
@@ -2060,10 +2509,16 @@
           "ruleId": "koromo-haitei-win",
           "phase": "beforeNormalDraw",
           "subject": "owner",
-          "when": [{ "kind": "isHaiteiDraw" }],
+          "when": [
+            {
+              "kind": "isHaiteiDraw"
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "winningDraw" },
+            "selector": {
+              "kind": "winningDraw"
+            },
             "probability": 0.9,
             "extraCandidates": 1
           }
@@ -2104,10 +2559,18 @@
           "ruleId": "shizuno-late-self-draw",
           "phase": "beforeNormalDraw",
           "subject": "owner",
-          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 4 }],
+          "when": [
+            {
+              "kind": "lateHandsByMode",
+              "eastMin": 2,
+              "hanchanMin": 4
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.75,
             "extraCandidates": 2
           }
@@ -2119,7 +2582,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "uselessDraw" },
+            "selector": {
+              "kind": "uselessDraw"
+            },
             "probability": 0.55,
             "extraCandidates": 1
           }
@@ -2128,10 +2593,18 @@
           "ruleId": "shizuno-suppress-others-late",
           "phase": "beforeNormalDraw",
           "subject": "others",
-          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 4 }],
+          "when": [
+            {
+              "kind": "lateHandsByMode",
+              "eastMin": 2,
+              "hanchanMin": 4
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "uselessDraw" },
+            "selector": {
+              "kind": "uselessDraw"
+            },
             "probability": 0.75,
             "extraCandidates": 2
           }
@@ -2139,7 +2612,13 @@
         {
           "ruleId": "shizuno-suppress-ability-effects",
           "phase": "suppressDrawEffect",
-          "when": [{ "kind": "lateHandsByMode", "eastMin": 2, "hanchanMin": 4 }],
+          "when": [
+            {
+              "kind": "lateHandsByMode",
+              "eastMin": 2,
+              "hanchanMin": 4
+            }
+          ],
           "probability": 0.5
         }
       ]
@@ -2157,7 +2636,12 @@
         {
           "ruleId": "kirame-forbid-danger-discards",
           "phase": "beforeDiscardLegal",
-          "when": [{ "kind": "scoreAtMost", "maxScore": 15000 }],
+          "when": [
+            {
+              "kind": "scoreAtMost",
+              "maxScore": 15000
+            }
+          ],
           "effect": {
             "kind": "forbidDangerousDiscardsIfSafeExists"
           }
@@ -2166,10 +2650,20 @@
           "ruleId": "kirame-counter-send-win",
           "phase": "beforeNormalDraw",
           "subject": "others",
-          "when": [{ "kind": "ownerTenpai" }, { "kind": "scoreAtMost", "maxScore": 15000 }],
+          "when": [
+            {
+              "kind": "ownerTenpai"
+            },
+            {
+              "kind": "scoreAtMost",
+              "maxScore": 15000
+            }
+          ],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "ownerWinningWaits" },
+            "selector": {
+              "kind": "ownerWinningWaits"
+            },
             "probability": 0.65,
             "extraCandidates": 2
           }
@@ -2191,7 +2685,12 @@
         {
           "ruleId": "awai-rank2-opening",
           "phase": "beforeOpeningDeal",
-          "when": [{ "kind": "rankAtLeast", "minRank": 2 }],
+          "when": [
+            {
+              "kind": "rankAtLeast",
+              "minRank": 2
+            }
+          ],
           "effect": {
             "kind": "openingHandQuality",
             "candidateHands": 7
@@ -2213,7 +2712,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "kanMaterialDraw" },
+            "selector": {
+              "kind": "kanMaterialDraw"
+            },
             "probability": 0.65,
             "extraCandidates": 2
           }
@@ -2224,7 +2725,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveOrWinningDraw" },
+            "selector": {
+              "kind": "effectiveOrWinningDraw"
+            },
             "probability": 0.85,
             "extraCandidates": 3
           }
@@ -2241,7 +2744,9 @@
           "when": [],
           "effect": {
             "kind": "candidateSwap",
-            "selector": { "kind": "effectiveDraw" },
+            "selector": {
+              "kind": "effectiveDraw"
+            },
             "probability": 0.65,
             "extraCandidates": 2
           }
@@ -2255,11 +2760,215 @@
         {
           "ruleId": "himeko-reserved-opening",
           "phase": "beforeOpeningDeal",
-          "when": ["hasTeamReservation"],
+          "when": [
+            "hasTeamReservation"
+          ],
           "effect": {
             "kind": "openingHandQuality",
             "candidateHands": 7,
             "grantsOpeningDisruptImmunity": true
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e10-komaki-nine-tiers",
+      "rules": [
+        {
+          "ruleId": "komaki-roll-tier",
+          "phase": "beforeOpeningDeal",
+          "effect": {
+            "kind": "rollRoundTier",
+            "maxTier": 9
+          }
+        },
+        {
+          "ruleId": "komaki-high-tier-opening",
+          "phase": "beforeOpeningDeal",
+          "when": [
+            {
+              "kind": "roundTierAtLeast",
+              "minTier": 8
+            }
+          ],
+          "effect": {
+            "kind": "openingHandQuality",
+            "candidateHands": 3
+          }
+        },
+        {
+          "ruleId": "komaki-mid-tier-draw",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "roundTierAtLeast",
+              "minTier": 6
+            },
+            {
+              "kind": "roundTierAtMost",
+              "maxTier": 7
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "effectiveDraw"
+            },
+            "probability": 0.65,
+            "extraCandidates": 1
+          }
+        },
+        {
+          "ruleId": "komaki-high-tier-draw",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "roundTierAtLeast",
+              "minTier": 8
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "effectiveOrWinningDraw"
+            },
+            "probability": 0.75,
+            "extraCandidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e10-haru-flow-shift",
+      "rules": [
+        {
+          "ruleId": "haru-counter-draw",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "otherTenpaiOrRiichiExists"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "effectiveOrWinningDraw"
+            },
+            "probability": 0.6,
+            "extraCandidates": 1
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e10-hatsumi-kimon",
+      "rules": [
+        {
+          "ruleId": "hatsumi-north-east-north",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "seatWindIs",
+              "wind": "north"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "tilePredicate",
+              "kinds": [
+                27,
+                30
+              ]
+            },
+            "probability": 0.8,
+            "extraCandidates": 2
+          }
+        },
+        {
+          "ruleId": "hatsumi-north-ikimon",
+          "phase": "beforeNormalDraw",
+          "when": [
+            {
+              "kind": "seatWindIs",
+              "wind": "north"
+            },
+            {
+              "kind": "hasMeldOfKinds",
+              "kinds": [
+                27,
+                30
+              ],
+              "minCount": 2
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "tilePredicate",
+              "kinds": [
+                28,
+                29
+              ]
+            },
+            "probability": 0.9,
+            "extraCandidates": 4
+          }
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "recipeId": "e10-kasumi-zetsuichimon",
+      "rules": [
+        {
+          "ruleId": "kasumi-declare-suit",
+          "phase": "declareAction",
+          "actionKind": "declare_suit",
+          "maxDiscardsExclusive": 3,
+          "charges": 7,
+          "oncePerRound": true,
+          "forbidInRiichi": true
+        },
+        {
+          "ruleId": "kasumi-draw-suit-and-honors",
+          "phase": "beforeNormalDraw",
+          "subject": "owner",
+          "when": [
+            {
+              "kind": "declaredSuitActive"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "declaredSuit",
+              "includeHonors": true
+            },
+            "probability": 0.85,
+            "extraCandidates": 2,
+            "consumeCharge": true
+          }
+        },
+        {
+          "ruleId": "kasumi-avoid-others-suit",
+          "phase": "beforeNormalDraw",
+          "subject": "others",
+          "when": [
+            {
+              "kind": "declaredSuitActive"
+            }
+          ],
+          "effect": {
+            "kind": "candidateSwap",
+            "selector": {
+              "kind": "avoidDeclaredSuit"
+            },
+            "probability": 0.5,
+            "extraCandidates": 1
           }
         }
       ]

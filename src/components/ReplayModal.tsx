@@ -61,6 +61,7 @@ export function ReplayModal({ ranked, finalState, flatTable, onClose }: ReplayMo
       else if (act.type === 'minkan' || act.type === 'ankan' || act.type === 'kakan') text += '깡';
       else if (act.type === 'pass') text += '넘기기';
       else if (act.type === 'declare_suit') text += `${formatSuitKo(act.suit)} 선언`;
+      else if (act.type === 'seal_target') text += `좌석 ${act.targetSeat + 1} 표적 봉인`;
       else if (act.type === 'abandon_goal') text += '목표 포기';
       else if (act.type === 'kyuushu') text += '구종구패 유국';
       else text += '다음 국';

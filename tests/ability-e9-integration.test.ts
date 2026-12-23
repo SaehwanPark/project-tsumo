@@ -115,18 +115,21 @@ describe('E9 43명 전체 통합 검증과 PvC 플레이 평가', () => {
       }
     }
 
-    for (const origId of ['none', 'collector', 'painter', 'twins', 'sentinel']) {
+    for (const origId of ['none']) {
       expect(catalog.byCharacterId.has(origId)).toBe(true);
     }
-    expect(catalog.byCharacterId.size).toBe(48);
+    for (const removed of ['collector', 'painter', 'twins', 'sentinel']) {
+      expect(catalog.byCharacterId.has(removed)).toBe(false);
+    }
+    expect(catalog.byCharacterId.size).toBe(49);
   });
 
-  it('C01~C43 43명과 기존 4명이 모두 실제 대국을 완주하고 136장·100,000점·결정론적 재현을 지킨다', () => {
+  it('전체 플레이 가능 캐릭터가 모두 실제 대국을 완주하고 136장·100,000점·결정론적 재현을 지킨다', () => {
     const catalog = getDefaultCatalog();
     const playableIds = [...catalog.byCharacterId.keys()].filter(
       (id) => id !== 'none',
     );
-    expect(playableIds.length).toBe(47);
+    expect(playableIds.length).toBe(48);
 
     for (let groupIdx = 0; groupIdx < playableIds.length; groupIdx += 4) {
       const slice = playableIds.slice(groupIdx, groupIdx + 4);

@@ -46,7 +46,7 @@ describe('P5 능력전과 첫 네 캐릭터', () => {
       seed: 5555,
       mode: 'east',
       abilityEnabled: false,
-      characters: ['collector', 'painter', 'twins', 'sentinel'],
+      characters: ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'],
     });
     const abilityNone = runFullMatchWithCpu({
       seed: 5555,
@@ -62,12 +62,12 @@ describe('P5 능력전과 첫 네 캐릭터', () => {
     expect(abilityNone.abilityLogs.length).toBe(0);
   }, 15000);
 
-  it('첫 네 캐릭터(수집가·염색가·쌍둥이·파수꾼)가 능력전에서 완주하고 불변식을 지킨다', () => {
+  it('에이스이 4인(코마키·하루·하츠미·카스미)이 능력전에서 완주하고 불변식을 지킨다', () => {
     const finalState = runFullMatchWithCpu({
       seed: 202612,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['collector', 'painter', 'twins', 'sentinel'],
+      characters: ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'],
     });
 
     expect(finalState.phase.type).toBe('match_result');
@@ -98,12 +98,12 @@ describe('P5 능력전과 첫 네 캐릭터', () => {
     }
   });
 
-  it('염색가는 첫 3타패 전 한 색을 선언할 수 있고 국 단위로 초기화된다', () => {
+  it('절일문(카스미)은 첫 3타패 전 한 색을 선언할 수 있고 국 단위로 초기화된다', () => {
     const state = createMatch({
       seed: 100,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['painter', 'none', 'none', 'none'],
+      characters: ['c48_kasumi', 'none', 'none', 'none'],
     });
     const obs0 = observeMatch(state, 0);
     expect(obs0.legalActions.some((a) => a.type === 'declare_suit')).toBe(true);
@@ -123,7 +123,7 @@ describe('P5 능력전과 첫 네 캐릭터', () => {
       seed: 202612,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['collector', 'painter', 'twins', 'sentinel'],
+      characters: ['c44_komaki', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'],
     });
     const obs0 = observeMatch(state, 0);
     expect('abilityLogs' in obs0).toBe(false);

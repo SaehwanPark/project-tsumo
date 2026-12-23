@@ -76,7 +76,7 @@ describe('E8 마호의 능력 복사와 상태 결합', () => {
       seed: 20261227,
       mode: 'east',
       abilityEnabled: true,
-      characters: ['c17_maho', 'c01_saki', 'painter', 'c20_kuro'],
+      characters: ['c17_maho', 'c01_saki', 'c48_kasumi', 'c20_kuro'],
     });
     const obs0 = observeMatch(match, 0);
     const obs1 = observeMatch(match, 1);

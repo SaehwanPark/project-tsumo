@@ -307,7 +307,7 @@ export async function verifyWins(page) {
   await settlement.locator('.grade-banner').evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
   await screenshot('kokushi');
 
-  const league = { player: 'collector', entrants: roster, history: [], mode: 'east', seed: 15 };
+  const league = { player: 'c01_saki', entrants: roster, history: [], mode: 'east', seed: 15 };
   const config = fixture(league);
   const ranked = winScene(config.seed, 0, config);
   await page.evaluate(({ league, record }) => {

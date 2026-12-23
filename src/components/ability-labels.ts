@@ -31,6 +31,9 @@ export function formatPublicAbility(seat: SeatObservation['seats'][number]): str
   if (seat.declaredSuit !== null) {
     tags.push(`${formatSuitKo(seat.declaredSuit)}(${seat.remainingCharges ?? 0}회)`);
   }
+  if (seat.roundTier !== null) {
+    tags.push(`구면 ${seat.roundTier}단계`);
+  }
   if (seat.awakenedRemainingHands > 0) {
     tags.push(`각성 ${seat.awakenedRemainingHands}국`);
   }
