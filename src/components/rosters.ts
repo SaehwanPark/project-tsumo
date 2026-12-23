@@ -10,6 +10,7 @@ export const schools = [
   { name: '신도지 여고', ids: ['c28_kirame', 'c29_yoshiko', 'c30_hitomi', 'c31_mairu', 'c32_himeko'] },
   { name: '시라이토다이 고교', ids: ['c33_teru', 'c34_sumire', 'c35_takami', 'c36_seiko', 'c37_awai'] },
   { name: '에이스이 여고', ids: ['c44_komaki', 'c45_tomoe', 'c46_haru', 'c47_hatsumi', 'c48_kasumi'] },
+  { name: '미야모리 여고', ids: ['c49_shiromi', 'c50_aislinn', 'c51_kurumi', 'c52_sae', 'c53_toyone'] },
   { name: '기타 소속', ids: ['c16_yasuko', 'c17_maho', 'c40_yae', 'c41_harue', 'c42_kyotaro', 'c43_kei'] },
 ];
 

@@ -46,5 +46,10 @@
   "c45_tomoe": { "voice": "F1", "preferred": "sweep" },
   "c46_haru": { "voice": "F2", "preferred": "together" },
   "c47_hatsumi": { "voice": "F4", "preferred": "outward" },
-  "c48_kasumi": { "voice": "F3", "preferred": "sweep" }
+  "c48_kasumi": { "voice": "F3", "preferred": "sweep" },
+  "c49_shiromi": { "voice": "F1", "preferred": "sweep" },
+  "c50_aislinn": { "voice": "F2", "preferred": "outward" },
+  "c51_kurumi": { "voice": "F4", "preferred": "together" },
+  "c52_sae": { "voice": "F5", "preferred": "sweep" },
+  "c53_toyone": { "voice": "F3", "preferred": "outward" }
 }

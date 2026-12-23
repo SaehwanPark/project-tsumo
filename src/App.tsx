@@ -633,6 +633,7 @@ export function App(): ReactElement {
       a.type === 'kakan' ||
       a.type === 'kyuushu' ||
       a.type === 'declare_suit' ||
+      a.type === 'seal_target' ||
       a.type === 'pass'
   );
 
@@ -1024,6 +1025,11 @@ export function App(): ReactElement {
                   } else if (act.type === 'declare_suit') {
                     label = `${formatSuitKo(act.suit)} 선언`;
                     cls = 'btn btn-primary';
+                  } else if (act.type === 'seal_target') {
+                    const targetSeat = obs.seats[act.targetSeat];
+                    const remain = obs.seats[obs.mySeat].sealChargesRemaining ?? 2;
+                    label = `${getCharacterMeta(targetSeat.characterId).name} 봉인 (잔여 ${remain})`;
+                    cls = 'btn';
                   } else if (act.type === 'pass') {
                     label = '넘기기';
                   }
