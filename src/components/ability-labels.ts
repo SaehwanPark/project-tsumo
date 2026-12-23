@@ -45,6 +45,13 @@ export function formatPublicAbility(seat: SeatObservation['seats'][number]): str
       `표적: ${SEAT_POSITIONS[seat.sealedTargetSeat]}${seat.sealedTargetAttempted ? '(시도 감지)' : ''}`
     );
   }
+  if (seat.roundWaveState !== null) {
+    const waveLabel = seat.roundWaveState === 'high' ? '호조' : seat.roundWaveState === 'low' ? '저조' : '보통';
+    tags.push(`파도: ${waveLabel}`);
+  }
+  if (seat.duelTargetSeat !== null && seat.duelRemainingDraws > 0) {
+    tags.push(`듀얼: ${SEAT_POSITIONS[seat.duelTargetSeat]}(${seat.duelRemainingDraws}회)`);
+  }
   if (seat.awakenedRemainingHands > 0) {
     tags.push(`각성 ${seat.awakenedRemainingHands}국`);
   }

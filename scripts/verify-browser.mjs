@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { verifyWins } from './verify-wins.mjs';
 import { chromium } from 'playwright-core';
 
-const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const MAC_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME_PATH = process.env.CHROME_PATH ?? (existsSync(MAC_CHROME) ? MAC_CHROME : undefined);
 const PORT = 4173;
 const URL = `http://localhost:${PORT}`;
 
@@ -360,13 +362,19 @@ async function run() {
     await button('마츠미 쿠로').press('Enter');
     await page.locator('.picker summary').click();
     await page.getByLabel('CPU 1', { exact: true }).selectOption('c04_hisa');
-    if (await page.locator('.picker label select').first().locator('option').count() !== 43 ||
+    if (await page.locator('.picker label select').first().locator('option').count() !== 58 ||
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
       throw new Error('사키 학교별 명단 또는 모바일 너비 오류');
     }
-    await button('능력전 (사키)').click();
     await page.getByLabel('학교 선택').selectOption('에이스이 여고');
     if (await page.locator('.character-list button').count() !== 5) throw new Error('에이스이 여고 편성 오류');
+    await page.getByLabel('학교 선택').selectOption('미야모리 여고');
+    if (await page.locator('.character-list button').count() !== 5) throw new Error('미야모리 여고 편성 오류');
+    await page.getByLabel('학교 선택').selectOption('린카이 여고');
+    if (await page.locator('.character-list button').count() !== 5) throw new Error('린카이 여고 편성 오류');
+    await page.getByLabel('학교 선택').selectOption('아치가 여학원');
+    await button('마츠미 쿠로').click();
+    await page.getByLabel('CPU 1', { exact: true }).selectOption('c04_hisa');
     await button('능력전 (사키)').click();
     await button('대국 시작').click();
     await page.locator('.match-mode').filter({ hasText: '능력전 (사키)' }).waitFor();
