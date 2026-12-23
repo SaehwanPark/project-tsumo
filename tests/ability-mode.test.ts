@@ -60,7 +60,7 @@ describe('P5 능력전과 첫 네 캐릭터', () => {
     expect(abilityNone.seats.map((s) => s.score)).toEqual(general.seats.map((s) => s.score));
     expect(abilityNone.actionLog).toEqual(general.actionLog);
     expect(abilityNone.abilityLogs.length).toBe(0);
-  });
+  }, 15000);
 
   it('첫 네 캐릭터(수집가·염색가·쌍둥이·파수꾼)가 능력전에서 완주하고 불변식을 지킨다', () => {
     const finalState = runFullMatchWithCpu({

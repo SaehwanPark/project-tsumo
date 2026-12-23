@@ -8,7 +8,7 @@ import {
   tileIdToKind,
   TOTAL_TILE_KINDS,
 } from '../tiles';
-import type { Suit, TileId, TileKind } from '../types';
+import type { SeatIndex, Suit, TileId, TileKind, Wind } from '../types';
 import type {
   AbilityTriggerEvent,
   ActiveAbilityGoal,
@@ -25,7 +25,17 @@ import type {
   SeatAbilityState,
   StateConsumeKind,
   TileSelector,
+  WaveState,
 } from './types';
+
+const WIND_TO_TILE_KIND: Readonly<Record<Wind, TileKind>> = {
+  east: 27,
+  south: 28,
+  west: 29,
+  north: 30,
+};
+
+const WAVE_STATES: readonly WaveState[] = ['high', 'normal', 'low'];
 
 export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityState {
   return {
@@ -50,6 +60,17 @@ export function createInitialSeatAbility(characterId: CharacterId): SeatAbilityS
     takamiSeeds: [],
     takamiHarvested: false,
     teamReservationActiveThisRound: false,
+    roundTier: null,
+    roundWaveState: null,
+    wonThisRound: false,
+    wonLastRound: false,
+    sealChargesRemaining: null,
+    sealedTargetSeat: null,
+    sealedTargetThisRound: false,
+    sealedTargetAttempted: false,
+    duelTargetSeat: null,
+    duelRemainingDraws: 0,
+    duelUsedThisRound: false,
   };
 }
 
@@ -131,6 +152,8 @@ export function resetSeatAbilityForNewRound(prev: SeatAbilityState): SeatAbility
     teruChainBroken: wasCopy ? false : prev.teruChainBroken,
     takamiSeeds: wasCopy ? [] : prev.takamiSeeds,
     takamiHarvested: wasCopy ? false : prev.takamiHarvested,
+    wonLastRound: wasCopy ? false : prev.wonThisRound,
+    sealChargesRemaining: wasCopy ? null : prev.sealChargesRemaining,
   };
 }
 
@@ -203,6 +226,38 @@ function evaluateCondition(cond: NormalDrawCondition, ctx: NormalDrawContext): b
       return ctx.isHaiteiDraw === true;
     case 'scoreAtMost':
       return (ctx.ownerScore ?? 25000) <= cond.maxScore;
+    case 'ownerChasingRiichi':
+      return (
+        ctx.isRiichi === true &&
+        ctx.firstRiichiSeat !== undefined &&
+        ctx.firstRiichiSeat !== null &&
+        ctx.ownerSeat !== undefined &&
+        ctx.firstRiichiSeat !== ctx.ownerSeat
+      );
+    case 'seatWindIs':
+      return ctx.seatWind === cond.wind;
+    case 'hasMeldOfKinds': {
+      const kindSet = new Set(cond.kinds);
+      const melds = ctx.ownerMelds ?? [];
+      const matched = melds.filter((m) => m.tiles.length > 0 && kindSet.has(tileIdToKind(m.tiles[0]!))).length;
+      return matched >= (cond.minCount ?? 1);
+    }
+    case 'selfDiscardCountAtLeast':
+      return (ctx.ownerDiscardCount ?? 0) >= cond.count;
+    case 'selfDiscardCountBelow':
+      return (ctx.ownerDiscardCount ?? 0) < cond.count;
+    case 'otherTenpaiOrRiichiExists':
+      return ctx.otherTenpaiOrRiichiExists === true;
+    case 'roundTierAtLeast':
+      return ctx.seatAbility.roundTier !== null && ctx.seatAbility.roundTier >= cond.minTier;
+    case 'roundTierAtMost':
+      return ctx.seatAbility.roundTier !== null && ctx.seatAbility.roundTier <= cond.maxTier;
+    case 'roundWaveIs':
+      return ctx.seatAbility.roundWaveState === cond.state;
+    case 'notSelfWonLastRound':
+      return !ctx.seatAbility.wonLastRound;
+    case 'duelActive':
+      return ctx.seatAbility.duelTargetSeat !== null && ctx.seatAbility.duelRemainingDraws > 0;
   }
 }
 
@@ -359,6 +414,30 @@ export function resolveSelectorTargetKinds(
             targets.add(k);
           }
         }
+        if (selector.includeHonors === true) {
+          for (let k = 27; k < TOTAL_TILE_KINDS; k += 1) {
+            targets.add(k);
+          }
+        }
+      }
+      return targets;
+    }
+    case 'avoidDeclaredSuit': {
+      if (ctx.declaredSuit !== null) {
+        for (let k = 0; k < TOTAL_TILE_KINDS; k += 1) {
+          if (kindToSuit(k) !== ctx.declaredSuit) {
+            targets.add(k);
+          }
+        }
+      }
+      return targets;
+    }
+    case 'windTiles': {
+      if (ctx.seatWind !== undefined) {
+        targets.add(WIND_TO_TILE_KIND[ctx.seatWind]);
+      }
+      if (selector.includeRoundWindSouth === true && ctx.roundWind === 'south') {
+        targets.add(WIND_TO_TILE_KIND.south);
       }
       return targets;
     }
@@ -599,6 +678,15 @@ function applyConsumeState(
         : ability;
     case 'rinshanBoost':
       return ability.rinshanBoostActive ? { ...ability, rinshanBoostActive: false } : ability;
+    case 'duelDraws': {
+      if (ability.duelRemainingDraws <= 0) return ability;
+      const nextDraws = ability.duelRemainingDraws - 1;
+      return {
+        ...ability,
+        duelRemainingDraws: nextDraws,
+        duelTargetSeat: nextDraws > 0 ? ability.duelTargetSeat : null,
+      };
+    }
   }
 }
 
@@ -609,7 +697,7 @@ export function executeBeforeNormalDraw(params: {
   readonly context: NormalDrawContext;
   readonly wall: readonly TileId[];
   readonly prng: PrngState;
-  readonly subjectFilter?: 'owner' | 'others' | 'leader';
+  readonly subjectFilter?: 'owner' | 'others' | 'leader' | 'firstRiichi' | 'duelTarget';
 }): NormalDrawExecutionResult {
   const { plan, abilityEnabled, seatAbility, context, wall, prng, subjectFilter = 'owner' } = params;
   const matchingRules = plan.beforeNormalDrawRules.filter(
@@ -779,6 +867,9 @@ function evaluateOpeningCondition(
   if (cond === 'hasTeamReservation') return ability.teamReservationActiveThisRound;
   if (cond.kind === 'scoreAtMost') return score <= cond.maxScore;
   if (cond.kind === 'rankAtLeast') return rank >= cond.minRank;
+  if (cond.kind === 'roundTierAtLeast') {
+    return ability.roundTier !== null && ability.roundTier >= cond.minTier;
+  }
   if (cond.kind === 'lateHands') return handIndex >= cond.minHandsInclusive;
   return handIndex >= (mode === 'east' ? cond.eastMin : cond.hanchanMin);
 }
@@ -866,6 +957,24 @@ export function executeBeforeOpeningDeal(params: {
           )
         );
         if (!ok) continue;
+      }
+
+      if (rule.effect.kind === 'rollRoundTier') {
+        const [roll, nextRng] = nextRandom(curPrng);
+        curPrng = nextRng;
+        const tier = 1 + Math.floor(roll * rule.effect.maxTier);
+        ability = { ...ability, roundTier: Math.min(rule.effect.maxTier, Math.max(1, tier)) };
+        nextAbilities[s] = ability;
+        continue;
+      }
+
+      if (rule.effect.kind === 'rollRoundWave') {
+        const [roll, nextRng] = nextRandom(curPrng);
+        curPrng = nextRng;
+        const wave = WAVE_STATES[Math.min(WAVE_STATES.length - 1, Math.floor(roll * WAVE_STATES.length))] ?? 'normal';
+        ability = { ...ability, roundWaveState: wave };
+        nextAbilities[s] = ability;
+        continue;
       }
 
       const currentHand = nextHands[s]!;
@@ -1056,25 +1165,68 @@ export function evaluateDrawSuppression(params: {
   readonly opponentContexts: readonly NormalDrawContext[];
   readonly abilityEnabled: boolean;
   readonly prng: PrngState;
-}): { readonly suppressed: boolean; readonly nextPrng: PrngState } {
-  const { opponentPlans, opponentContexts, abilityEnabled, prng } = params;
+  readonly targetSeat?: SeatIndex;
+  readonly targetImmuneToDrawSeal?: boolean;
+}): {
+  readonly suppressed: boolean;
+  readonly sealedByOpponentIndices: readonly number[];
+  readonly nextPrng: PrngState;
+} {
+  const {
+    opponentPlans,
+    opponentContexts,
+    abilityEnabled,
+    prng,
+    targetSeat,
+    targetImmuneToDrawSeal = false,
+  } = params;
   if (!abilityEnabled) {
-    return { suppressed: false, nextPrng: prng };
+    return { suppressed: false, sealedByOpponentIndices: [], nextPrng: prng };
   }
   let curPrng = prng;
+  const sealedByOpponentIndices: number[] = [];
+
+  // Pass 1: Deterministic single-target seal (e.g. Sae) takes priority over probabilistic global suppression
+  if (targetSeat !== undefined && !targetImmuneToDrawSeal) {
+    for (let i = 0; i < opponentPlans.length; i += 1) {
+      const plan = opponentPlans[i]!;
+      const ctx = opponentContexts[i]!;
+      for (const rule of plan.suppressDrawEffectRules) {
+        if (rule.targetMode !== 'sealedTarget') continue;
+        if (ctx.seatAbility.sealedTargetSeat !== targetSeat) continue;
+        if (!rule.when.every((cond) => evaluateCondition(cond, ctx))) continue;
+        if (rule.probability >= 1) {
+          sealedByOpponentIndices.push(i);
+          break;
+        }
+        const [roll, nextRng] = nextRandom(curPrng);
+        curPrng = nextRng;
+        if (roll < rule.probability) {
+          sealedByOpponentIndices.push(i);
+          break;
+        }
+      }
+    }
+    if (sealedByOpponentIndices.length > 0) {
+      return { suppressed: true, sealedByOpponentIndices, nextPrng: curPrng };
+    }
+  }
+
+  // Pass 2: Global / probabilistic suppression (e.g. Shizuno)
   for (let i = 0; i < opponentPlans.length; i += 1) {
     const plan = opponentPlans[i]!;
     const ctx = opponentContexts[i]!;
     for (const rule of plan.suppressDrawEffectRules) {
+      if (rule.targetMode === 'sealedTarget') continue;
       if (!rule.when.every((cond) => evaluateCondition(cond, ctx))) continue;
       const [roll, nextRng] = nextRandom(curPrng);
       curPrng = nextRng;
       if (roll < rule.probability) {
-        return { suppressed: true, nextPrng: curPrng };
+        return { suppressed: true, sealedByOpponentIndices: [], nextPrng: curPrng };
       }
     }
   }
-  return { suppressed: false, nextPrng: curPrng };
+  return { suppressed: false, sealedByOpponentIndices: [], nextPrng: curPrng };
 }
 
 export function applyRonSettlementProtection(params: {
@@ -1162,8 +1314,9 @@ export function applyAbilityEventTrigger(params: {
   readonly meldKind?: 'chi' | 'pon' | 'daiminkan' | 'kakan' | 'ankan';
   readonly discardKind?: TileKind;
   readonly winBasePoints?: number;
+  readonly actorSeat?: SeatIndex;
 }): SeatAbilityState {
-  const { plan, abilityEnabled, seatAbility, event, meldKind, discardKind, winBasePoints } = params;
+  const { plan, abilityEnabled, seatAbility, event, meldKind, discardKind, winBasePoints, actorSeat } = params;
   if (!abilityEnabled || plan.eventTriggerRules.length === 0) {
     return seatAbility;
   }
@@ -1229,6 +1382,20 @@ export function applyAbilityEventTrigger(params: {
       case 'sealThisRound':
         next = { ...next, sealedThisRound: true };
         break;
+      case 'markWonThisRound':
+        next = { ...next, wonThisRound: true };
+        break;
+      case 'setDuelTarget': {
+        if (actorSeat !== undefined && !next.duelUsedThisRound && next.duelTargetSeat === null) {
+          next = {
+            ...next,
+            duelTargetSeat: actorSeat,
+            duelRemainingDraws: rule.value ?? 3,
+            duelUsedThisRound: true,
+          };
+        }
+        break;
+      }
     }
   }
   return next;
@@ -1263,5 +1430,41 @@ export function applyDeclareSuitWithPlan(params: {
     declaredSuit: suit,
     remainingCharges: rule ? rule.charges : null,
     declaredThisRound: true,
+  };
+}
+
+export function canSealTargetWithPlan(params: {
+  readonly plan: CompiledAbilityPlan;
+  readonly abilityEnabled: boolean;
+  readonly seatAbility: SeatAbilityState;
+  readonly isRiichi: boolean;
+  readonly discardCount: number;
+}): boolean {
+  const { plan, abilityEnabled, seatAbility, isRiichi, discardCount } = params;
+  if (!abilityEnabled) return false;
+  const rule = plan.declareActionRules.find((r) => r.actionKind === 'seal_target');
+  if (!rule) return false;
+  const remaining = seatAbility.sealChargesRemaining ?? rule.charges;
+  if (remaining <= 0) return false;
+  if (rule.oncePerRound && seatAbility.sealedTargetThisRound) return false;
+  if (rule.forbidInRiichi && isRiichi) return false;
+  if (discardCount >= rule.maxDiscardsExclusive) return false;
+  return true;
+}
+
+export function applySealTargetWithPlan(params: {
+  readonly plan: CompiledAbilityPlan;
+  readonly seatAbility: SeatAbilityState;
+  readonly targetSeat: SeatIndex;
+}): SeatAbilityState {
+  const { plan, seatAbility, targetSeat } = params;
+  const rule = plan.declareActionRules.find((r) => r.actionKind === 'seal_target');
+  const currentCharges = seatAbility.sealChargesRemaining ?? rule?.charges ?? 0;
+  return {
+    ...seatAbility,
+    sealedTargetSeat: targetSeat,
+    sealedTargetThisRound: true,
+    sealedTargetAttempted: false,
+    sealChargesRemaining: Math.max(0, currentCharges - 1),
   };
 }

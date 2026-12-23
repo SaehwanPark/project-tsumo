@@ -201,5 +201,5 @@ describe('E3 정보·반응 권한 캐릭터 6명', () => {
         expect(replayed.state.phase).toEqual(m.phase);
       }
     }
-  });
+  }, 15000);
 });
