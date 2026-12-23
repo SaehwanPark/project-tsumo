@@ -1,7 +1,9 @@
 import type { PrngState } from '../rng';
-import type { SeatIndex, Suit, TileId, TileKind } from '../types';
+import type { Meld, SeatIndex, Suit, TileId, TileKind, Wind } from '../types';
 
 export type CharacterId = string;
+
+export type WaveState = 'high' | 'normal' | 'low';
 
 export type AbilityPhase =
   | 'beforeOpeningDeal'
@@ -15,7 +17,7 @@ export type AbilityPhase =
   | 'declareAction'
   | 'eventTrigger';
 
-export type NormalDrawSubject = 'owner' | 'others' | 'leader';
+export type NormalDrawSubject = 'owner' | 'others' | 'leader' | 'firstRiichi' | 'duelTarget';
 
 export type OpeningGoalKind =
   | 'ittsu_or_kokushi'
@@ -35,7 +37,8 @@ export type OpeningDealCondition =
   | { readonly kind: 'lateHands'; readonly minHandsInclusive: number }
   | { readonly kind: 'lateHandsByMode'; readonly eastMin: number; readonly hanchanMin: number }
   | { readonly kind: 'scoreAtMost'; readonly maxScore: number }
-  | { readonly kind: 'rankAtLeast'; readonly minRank: number };
+  | { readonly kind: 'rankAtLeast'; readonly minRank: number }
+  | { readonly kind: 'roundTierAtLeast'; readonly minTier: number };
 
 export type NormalDrawCondition =
   | { readonly kind: 'menzen' }
@@ -59,12 +62,25 @@ export type NormalDrawCondition =
   | { readonly kind: 'hasActiveGoal' }
   | { readonly kind: 'notSealedThisRound' }
   | { readonly kind: 'isHaiteiDraw' }
-  | { readonly kind: 'scoreAtMost'; readonly maxScore: number };
+  | { readonly kind: 'scoreAtMost'; readonly maxScore: number }
+  | { readonly kind: 'ownerChasingRiichi' }
+  | { readonly kind: 'seatWindIs'; readonly wind: Wind }
+  | { readonly kind: 'hasMeldOfKinds'; readonly kinds: readonly TileKind[]; readonly minCount?: number }
+  | { readonly kind: 'selfDiscardCountAtLeast'; readonly count: number }
+  | { readonly kind: 'selfDiscardCountBelow'; readonly count: number }
+  | { readonly kind: 'otherTenpaiOrRiichiExists' }
+  | { readonly kind: 'roundTierAtLeast'; readonly minTier: number }
+  | { readonly kind: 'roundTierAtMost'; readonly maxTier: number }
+  | { readonly kind: 'roundWaveIs'; readonly state: WaveState }
+  | { readonly kind: 'notSelfWonLastRound' }
+  | { readonly kind: 'duelActive' };
 
 export type TileSelector =
   | { readonly kind: 'dora'; readonly indicators: 'first' | 'allPublic' }
   | { readonly kind: 'publicDoraAndRed' }
-  | { readonly kind: 'declaredSuit' }
+  | { readonly kind: 'declaredSuit'; readonly includeHonors?: boolean }
+  | { readonly kind: 'avoidDeclaredSuit' }
+  | { readonly kind: 'windTiles'; readonly includeRoundWindSouth?: boolean }
   | { readonly kind: 'handExactCount'; readonly count: number }
   | { readonly kind: 'firstRiichiDiscards' }
   | { readonly kind: 'effectiveDraw' }
@@ -112,6 +128,13 @@ export type OpeningDealEffect =
       readonly minTargetShanten: number;
       readonly candidateHands: number;
       readonly respectedImmunityFlag: 'immuneToOpeningDisrupt';
+    }
+  | {
+      readonly kind: 'rollRoundTier';
+      readonly maxTier: number;
+    }
+  | {
+      readonly kind: 'rollRoundWave';
     };
 
 export interface BeforeOpeningDealRule {
@@ -121,7 +144,7 @@ export interface BeforeOpeningDealRule {
   readonly effect: OpeningDealEffect;
 }
 
-export type StateConsumeKind = 'postCallBoost' | 'disruptOthers' | 'rinshanBoost';
+export type StateConsumeKind = 'postCallBoost' | 'disruptOthers' | 'rinshanBoost' | 'duelDraws';
 
 export type NormalDrawEffect = {
   readonly kind: 'candidateSwap';
@@ -155,7 +178,8 @@ export type AbilityTriggerEvent =
   | 'onFirstRiichiConfirmed'
   | 'onDiscardPublicDoraOrRed'
   | 'onFirstDiscard'
-  | 'onOpponentKanConfirmed';
+  | 'onOpponentKanConfirmed'
+  | 'onOpponentChasingRiichiConfirmed';
 
 export type AbilityTriggerAction =
   | 'setAwakened'
@@ -169,7 +193,9 @@ export type AbilityTriggerAction =
   | 'setFirstRiichiBoost'
   | 'recordTakamiSeed'
   | 'updateTeruChain'
-  | 'sealThisRound';
+  | 'sealThisRound'
+  | 'markWonThisRound'
+  | 'setDuelTarget';
 
 export interface EventTriggerRule {
   readonly ruleId: string;
@@ -180,7 +206,7 @@ export interface EventTriggerRule {
   readonly value?: number;
 }
 
-export interface DeclareActionRule {
+export interface DeclareSuitActionRule {
   readonly ruleId: string;
   readonly phase: 'declareAction';
   readonly actionKind: 'declare_suit';
@@ -189,6 +215,18 @@ export interface DeclareActionRule {
   readonly oncePerRound: boolean;
   readonly forbidInRiichi: boolean;
 }
+
+export interface SealTargetActionRule {
+  readonly ruleId: string;
+  readonly phase: 'declareAction';
+  readonly actionKind: 'seal_target';
+  readonly maxDiscardsExclusive: number;
+  readonly charges: number;
+  readonly oncePerRound: boolean;
+  readonly forbidInRiichi: boolean;
+}
+
+export type DeclareActionRule = DeclareSuitActionRule | SealTargetActionRule;
 
 export interface BeforeCallResponseRule {
   readonly ruleId: string;
@@ -220,6 +258,7 @@ export interface SuppressDrawEffectRule {
   readonly phase: 'suppressDrawEffect';
   readonly when: readonly NormalDrawCondition[];
   readonly probability: number;
+  readonly targetMode?: 'all' | 'sealedTarget';
 }
 
 export interface BeforeDiscardLegalRule {
@@ -296,6 +335,7 @@ export interface CharacterDefinition {
   readonly playableInSelector: boolean;
   readonly immuneToResponseBlock?: boolean;
   readonly immuneToOpeningDisrupt?: boolean;
+  readonly immuneToDrawSeal?: boolean;
   readonly teamOnly?: boolean;
   readonly copyPoolPolicy?: CopyPoolPolicy;
   readonly defaultProfileId: string;
@@ -324,6 +364,7 @@ export interface CompiledAbilityPlan {
   readonly playableInSelector: boolean;
   readonly immuneToResponseBlock: boolean;
   readonly immuneToOpeningDisrupt: boolean;
+  readonly immuneToDrawSeal: boolean;
   readonly teamOnly: boolean;
   readonly copyPoolPolicy: CopyPoolPolicy | null;
   readonly cpuPolicy: CpuPolicy;
@@ -338,6 +379,7 @@ export interface CompiledAbilityPlan {
   readonly declareActionRules: readonly DeclareActionRule[];
   readonly eventTriggerRules: readonly EventTriggerRule[];
   readonly maxCharges: number | null;
+  readonly maxSealCharges: number | null;
 }
 
 export interface CompiledAbilityCatalog {
@@ -380,6 +422,18 @@ export interface SeatAbilityState {
   readonly takamiSeeds: readonly TileKind[];
   readonly takamiHarvested: boolean;
   readonly teamReservationActiveThisRound: boolean;
+  // National expansion round/match states
+  readonly roundTier: number | null;
+  readonly roundWaveState: WaveState | null;
+  readonly wonThisRound: boolean;
+  readonly wonLastRound: boolean;
+  readonly sealChargesRemaining: number | null;
+  readonly sealedTargetSeat: SeatIndex | null;
+  readonly sealedTargetThisRound: boolean;
+  readonly sealedTargetAttempted: boolean;
+  readonly duelTargetSeat: SeatIndex | null;
+  readonly duelRemainingDraws: number;
+  readonly duelUsedThisRound: boolean;
 }
 
 export interface AbilityDrawLog {
@@ -414,6 +468,14 @@ export interface NormalDrawContext {
   readonly isHaiteiDraw?: boolean;
   readonly protectedTileIds?: ReadonlySet<TileId>;
   readonly ownerScore?: number;
+  readonly seatWind?: Wind;
+  readonly roundWind?: Wind;
+  readonly ownerMelds?: readonly Meld[];
+  readonly ownerDiscardCount?: number;
+  readonly ownerSeat?: SeatIndex;
+  readonly firstRiichiSeat?: SeatIndex | null;
+  readonly otherTenpaiOrRiichiExists?: boolean;
+  readonly targetSeat?: SeatIndex;
 }
 
 export interface NormalDrawExecutionResult {

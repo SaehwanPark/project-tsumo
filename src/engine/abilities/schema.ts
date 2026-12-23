@@ -30,8 +30,9 @@ import type {
   SuppressDrawEffectRule,
   TileSelector,
   WaitPatternDefinition,
+  WaveState,
 } from './types';
-import type { Suit, TileKind } from '../types';
+import type { Suit, TileKind, Wind } from '../types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -132,11 +133,24 @@ const CONDITION_KINDS = [
   'notSealedThisRound',
   'isHaiteiDraw',
   'scoreAtMost',
+  'ownerChasingRiichi',
+  'seatWindIs',
+  'hasMeldOfKinds',
+  'selfDiscardCountAtLeast',
+  'selfDiscardCountBelow',
+  'otherTenpaiOrRiichiExists',
+  'roundTierAtLeast',
+  'roundTierAtMost',
+  'roundWaveIs',
+  'notSelfWonLastRound',
+  'duelActive',
 ] as const;
 const SELECTOR_KINDS = [
   'dora',
   'publicDoraAndRed',
   'declaredSuit',
+  'avoidDeclaredSuit',
+  'windTiles',
   'handExactCount',
   'firstRiichiDiscards',
   'effectiveDraw',
@@ -149,6 +163,8 @@ const SELECTOR_KINDS = [
   'kanMaterialDraw',
   'tilePredicate',
 ] as const;
+const WIND_KINDS = ['east', 'south', 'west', 'north'] as const;
+const WAVE_STATE_KINDS = ['high', 'normal', 'low'] as const;
 const GOAL_KINDS = [
   'ittsu_or_kokushi',
   'yakuman_seed',
@@ -159,9 +175,9 @@ const GOAL_KINDS = [
 ] as const;
 const MODE_KINDS = ['east', 'hanchan'] as const;
 const SUIT_KINDS = ['m', 'p', 's', 'z'] as const;
-const SUBJECT_KINDS = ['owner', 'others', 'leader'] as const;
+const SUBJECT_KINDS = ['owner', 'others', 'leader', 'firstRiichi', 'duelTarget'] as const;
 const OPENING_CONDITION_KINDS = ['counterAttackActive', 'tabooIntact'] as const;
-const CONSUME_STATE_KINDS = ['postCallBoost', 'disruptOthers', 'rinshanBoost'] as const;
+const CONSUME_STATE_KINDS = ['postCallBoost', 'disruptOthers', 'rinshanBoost', 'duelDraws'] as const;
 const TRIGGER_EVENT_KINDS = [
   'onSelfWin',
   'onOtherWin',
@@ -171,6 +187,7 @@ const TRIGGER_EVENT_KINDS = [
   'onDiscardPublicDoraOrRed',
   'onFirstDiscard',
   'onOpponentKanConfirmed',
+  'onOpponentChasingRiichiConfirmed',
 ] as const;
 const TRIGGER_ACTION_KINDS = [
   'setAwakened',
@@ -185,6 +202,8 @@ const TRIGGER_ACTION_KINDS = [
   'recordTakamiSeed',
   'updateTeruChain',
   'sealThisRound',
+  'markWonThisRound',
+  'setDuelTarget',
 ] as const;
 const MELD_KINDS = ['chi', 'pon', 'daiminkan', 'kakan', 'ankan'] as const;
 const OBSERVATION_GRANT_KINDS = [
@@ -270,10 +289,75 @@ function parseCondition(raw: unknown, path: string, errors: string[]): NormalDra
   if (
     kind === 'hasActiveGoal' ||
     kind === 'notSealedThisRound' ||
-    kind === 'isHaiteiDraw'
+    kind === 'isHaiteiDraw' ||
+    kind === 'ownerChasingRiichi' ||
+    kind === 'otherTenpaiOrRiichiExists' ||
+    kind === 'notSelfWonLastRound' ||
+    kind === 'duelActive'
   ) {
     checkAllowedKeys(raw, ['kind'], path, errors);
     return { kind };
+  }
+  if (kind === 'seatWindIs') {
+    checkAllowedKeys(raw, ['kind', 'wind'], path, errors);
+    const wind = raw.wind;
+    if (typeof wind !== 'string' || !(WIND_KINDS as readonly string[]).includes(wind)) {
+      errors.push(`${path}.wind: 'east'|'south'|'west'|'north'여야 합니다.`);
+      return null;
+    }
+    return { kind: 'seatWindIs', wind: wind as Wind };
+  }
+  if (kind === 'hasMeldOfKinds') {
+    checkAllowedKeys(raw, ['kind', 'kinds', 'minCount'], path, errors);
+    if (!Array.isArray(raw.kinds) || raw.kinds.length === 0) {
+      errors.push(`${path}.kinds: 비어 있지 않은 배열이어야 합니다.`);
+      return null;
+    }
+    const kinds: TileKind[] = [];
+    raw.kinds.forEach((k, idx) => {
+      if (typeof k !== 'number' || !Number.isInteger(k) || k < 0 || k > 33) {
+        errors.push(`${path}.kinds[${idx}]: 0~33 범위의 정수여야 합니다.`);
+      } else {
+        kinds.push(k);
+      }
+    });
+    let minCount: number | undefined;
+    if (raw.minCount !== undefined) {
+      const parsed = readInt(raw, 'minCount', 1, 4, path, errors);
+      if (parsed !== null) minCount = parsed;
+    }
+    return {
+      kind: 'hasMeldOfKinds',
+      kinds,
+      ...(minCount !== undefined ? { minCount } : {}),
+    };
+  }
+  if (kind === 'selfDiscardCountAtLeast' || kind === 'selfDiscardCountBelow') {
+    checkAllowedKeys(raw, ['kind', 'count'], path, errors);
+    const count = readInt(raw, 'count', 0, 30, path, errors);
+    if (count === null) return null;
+    return { kind, count };
+  }
+  if (kind === 'roundTierAtLeast') {
+    checkAllowedKeys(raw, ['kind', 'minTier'], path, errors);
+    const minTier = readInt(raw, 'minTier', 1, 16, path, errors);
+    if (minTier === null) return null;
+    return { kind: 'roundTierAtLeast', minTier };
+  }
+  if (kind === 'roundTierAtMost') {
+    checkAllowedKeys(raw, ['kind', 'maxTier'], path, errors);
+    const maxTier = readInt(raw, 'maxTier', 1, 16, path, errors);
+    if (maxTier === null) return null;
+    return { kind: 'roundTierAtMost', maxTier };
+  }
+  if (kind === 'roundWaveIs') {
+    checkAllowedKeys(raw, ['kind', 'state'], path, errors);
+    const state = raw.state;
+    if (typeof state !== 'string' || !(WAVE_STATE_KINDS as readonly string[]).includes(state)) {
+      errors.push(`${path}.state: 'high'|'normal'|'low'여야 합니다.`);
+      return null;
+    }
+    return { kind: 'roundWaveIs', state: state as WaveState };
   }
   errors.push(`${path}.kind: 지원하지 않는 조건 '${String(kind)}'`);
   return null;
@@ -293,9 +377,33 @@ function parseSelector(raw: unknown, path: string, errors: string[]): TileSelect
     }
     return { kind: 'dora', indicators: raw.indicators };
   }
+  if (kind === 'declaredSuit') {
+    checkAllowedKeys(raw, ['kind', 'includeHonors'], path, errors);
+    let includeHonors: boolean | undefined;
+    if (raw.includeHonors !== undefined) {
+      const parsed = readBoolean(raw, 'includeHonors', path, errors);
+      if (parsed !== null) includeHonors = parsed;
+    }
+    return {
+      kind: 'declaredSuit',
+      ...(includeHonors !== undefined ? { includeHonors } : {}),
+    };
+  }
+  if (kind === 'windTiles') {
+    checkAllowedKeys(raw, ['kind', 'includeRoundWindSouth'], path, errors);
+    let includeRoundWindSouth: boolean | undefined;
+    if (raw.includeRoundWindSouth !== undefined) {
+      const parsed = readBoolean(raw, 'includeRoundWindSouth', path, errors);
+      if (parsed !== null) includeRoundWindSouth = parsed;
+    }
+    return {
+      kind: 'windTiles',
+      ...(includeRoundWindSouth !== undefined ? { includeRoundWindSouth } : {}),
+    };
+  }
   if (
     kind === 'publicDoraAndRed' ||
-    kind === 'declaredSuit' ||
+    kind === 'avoidDeclaredSuit' ||
     kind === 'firstRiichiDiscards' ||
     kind === 'effectiveDraw' ||
     kind === 'uselessDraw' ||
@@ -391,6 +499,16 @@ function parseOpeningDealEffect(
   if (raw.kind === 'takamiHarvest') {
     checkAllowedKeys(raw, ['kind'], path, errors);
     return { kind: 'takamiHarvest' };
+  }
+  if (raw.kind === 'rollRoundWave') {
+    checkAllowedKeys(raw, ['kind'], path, errors);
+    return { kind: 'rollRoundWave' };
+  }
+  if (raw.kind === 'rollRoundTier') {
+    checkAllowedKeys(raw, ['kind', 'maxTier'], path, errors);
+    const maxTier = readInt(raw, 'maxTier', 1, 16, path, errors);
+    if (maxTier === null) return null;
+    return { kind: 'rollRoundTier', maxTier };
   }
   if (raw.kind === 'disruptOpponentOpeningHands') {
     checkAllowedKeys(
@@ -510,7 +628,8 @@ function parseNormalDrawEffect(
     if (
       raw.consumeState !== 'postCallBoost' &&
       raw.consumeState !== 'disruptOthers' &&
-      raw.consumeState !== 'rinshanBoost'
+      raw.consumeState !== 'rinshanBoost' &&
+      raw.consumeState !== 'duelDraws'
     ) {
       errors.push(`${path}.consumeState: 지원하지 않는 상태 소비 '${String(raw.consumeState)}'`);
     } else {
@@ -571,6 +690,10 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
             if (eastMin !== null && hanchanMin !== null) {
               when!.push({ kind: 'lateHandsByMode', eastMin, hanchanMin });
             }
+          } else if (isRecord(w) && w.kind === 'roundTierAtLeast') {
+            checkAllowedKeys(w, ['kind', 'minTier'], `${path}.when[${idx}]`, errors);
+            const minTier = readInt(w, 'minTier', 1, 16, `${path}.when[${idx}]`, errors);
+            if (minTier !== null) when!.push({ kind: 'roundTierAtLeast', minTier });
           } else {
             errors.push(`${path}.when[${idx}]: 지원하지 않는 배패 조건 '${String(w)}'`);
           }
@@ -591,8 +714,14 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
     checkAllowedKeys(raw, ['ruleId', 'phase', 'subject', 'when', 'effect'], path, errors);
     let subject: NormalDrawSubject | undefined;
     if (raw.subject !== undefined) {
-      if (raw.subject !== 'owner' && raw.subject !== 'others' && raw.subject !== 'leader') {
-        errors.push(`${path}.subject: 'owner' | 'others' | 'leader'여야 합니다.`);
+      if (
+        raw.subject !== 'owner' &&
+        raw.subject !== 'others' &&
+        raw.subject !== 'leader' &&
+        raw.subject !== 'firstRiichi' &&
+        raw.subject !== 'duelTarget'
+      ) {
+        errors.push(`${path}.subject: 'owner' | 'others' | 'leader' | 'firstRiichi' | 'duelTarget'여야 합니다.`);
       } else {
         subject = raw.subject;
       }
@@ -662,7 +791,7 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
   }
 
   if (phase === 'suppressDrawEffect') {
-    checkAllowedKeys(raw, ['ruleId', 'phase', 'when', 'probability'], path, errors);
+    checkAllowedKeys(raw, ['ruleId', 'phase', 'when', 'probability', 'targetMode'], path, errors);
     if (!Array.isArray(raw.when)) {
       errors.push(`${path}.when: 배열이어야 합니다.`);
       return null;
@@ -673,8 +802,22 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
       if (cond !== null) when.push(cond);
     });
     const probability = readProbability(raw, 'probability', path, errors);
+    let targetMode: 'all' | 'sealedTarget' | undefined;
+    if (raw.targetMode !== undefined) {
+      if (raw.targetMode !== 'all' && raw.targetMode !== 'sealedTarget') {
+        errors.push(`${path}.targetMode: 'all' 또는 'sealedTarget'이어야 합니다.`);
+      } else {
+        targetMode = raw.targetMode;
+      }
+    }
     if (ruleId === null || probability === null) return null;
-    return { ruleId, phase: 'suppressDrawEffect', when, probability };
+    return {
+      ruleId,
+      phase: 'suppressDrawEffect',
+      when,
+      probability,
+      ...(targetMode !== undefined ? { targetMode } : {}),
+    };
   }
 
   if (phase === 'beforeDiscardLegal') {
@@ -838,8 +981,8 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
       path,
       errors
     );
-    if (raw.actionKind !== 'declare_suit') {
-      errors.push(`${path}.actionKind: 'declare_suit'만 지원합니다.`);
+    if (raw.actionKind !== 'declare_suit' && raw.actionKind !== 'seal_target') {
+      errors.push(`${path}.actionKind: 'declare_suit' 또는 'seal_target'만 지원합니다.`);
       return null;
     }
     const maxDiscardsExclusive = readInt(raw, 'maxDiscardsExclusive', 0, 30, path, errors);
@@ -858,7 +1001,7 @@ function parseRule(raw: unknown, path: string, errors: string[]): AbilityRule | 
     return {
       ruleId,
       phase: 'declareAction',
-      actionKind: 'declare_suit',
+      actionKind: raw.actionKind,
       maxDiscardsExclusive,
       charges,
       oncePerRound,
@@ -1060,6 +1203,7 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
       'playableInSelector',
       'immuneToResponseBlock',
       'immuneToOpeningDisrupt',
+      'immuneToDrawSeal',
       'teamOnly',
       'copyPoolPolicy',
       'defaultProfileId',
@@ -1091,6 +1235,11 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
   if (raw.immuneToOpeningDisrupt !== undefined) {
     const parsed = readBoolean(raw, 'immuneToOpeningDisrupt', path, errors);
     if (parsed !== null) immuneToOpeningDisrupt = parsed;
+  }
+  let immuneToDrawSeal: boolean | undefined;
+  if (raw.immuneToDrawSeal !== undefined) {
+    const parsed = readBoolean(raw, 'immuneToDrawSeal', path, errors);
+    if (parsed !== null) immuneToDrawSeal = parsed;
   }
   let teamOnly: boolean | undefined;
   if (raw.teamOnly !== undefined) {
@@ -1174,6 +1323,7 @@ function parseCharacter(raw: unknown, path: string, errors: string[]): Character
     playableInSelector,
     ...(immuneToResponseBlock !== undefined ? { immuneToResponseBlock } : {}),
     ...(immuneToOpeningDisrupt !== undefined ? { immuneToOpeningDisrupt } : {}),
+    ...(immuneToDrawSeal !== undefined ? { immuneToDrawSeal } : {}),
     ...(teamOnly !== undefined ? { teamOnly } : {}),
     ...(copyPoolPolicy !== undefined ? { copyPoolPolicy } : {}),
     defaultProfileId,
@@ -1364,6 +1514,7 @@ export function parseAndCompileCatalog(
 
       // Semantic checks across rules in the profile
       const declareSuitRule = declareActionRules.find((r) => r.actionKind === 'declare_suit');
+      const sealTargetRule = declareActionRules.find((r) => r.actionKind === 'seal_target');
       for (const rule of beforeNormalDrawRules) {
         if (rule.effect.consumeCharge === true && declareSuitRule === undefined) {
           errors.push(
@@ -1371,11 +1522,12 @@ export function parseAndCompileCatalog(
           );
         }
         if (
-          rule.effect.selector.kind === 'declaredSuit' &&
+          (rule.effect.selector.kind === 'declaredSuit' ||
+            rule.effect.selector.kind === 'avoidDeclaredSuit') &&
           !rule.when.some((w) => w.kind === 'declaredSuitActive')
         ) {
           errors.push(
-            `character '${charDef.id}' / profile '${profile.profileId}' / rule '${rule.ruleId}': declaredSuit 선택자는 declaredSuitActive 조건이 필요합니다.`
+            `character '${charDef.id}' / profile '${profile.profileId}' / rule '${rule.ruleId}': ${rule.effect.selector.kind} 선택자는 declaredSuitActive 조건이 필요합니다.`
           );
         }
       }
@@ -1390,6 +1542,7 @@ export function parseAndCompileCatalog(
           playableInSelector: charDef.playableInSelector,
           immuneToResponseBlock: charDef.immuneToResponseBlock === true,
           immuneToOpeningDisrupt: charDef.immuneToOpeningDisrupt === true,
+          immuneToDrawSeal: charDef.immuneToDrawSeal === true,
           teamOnly: charDef.teamOnly === true,
           copyPoolPolicy: charDef.copyPoolPolicy ?? null,
           cpuPolicy: profile.cpuPolicy,
@@ -1404,6 +1557,7 @@ export function parseAndCompileCatalog(
           declareActionRules,
           eventTriggerRules,
           maxCharges: declareSuitRule ? declareSuitRule.charges : null,
+          maxSealCharges: sealTargetRule ? sealTargetRule.charges : null,
         });
       }
     }
@@ -1487,6 +1641,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           playableInSelector: { type: 'boolean' },
           immuneToResponseBlock: { type: 'boolean' },
           immuneToOpeningDisrupt: { type: 'boolean' },
+          immuneToDrawSeal: { type: 'boolean' },
           teamOnly: { type: 'boolean' },
           copyPoolPolicy: {
             type: 'object',
@@ -1599,12 +1754,21 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                   type: 'object',
                   required: ['kind'],
                   properties: {
-                    kind: { enum: ['lateHands', 'lateHandsByMode', 'scoreAtMost', 'rankAtLeast'] },
+                    kind: {
+                      enum: [
+                        'lateHands',
+                        'lateHandsByMode',
+                        'scoreAtMost',
+                        'rankAtLeast',
+                        'roundTierAtLeast',
+                      ],
+                    },
                     minHandsInclusive: { type: 'integer', minimum: 0, maximum: 32 },
                     eastMin: { type: 'integer', minimum: 0, maximum: 32 },
                     hanchanMin: { type: 'integer', minimum: 0, maximum: 32 },
                     maxScore: { type: 'integer', minimum: -100000, maximum: 200000 },
                     minRank: { type: 'integer', minimum: 1, maximum: 4 },
+                    minTier: { type: 'integer', minimum: 1, maximum: 16 },
                   },
                 },
               ],
@@ -1623,6 +1787,8 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                   'openingHandGoal',
                   'takamiHarvest',
                   'disruptOpponentOpeningHands',
+                  'rollRoundTier',
+                  'rollRoundWave',
                 ],
               },
               suit: { enum: [...SUIT_KINDS] },
@@ -1633,6 +1799,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
               probability: { type: 'number', minimum: 0, maximum: 1 },
               scaleWithTeruChain: { type: 'boolean' },
               grantsOpeningDisruptImmunity: { type: 'boolean' },
+              maxTier: { type: 'integer', minimum: 1, maximum: 16 },
             },
           },
         },
@@ -1657,11 +1824,22 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                 minHandsInclusive: { type: 'integer', minimum: 0, maximum: 32 },
                 eastMin: { type: 'integer', minimum: 0, maximum: 32 },
                 hanchanMin: { type: 'integer', minimum: 0, maximum: 32 },
-                count: { type: 'integer', minimum: 1, maximum: 4 },
+                count: { type: 'integer', minimum: 0, maximum: 30 },
                 includeAnkan: { type: 'boolean' },
                 maxCount: { type: 'integer', minimum: 1, maximum: 16 },
                 minHan: { type: 'integer', minimum: 1, maximum: 13 },
                 patternSetId: { type: 'string', minLength: 1 },
+                maxScore: { type: 'integer', minimum: -100000, maximum: 200000 },
+                wind: { enum: [...WIND_KINDS] },
+                kinds: {
+                  type: 'array',
+                  minItems: 1,
+                  items: { type: 'integer', minimum: 0, maximum: 33 },
+                },
+                minCount: { type: 'integer', minimum: 1, maximum: 4 },
+                minTier: { type: 'integer', minimum: 1, maximum: 16 },
+                maxTier: { type: 'integer', minimum: 1, maximum: 16 },
+                state: { enum: [...WAVE_STATE_KINDS] },
               },
             },
           },
@@ -1677,6 +1855,8 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
                 properties: {
                   kind: { enum: [...SELECTOR_KINDS] },
                   indicators: { enum: ['first', 'allPublic'] },
+                  includeHonors: { type: 'boolean' },
+                  includeRoundWindSouth: { type: 'boolean' },
                   count: { type: 'integer', minimum: 1, maximum: 4 },
                   goal: { enum: [...GOAL_KINDS] },
                   suits: {
@@ -1774,6 +1954,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
           phase: { const: 'suppressDrawEffect' },
           when: { $ref: '#/$defs/beforeNormalDrawRule/properties/when' },
           probability: { type: 'number', minimum: 0, maximum: 1 },
+          targetMode: { enum: ['all', 'sealedTarget'] },
         },
       },
       observationRule: {
@@ -1818,7 +1999,7 @@ export function buildCatalogJsonSchema(): Record<string, unknown> {
         properties: {
           ruleId: { type: 'string', minLength: 1 },
           phase: { const: 'declareAction' },
-          actionKind: { const: 'declare_suit' },
+          actionKind: { enum: ['declare_suit', 'seal_target'] },
           maxDiscardsExclusive: { type: 'integer', minimum: 0, maximum: 30 },
           charges: { type: 'integer', minimum: 1, maximum: 50 },
           oncePerRound: { type: 'boolean' },

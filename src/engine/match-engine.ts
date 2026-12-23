@@ -2,7 +2,9 @@ import {
   applyAbilityEventTrigger,
   applyDeclareSuitWithPlan,
   applyRonSettlementProtection,
+  applySealTargetWithPlan,
   canDeclareSuitWithPlan,
+  canSealTargetWithPlan,
   createInitialSeatAbility,
   evaluateCallResponseBlock,
   evaluateDrawSuppression,
@@ -584,6 +586,24 @@ function getDiscardLegalActions(state: MatchState, seat: SeatIndex): PlayerActio
     actions.push({ type: 'declare_suit', suit: 's' });
   }
 
+  // Seal target (e.g. Sae: choose one opponent to seal for the round using match-lifetime charges)
+  if (
+    seatPlan !== undefined &&
+    canSealTargetWithPlan({
+      plan: seatPlan,
+      abilityEnabled: state.config.abilityEnabled === true,
+      seatAbility: seatState.ability,
+      isRiichi: seatState.isRiichi,
+      discardCount: seatState.discards.length,
+    })
+  ) {
+    for (const targetSeat of [0, 1, 2, 3] as const) {
+      if (targetSeat !== seat) {
+        actions.push({ type: 'seal_target', targetSeat });
+      }
+    }
+  }
+
   if (seatState.ability.activeGoal !== null) {
     actions.push({ type: 'abandon_goal' });
   }
@@ -870,6 +890,8 @@ function actionsEqual(a: PlayerAction, b: PlayerAction): boolean {
       return b.type === 'discard' && a.tileId === b.tileId && a.riichi === b.riichi;
     case 'declare_suit':
       return b.type === 'declare_suit' && a.suit === b.suit;
+    case 'seal_target':
+      return b.type === 'seal_target' && a.targetSeat === b.targetSeat;
     case 'abandon_goal':
       return b.type === 'abandon_goal';
     case 'ankan':
@@ -1006,6 +1028,7 @@ function triggerSeatAbilityEvent(
     readonly meldKind?: 'chi' | 'pon' | 'daiminkan' | 'kakan' | 'ankan';
     readonly discardKind?: TileKind;
     readonly winBasePoints?: number;
+    readonly actorSeat?: SeatIndex;
   }
 ): SeatAbilityState {
   const seatState = state.seats[seat];
@@ -1019,6 +1042,7 @@ function triggerSeatAbilityEvent(
     ...(options?.meldKind !== undefined ? { meldKind: options.meldKind } : {}),
     ...(options?.discardKind !== undefined ? { discardKind: options.discardKind } : {}),
     ...(options?.winBasePoints !== undefined ? { winBasePoints: options.winBasePoints } : {}),
+    ...(options?.actorSeat !== undefined ? { actorSeat: options.actorSeat } : {}),
   });
 }
 
@@ -1049,6 +1073,21 @@ function getSeatMaxIppatsuHan(state: MatchState, seat: SeatIndex, waits: readonl
   return maxHan;
 }
 
+function planUsesConditionKind(
+  plan: ReturnType<typeof getEffectiveSeatPlan>,
+  kind: 'otherTenpaiOrRiichiExists'
+): boolean {
+  const check = (conds: readonly { readonly kind: string }[]) => conds.some((c) => c.kind === kind);
+  return (
+    plan.beforeNormalDrawRules.some((r) => check(r.when)) ||
+    plan.beforeRinshanDrawRules.some((r) => check(r.when)) ||
+    plan.beforeCallResponseRules.some((r) => check(r.when)) ||
+    plan.beforeDiscardLegalRules.some((r) => check(r.when)) ||
+    plan.suppressDrawEffectRules.some((r) => check(r.when)) ||
+    plan.observationRules.some((r) => check(r.when))
+  );
+}
+
 function buildNormalDrawContextForSeat(
   state: MatchState,
   ownerSeat: SeatIndex,
@@ -1057,6 +1096,7 @@ function buildNormalDrawContextForSeat(
 ): NormalDrawContext {
   const owner = state.seats[ownerSeat];
   const handSource = state.seats[handSeat];
+  const ownerPlan = getEffectiveSeatPlan(owner.ability, getStateCatalog(state));
   const publicDoraIndicators = getDoraIndicators(state);
   const firstDoraId = state.deadWall[0];
   const firstRiichiDiscards =
@@ -1079,6 +1119,9 @@ function buildNormalDrawContextForSeat(
       protectedTileIds.add(s.ability.haiteiReservedTileId);
     }
   }
+  const otherTenpaiOrRiichiExists = planUsesConditionKind(ownerPlan, 'otherTenpaiOrRiichiExists')
+    ? state.seats.some((s) => s.seat !== ownerSeat && (s.isRiichi || getSeatWaits(s).length > 0))
+    : false;
   return {
     isMenzen: isMenzen(handSource),
     firstDoraIndicator: firstDoraId !== undefined ? tileIdToKind(firstDoraId) : undefined,
@@ -1102,6 +1145,14 @@ function buildNormalDrawContextForSeat(
     isHaiteiDraw: liveWall.length === 1,
     protectedTileIds,
     ownerScore: owner.score,
+    seatWind: getSeatWind(ownerSeat, state.dealerSeat),
+    roundWind: state.roundWind,
+    ownerMelds: owner.melds,
+    ownerDiscardCount: owner.discards.length,
+    ownerSeat,
+    firstRiichiSeat: state.firstRiichiSeat,
+    otherTenpaiOrRiichiExists,
+    targetSeat: handSeat,
   };
 }
 
@@ -1215,12 +1266,14 @@ function drawNextTileAndEnterDiscard(
     if (abilityEnabled && catalog && charId !== 'none') {
       const plan = getEffectiveSeatPlan(targetSeat.ability, catalog);
       if (plan.beforeRinshanDrawRules.length > 0) {
+        const oppSeats: SeatIndex[] = [];
         const oppPlans = [];
         const oppContexts = [];
         for (const oIdx of [0, 1, 2, 3] as const) {
           if (oIdx === seat) continue;
           const oPlan = getEffectiveSeatPlan(state.seats[oIdx].ability, catalog);
           if (oPlan.suppressDrawEffectRules.length > 0) {
+            oppSeats.push(oIdx);
             oppPlans.push(oPlan);
             oppContexts.push(buildNormalDrawContextForSeat(state, oIdx, seat, newWall));
           }
@@ -1230,8 +1283,19 @@ function drawNextTileAndEnterDiscard(
           opponentContexts: oppContexts,
           abilityEnabled,
           prng: nextAbilityRng,
+          targetSeat: seat,
+          targetImmuneToDrawSeal: plan.immuneToDrawSeal,
         });
         nextAbilityRng = supp.nextPrng;
+        for (const idx of supp.sealedByOpponentIndices) {
+          const sealerSeat = oppSeats[idx];
+          if (sealerSeat !== undefined && plan.beforeRinshanDrawRules.length > 0) {
+            const cur = otherAbilityUpdates.get(sealerSeat) ?? state.seats[sealerSeat].ability;
+            if (!cur.sealedTargetAttempted) {
+              otherAbilityUpdates.set(sealerSeat, { ...cur, sealedTargetAttempted: true });
+            }
+          }
+        }
 
         if (!supp.suppressed) {
           const rinshanPool = newDeadWall.slice(10, 14);
@@ -1277,12 +1341,14 @@ function drawNextTileAndEnterDiscard(
 
     if (abilityEnabled && catalog && charId !== 'none') {
       const plan = getEffectiveSeatPlan(targetSeat.ability, catalog);
+      const oppSeats: SeatIndex[] = [];
       const oppPlans = [];
       const oppContexts = [];
       for (const oIdx of [0, 1, 2, 3] as const) {
         if (oIdx === seat) continue;
         const oPlan = getEffectiveSeatPlan(state.seats[oIdx].ability, catalog);
         if (oPlan.suppressDrawEffectRules.length > 0) {
+          oppSeats.push(oIdx);
           oppPlans.push(oPlan);
           oppContexts.push(buildNormalDrawContextForSeat(state, oIdx, seat, newWall));
         }
@@ -1292,8 +1358,20 @@ function drawNextTileAndEnterDiscard(
         opponentContexts: oppContexts,
         abilityEnabled,
         prng: nextAbilityRng,
+        targetSeat: seat,
+        targetImmuneToDrawSeal: plan.immuneToDrawSeal,
       });
       nextAbilityRng = supp.nextPrng;
+      for (const idx of supp.sealedByOpponentIndices) {
+        const sealerSeat = oppSeats[idx];
+        const hasOwnerDrawRule = plan.beforeNormalDrawRules.some((r) => (r.subject ?? 'owner') === 'owner');
+        if (sealerSeat !== undefined && hasOwnerDrawRule) {
+          const cur = otherAbilityUpdates.get(sealerSeat) ?? state.seats[sealerSeat].ability;
+          if (!cur.sealedTargetAttempted) {
+            otherAbilityUpdates.set(sealerSeat, { ...cur, sealedTargetAttempted: true });
+          }
+        }
+      }
 
       if (!supp.suppressed) {
         const res = executeBeforeNormalDraw({
@@ -1336,18 +1414,22 @@ function drawNextTileAndEnterDiscard(
         const otherSeat = state.seats[otherIdx];
         const otherPlan = getEffectiveSeatPlan(otherSeat.ability, catalog);
         const hasOtherRules = otherPlan.beforeNormalDrawRules.some(
-          (r) => r.subject === 'others' || r.subject === 'leader'
+          (r) =>
+            r.subject === 'others' ||
+            r.subject === 'leader' ||
+            r.subject === 'firstRiichi' ||
+            r.subject === 'duelTarget'
         );
         if (!hasOtherRules) continue;
 
         const baseOtherCtx = buildNormalDrawContextForSeat(state, otherIdx, seat, newWall);
 
-        let curOtherAbility = otherSeat.ability;
+        let curOtherAbility = otherAbilityUpdates.get(otherIdx) ?? otherSeat.ability;
         const othersRes = executeBeforeNormalDraw({
           plan: otherPlan,
           abilityEnabled,
           seatAbility: curOtherAbility,
-          context: baseOtherCtx,
+          context: { ...baseOtherCtx, seatAbility: curOtherAbility },
           wall: newWall,
           prng: nextAbilityRng,
           subjectFilter: 'others',
@@ -1392,6 +1474,65 @@ function drawNextTileAndEnterDiscard(
                 targeted: leaderRes.targeted,
                 hit: leaderRes.hit,
                 swapped: leaderRes.swapped,
+              },
+            ];
+          }
+        }
+
+        if (state.firstRiichiSeat !== null && state.firstRiichiSeat === seat) {
+          const firstRiichiRes = executeBeforeNormalDraw({
+            plan: otherPlan,
+            abilityEnabled,
+            seatAbility: curOtherAbility,
+            context: { ...baseOtherCtx, seatAbility: curOtherAbility },
+            wall: newWall,
+            prng: nextAbilityRng,
+            subjectFilter: 'firstRiichi',
+          });
+          newWall = firstRiichiRes.nextWall;
+          nextAbilityRng = firstRiichiRes.nextPrng;
+          curOtherAbility = firstRiichiRes.nextAbilityState;
+          if (firstRiichiRes.targeted) {
+            nextAbilityLogs = [
+              ...nextAbilityLogs,
+              {
+                seat: otherIdx,
+                characterId: otherSeat.ability.characterId,
+                roundIndex: state.roundHistory.length,
+                targeted: firstRiichiRes.targeted,
+                hit: firstRiichiRes.hit,
+                swapped: firstRiichiRes.swapped,
+              },
+            ];
+          }
+        }
+
+        if (
+          curOtherAbility.duelTargetSeat === seat &&
+          curOtherAbility.duelRemainingDraws > 0
+        ) {
+          const duelRes = executeBeforeNormalDraw({
+            plan: otherPlan,
+            abilityEnabled,
+            seatAbility: curOtherAbility,
+            context: { ...baseOtherCtx, seatAbility: curOtherAbility },
+            wall: newWall,
+            prng: nextAbilityRng,
+            subjectFilter: 'duelTarget',
+          });
+          newWall = duelRes.nextWall;
+          nextAbilityRng = duelRes.nextPrng;
+          curOtherAbility = duelRes.nextAbilityState;
+          if (duelRes.targeted) {
+            nextAbilityLogs = [
+              ...nextAbilityLogs,
+              {
+                seat: otherIdx,
+                characterId: otherSeat.ability.characterId,
+                roundIndex: state.roundHistory.length,
+                targeted: duelRes.targeted,
+                hit: duelRes.hit,
+                swapped: duelRes.swapped,
               },
             ];
           }
@@ -1631,7 +1772,17 @@ function advanceAfterNoCall(
               ? { ability: triggerSeatAbilityEvent(working, fromSeat, 'onFirstRiichiConfirmed') }
               : {}),
           }
-        : seatState
+        : !isFirstRiichi
+          ? {
+              ...seatState,
+              ability: triggerSeatAbilityEvent(
+                working,
+                idx as SeatIndex,
+                'onOpponentChasingRiichiConfirmed',
+                { actorSeat: fromSeat }
+              ),
+            }
+          : seatState
     ) as [SeatState, SeatState, SeatState, SeatState];
     working = {
       ...working,
@@ -1864,6 +2015,7 @@ function executeCallMeld(
   if (isRiichiDiscard) {
     const s = working.seats[fromSeat];
     const isDouble = !s.firstTurnPassed && !working.anyCallsMade;
+    const isFirstRiichi = working.firstRiichiSeat === null;
     const updated = working.seats.map((st, idx) =>
       idx === fromSeat
         ? {
@@ -1874,7 +2026,17 @@ function executeCallMeld(
             riichiTurn: st.discards.length - 1,
             isIppatsu: true,
           }
-        : st
+        : !isFirstRiichi
+          ? {
+              ...st,
+              ability: triggerSeatAbilityEvent(
+                working,
+                idx as SeatIndex,
+                'onOpponentChasingRiichiConfirmed',
+                { actorSeat: fromSeat }
+              ),
+            }
+          : st
     ) as [SeatState, SeatState, SeatState, SeatState];
     working = {
       ...working,
@@ -2151,6 +2313,36 @@ function stepDiscardPhase(
       type: 'declare_suit',
       seat,
       message: `${seatPlan.name}: ${suitLabel} 선언`,
+    });
+    return {
+      ok: true,
+      state: {
+        ...state,
+        seats: updatedSeats,
+        actionLog: [...state.actionLog, { seat, action }],
+      },
+      events,
+    };
+  }
+
+  if (action.type === 'seal_target') {
+    const seatPlan = getEffectiveSeatPlan(state.seats[seat].ability, getStateCatalog(state));
+    const updatedSeats = state.seats.map((st, idx) =>
+      idx === seat
+        ? {
+            ...st,
+            ability: applySealTargetWithPlan({
+              plan: seatPlan,
+              seatAbility: st.ability,
+              targetSeat: action.targetSeat,
+            }),
+          }
+        : st
+    ) as [SeatState, SeatState, SeatState, SeatState];
+    events.push({
+      type: 'seal_target',
+      seat,
+      message: `${seatPlan.name}: 좌석 ${action.targetSeat + 1} 표적 봉인`,
     });
     return {
       ok: true,
@@ -2891,6 +3083,14 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
       sealedThisRound: s.ability.sealedThisRound,
       haiteiReserved: s.ability.haiteiReservedTileId !== null,
       teamReservationActive: s.ability.teamReservationActiveThisRound,
+      roundTier: s.ability.roundTier,
+      roundWaveState: s.ability.roundWaveState,
+      wonLastRound: s.ability.wonLastRound,
+      sealChargesRemaining: s.ability.sealChargesRemaining,
+      sealedTargetSeat: s.ability.sealedTargetSeat,
+      sealedTargetAttempted: s.ability.sealedTargetAttempted,
+      duelTargetSeat: s.ability.duelTargetSeat,
+      duelRemainingDraws: s.ability.duelRemainingDraws,
     };
   }) as [
     PublicSeatObservation,
@@ -2919,11 +3119,14 @@ export function observeMatch(state: MatchState, seat: SeatIndex): SeatObservatio
   const turnSeat = state.phase.type === 'discard' ? state.phase.turnSeat : null;
 
   const myPlan = getEffectiveSeatPlan(mySeatState.ability, catalog);
-  const grantedObs = getGrantedObservationKinds({
-    plan: myPlan,
-    abilityEnabled,
-    context: buildNormalDrawContextForSeat(state, seat, seat, state.wall),
-  });
+  const grantedObs =
+    abilityEnabled && myPlan.observationRules.length > 0
+      ? getGrantedObservationKinds({
+          plan: myPlan,
+          abilityEnabled,
+          context: buildNormalDrawContextForSeat(state, seat, seat, state.wall),
+        })
+      : new Set();
 
   let abilityObservation: SeatObservation['abilityObservation'];
   if (grantedObs.size > 0) {

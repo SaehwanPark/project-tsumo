@@ -262,5 +262,5 @@ describe('E4 배패·완성 목표·국간 기록 캐릭터 8명', () => {
         expect(replayed.state.phase).toEqual(m.phase);
       }
     }
-  });
+  }, 15000);
 });

@@ -1,4 +1,4 @@
-import type { AbilityCatalog, AbilityDrawLog, CharacterId, SeatAbilityState } from './abilities';
+import type { AbilityCatalog, AbilityDrawLog, CharacterId, SeatAbilityState, WaveState } from './abilities';
 import type { PrngState } from './rng';
 import type {
   HandScoreResult,
@@ -44,6 +44,7 @@ export interface SeatState {
 export type PlayerAction =
   | { readonly type: 'discard'; readonly tileId: TileId; readonly riichi: boolean }
   | { readonly type: 'declare_suit'; readonly suit: Exclude<Suit, 'z'> }
+  | { readonly type: 'seal_target'; readonly targetSeat: SeatIndex }
   | { readonly type: 'abandon_goal' }
   | { readonly type: 'tsumo' }
   | { readonly type: 'kyuushu' }
@@ -262,6 +263,14 @@ export interface PublicSeatObservation {
   readonly sealedThisRound: boolean;
   readonly haiteiReserved: boolean;
   readonly teamReservationActive: boolean;
+  readonly roundTier: number | null;
+  readonly roundWaveState: WaveState | null;
+  readonly wonLastRound: boolean;
+  readonly sealChargesRemaining: number | null;
+  readonly sealedTargetSeat: SeatIndex | null;
+  readonly sealedTargetAttempted: boolean;
+  readonly duelTargetSeat: SeatIndex | null;
+  readonly duelRemainingDraws: number;
 }
 
 export interface WinningHand {

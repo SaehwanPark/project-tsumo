@@ -2,6 +2,9 @@
 
 [버전 기준](AGENTS.md)에 따라 코드나 런타임 동작이 바뀐 버전만 최신순으로 기록합니다. 각 항목에 `a.b.c (YYYY-MM-DD)`, 변경 내용과 관련 PR을 적습니다.
 
+## 0.27.1 (2026-12-23)
+- 전국편 확장 1/4: 신규 3개 학교(에이스이·미야모리·린카이) 공통 도메인 연산·스키마·계약 테스트 추가 — `windTiles`, `declaredSuit.includeHonors`, `avoidDeclaredSuit`, `firstRiichi`/`duelTarget` 대상, `ownerChasingRiichi`·`seatWindIs`·`hasMeldOfKinds`·타패 수/타가 텐파이 조건, `rollRoundTier`·`rollRoundWave`·화료 반동 플래그, `seal_target` 표적 봉인(면역·시즈노 충돌 우선순위 포함), 추격 리치 듀얼 상태와 JSON Schema 동기화. 기존 43명·일반전 RNG 및 동작 유지 (`Refs #51`, `Refs #53`).
+
 ## 0.27.0 (2026-12-22)
 - [정산 판수와 등급을 Sohee 음성으로 이어 읽기 #50](https://github.com/SaehwanPark/project-tsumo/pull/50) — 1~20판을 역과 같은 음색으로 읽습니다. 만관 이상은 “오 판, 만관!”처럼 판수와 등급을 한 호흡으로 읽습니다.
 

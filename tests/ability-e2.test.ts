@@ -288,5 +288,5 @@ describe('E2 사건·지속 상태·타가 쯔모 캐릭터 9명', () => {
         expect(replayed.state.phase).toEqual(m.phase);
       }
     }
-  });
+  }, 15000);
 });

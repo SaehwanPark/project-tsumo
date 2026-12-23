@@ -42,6 +42,14 @@ function makeBaseObs(overrides: Partial<SeatObservation> = {}): SeatObservation 
     sealedThisRound: false,
     haiteiReserved: false,
     teamReservationActive: false,
+    roundTier: null,
+    roundWaveState: null,
+    wonLastRound: false,
+    sealChargesRemaining: null,
+    sealedTargetSeat: null,
+    sealedTargetAttempted: false,
+    duelTargetSeat: null,
+    duelRemainingDraws: 0,
   });
 
   return {

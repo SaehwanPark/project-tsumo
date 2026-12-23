@@ -101,6 +101,9 @@
         "immuneToOpeningDisrupt": {
           "type": "boolean"
         },
+        "immuneToDrawSeal": {
+          "type": "boolean"
+        },
         "teamOnly": {
           "type": "boolean"
         },
@@ -334,7 +337,8 @@
                       "lateHands",
                       "lateHandsByMode",
                       "scoreAtMost",
-                      "rankAtLeast"
+                      "rankAtLeast",
+                      "roundTierAtLeast"
                     ]
                   },
                   "minHandsInclusive": {
@@ -361,6 +365,11 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 4
+                  },
+                  "minTier": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
                   }
                 }
               }
@@ -381,7 +390,9 @@
                 "openingHandSuitFocus",
                 "openingHandGoal",
                 "takamiHarvest",
-                "disruptOpponentOpeningHands"
+                "disruptOpponentOpeningHands",
+                "rollRoundTier",
+                "rollRoundWave"
               ]
             },
             "suit": {
@@ -425,6 +436,11 @@
             },
             "grantsOpeningDisruptImmunity": {
               "type": "boolean"
+            },
+            "maxTier": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
             }
           }
         }
@@ -451,7 +467,9 @@
           "enum": [
             "owner",
             "others",
-            "leader"
+            "leader",
+            "firstRiichi",
+            "duelTarget"
           ]
         },
         "when": {
@@ -486,7 +504,18 @@
                   "hasActiveGoal",
                   "notSealedThisRound",
                   "isHaiteiDraw",
-                  "scoreAtMost"
+                  "scoreAtMost",
+                  "ownerChasingRiichi",
+                  "seatWindIs",
+                  "hasMeldOfKinds",
+                  "selfDiscardCountAtLeast",
+                  "selfDiscardCountBelow",
+                  "otherTenpaiOrRiichiExists",
+                  "roundTierAtLeast",
+                  "roundTierAtMost",
+                  "roundWaveIs",
+                  "notSelfWonLastRound",
+                  "duelActive"
                 ]
               },
               "maxHandsExclusive": {
@@ -511,8 +540,8 @@
               },
               "count": {
                 "type": "integer",
-                "minimum": 1,
-                "maximum": 4
+                "minimum": 0,
+                "maximum": 30
               },
               "includeAnkan": {
                 "type": "boolean"
@@ -530,6 +559,50 @@
               "patternSetId": {
                 "type": "string",
                 "minLength": 1
+              },
+              "maxScore": {
+                "type": "integer",
+                "minimum": -100000,
+                "maximum": 200000
+              },
+              "wind": {
+                "enum": [
+                  "east",
+                  "south",
+                  "west",
+                  "north"
+                ]
+              },
+              "kinds": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 33
+                }
+              },
+              "minCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              "minTier": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
+              "maxTier": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
+              "state": {
+                "enum": [
+                  "high",
+                  "normal",
+                  "low"
+                ]
               }
             }
           }
@@ -558,6 +631,8 @@
                     "dora",
                     "publicDoraAndRed",
                     "declaredSuit",
+                    "avoidDeclaredSuit",
+                    "windTiles",
                     "handExactCount",
                     "firstRiichiDiscards",
                     "effectiveDraw",
@@ -576,6 +651,12 @@
                     "first",
                     "allPublic"
                   ]
+                },
+                "includeHonors": {
+                  "type": "boolean"
+                },
+                "includeRoundWindSouth": {
+                  "type": "boolean"
                 },
                 "count": {
                   "type": "integer",
@@ -633,7 +714,8 @@
               "enum": [
                 "postCallBoost",
                 "disruptOthers",
-                "rinshanBoost"
+                "rinshanBoost",
+                "duelDraws"
               ]
             }
           }
@@ -801,6 +883,12 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "targetMode": {
+          "enum": [
+            "all",
+            "sealedTarget"
+          ]
         }
       }
     },
@@ -861,7 +949,8 @@
             "onFirstRiichiConfirmed",
             "onDiscardPublicDoraOrRed",
             "onFirstDiscard",
-            "onOpponentKanConfirmed"
+            "onOpponentKanConfirmed",
+            "onOpponentChasingRiichiConfirmed"
           ]
         },
         "meldKinds": {
@@ -889,7 +978,9 @@
             "setFirstRiichiBoost",
             "recordTakamiSeed",
             "updateTeruChain",
-            "sealThisRound"
+            "sealThisRound",
+            "markWonThisRound",
+            "setDuelTarget"
           ]
         },
         "value": {
@@ -920,7 +1011,10 @@
           "const": "declareAction"
         },
         "actionKind": {
-          "const": "declare_suit"
+          "enum": [
+            "declare_suit",
+            "seal_target"
+          ]
         },
         "maxDiscardsExclusive": {
           "type": "integer",
