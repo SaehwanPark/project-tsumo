@@ -35,12 +35,12 @@ CPU 세 명과 동풍전 또는 반장전을 즐길 수 있습니다. **일반�
 ## 실행과 검증
 
 ```bash
-npm install
-npm run dev            # 브라우저 개발 서버
-npm run build          # TypeScript strict 검사 + Vite 프로덕션 빌드
-npm test               # Vitest 단위·계약·fast-check 속성 테스트
-npm run verify:browser # Playwright 실화면(데스크톱/모바일·키보드/마우스·능력전) 검증
-npm run balance        # 헤드리스 일반전/능력전 밸런스 비교 실험
+pnpm install
+pnpm run dev            # 브라우저 개발 서버
+pnpm run build          # TypeScript strict 검사 + Vite 프로덕션 빌드
+pnpm test               # Vitest 단위·계약·fast-check 속성 테스트
+pnpm run verify:browser # Playwright 실화면(데스크톱/모바일·키보드/마우스·능력전) 검증
+pnpm run balance        # 헤드리스 일반전/능력전 밸런스 비교 실험
 ```
 
 ## 문서
